@@ -1,0 +1,41 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://objects/coffee_cup.gd" id="1_cup"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_cup"]
+size = Vector2(16, 20)
+
+[node name="CoffeeCup" type="Area2D"]
+script = ExtResource("1_cup")
+bonus_id = &"coffee"
+duration = 5.0
+bob_height = 3.0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_cup")
+
+[node name="Body" type="Node2D" parent="."]
+
+[node name="Cup" type="Polygon2D" parent="Body"]
+color = Color(0.95, 0.93, 0.88, 1)
+polygon = PackedVector2Array(-6, -5, 6, -5, 4.5, 9, -4.5, 9)
+
+[node name="Sleeve" type="Polygon2D" parent="Body"]
+color = Color(0.55, 0.33, 0.18, 1)
+polygon = PackedVector2Array(-5.5, -1, 5.5, -1, 5, 4, -5, 4)
+
+[node name="Lid" type="Polygon2D" parent="Body"]
+color = Color(0.35, 0.22, 0.14, 1)
+polygon = PackedVector2Array(-7, -5, 7, -5, 6, -8, -6, -8)
+
+[node name="Steam" type="Node2D" parent="Body"]
+
+[node name="Line1" type="Line2D" parent="Body/Steam"]
+points = PackedVector2Array(-2, -10, -3, -13, -2, -16)
+width = 1.0
+default_color = Color(1, 1, 1, 0.8)
+
+[node name="Line2" type="Line2D" parent="Body/Steam"]
+points = PackedVector2Array(2, -10, 3, -13, 2, -16)
+width = 1.0
+default_color = Color(1, 1, 1, 0.8)

@@ -5,9 +5,12 @@ extends CanvasLayer
 @onready var score_label: Label = $Margin/VBox/ScoreLabel
 # Жетоны за уровень (значок «М» и число)
 @onready var tokens_label: Label = $Margin/VBox/Tokens/CountLabel
-# Значок «Омской птицы» с обратным отсчётом
-@onready var glide_bonus: Control = $Margin/VBox/GlideBonus
-@onready var glide_time_label: Label = $Margin/VBox/GlideBonus/TimeLabel
+# Строки бонусов (значок + обратный отсчёт): имя бонуса -> строка.
+# Новый бонус: добавь строку в сцену и запись сюда
+@onready var bonus_rows: Dictionary[StringName, Control] = {
+	&"glide": $Margin/VBox/GlideBonus,
+	&"coffee": $Margin/VBox/CoffeeBonus,
+}
 
 
 func _ready() -> void:
@@ -20,13 +23,17 @@ func _ready() -> void:
 	_on_lives_changed(GameState.lives)
 	_on_score_changed(GameState.score)
 	_on_tokens_changed(GameState.level_tokens)
-	glide_bonus.visible = GameState.has_bonus(&"glide")
+	for id in bonus_rows:
+		bonus_rows[id].visible = GameState.has_bonus(id)
 
 
-## Пока бонус идёт, обновляем отсчёт
+## Пока бонусы идут, обновляем отсчёт
 func _process(_delta: float) -> void:
-	if glide_bonus.visible:
-		glide_time_label.text = "%.1f" % GameState.get_bonus_time(&"glide")
+	for id in bonus_rows:
+		var row: Control = bonus_rows[id]
+		if row.visible:
+			var time_label: Label = row.get_node("TimeLabel")
+			time_label.text = "%.1f" % GameState.get_bonus_time(id)
 
 
 func _on_lives_changed(lives: int) -> void:
@@ -47,10 +54,10 @@ func _on_tokens_changed(level_tokens: int) -> void:
 
 
 func _on_bonus_started(id: StringName, _duration: float) -> void:
-	if id == &"glide":
-		glide_bonus.visible = true
+	if bonus_rows.has(id):
+		bonus_rows[id].visible = true
 
 
 func _on_bonus_ended(id: StringName) -> void:
-	if id == &"glide":
-		glide_bonus.visible = false
+	if bonus_rows.has(id):
+		bonus_rows[id].visible = false
