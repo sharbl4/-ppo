@@ -7,6 +7,7 @@ size = Vector2(22, 12)
 
 [node name="Crow" type="Area2D"]
 script = ExtResource("1_crow")
+stomp_score = 5
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_crow")

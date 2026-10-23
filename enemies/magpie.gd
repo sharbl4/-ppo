@@ -1,6 +1,7 @@
 extends Enemy
 
-# Сорока: висит на месте, а когда герой рядом — пикирует на него и возвращается
+# Сорока: висит на месте, а когда герой рядом — пикирует на него и возвращается.
+# Прыжок сверху её побеждает, даже во время пике (это умеет любой Enemy).
 
 ## Если герой ближе этого расстояния — сорока пикирует
 @export var detect_radius: float = 90.0
@@ -31,7 +32,7 @@ func _ready() -> void:
 	home = position
 
 
-func _physics_process(delta: float) -> void:
+func move(delta: float) -> void:
 	match state:
 		State.HOVER:
 			time += delta
@@ -50,8 +51,6 @@ func _physics_process(delta: float) -> void:
 			if fly_to(home, return_speed, delta):
 				rest_timer = rest_time
 				state = State.HOVER
-
-	check_player_touch()
 
 
 ## Лететь к точке. Возвращает true, когда долетели
