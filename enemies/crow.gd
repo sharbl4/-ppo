@@ -1,0 +1,47 @@
+extends Enemy
+
+# Ворона: летает туда-обратно по волнистой линии (синусоиде)
+
+## Скорость полёта по горизонтали, пикселей в секунду
+@export var speed: float = 60.0
+## На сколько пикселей улетает в каждую сторону от точки старта
+@export var patrol_distance: float = 70.0
+## Высота волны, пикселей вверх и вниз
+@export var wave_amplitude: float = 14.0
+## Частота волны (чем больше, тем чаще)
+@export var wave_speed: float = 3.0
+
+# 1 — летим вправо, -1 — влево
+var direction: float = 1.0
+var start_position: Vector2
+# Своё время у каждой вороны, чтобы они летали не синхронно
+var time: float = 0.0
+
+@onready var body: Node2D = $Body
+
+
+func _ready() -> void:
+	start_position = position
+	time = randf() * TAU
+
+
+func _physics_process(delta: float) -> void:
+	time += delta
+	position.x += direction * speed * delta
+	position.y = start_position.y + sin(time * wave_speed) * wave_amplitude
+
+	# Долетели до края — разворачиваемся
+	if position.x > start_position.x + patrol_distance:
+		position.x = start_position.x + patrol_distance
+		turn_around()
+	elif position.x < start_position.x - patrol_distance:
+		position.x = start_position.x - patrol_distance
+		turn_around()
+
+	check_player_touch()
+
+
+## Развернуться и отразить картинку
+func turn_around() -> void:
+	direction = -direction
+	body.scale.x = direction

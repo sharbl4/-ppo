@@ -15,6 +15,10 @@ extends CharacterBody2D
 @export var knockback_time: float = 0.25
 ## Сколько секунд после удара враги не отнимают жизни
 @export var invulnerable_time: float = 1.5
+## Отскок после прыжка на врага (минус — вверх)
+@export var stomp_bounce: float = -220.0
+## Отскок, если в этот момент зажат прыжок
+@export var stomp_bounce_high: float = -340.0
 
 # Точка старта, куда герой возвращается после потери жизни
 var start_position: Vector2
@@ -28,6 +32,8 @@ var blink_tween: Tween
 
 func _ready() -> void:
 	start_position = global_position
+	# По группе героя находят враги (например, сорока)
+	add_to_group("player")
 
 
 func _physics_process(delta: float) -> void:
@@ -87,6 +93,20 @@ func _end_invulnerability() -> void:
 	invulnerable = false
 	blink_tween.kill()
 	modulate.a = 1.0
+
+
+## Отскок вверх после прыжка на врага; с зажатым прыжком — выше
+func bounce() -> void:
+	if Input.is_action_pressed("jump"):
+		velocity.y = stomp_bounce_high
+	else:
+		velocity.y = stomp_bounce
+
+
+## Нижний край героя (по форме коллизии)
+func bottom_y() -> float:
+	var shape: RectangleShape2D = $CollisionShape2D.shape
+	return global_position.y + shape.size.y / 2.0
 
 
 ## Вернуть героя в точку старта
