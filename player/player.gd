@@ -25,11 +25,15 @@ extends CharacterBody2D
 @export var bonus_warning_time: float = 1.5
 ## Скорость взмахов крыльями при планировании
 @export var flap_speed: float = 18.0
+## Во сколько раз быстрее бег с бонусом «Кофе»
+@export var coffee_speed_multiplier: float = 1.5
 
-# Точка старта, куда герой возвращается после потери жизни
+# Точка старта, куда герой возвращается, если нет чекпоинта
 var start_position: Vector2
-# Неуязвим после удара врага
+# Неуязвим после удара врага или возврата после ямы
 var invulnerable: bool = false
+# Сколько ещё секунд длится неуязвимость
+var invulnerable_timer: float = 0.0
 # Сколько ещё секунд длится отброс
 var knockback_timer: float = 0.0
 # Мигание во время неуязвимости
@@ -56,6 +60,11 @@ func _physics_process(delta: float) -> void:
 		hurt()
 		return
 
+	# Отсчёт неуязвимости. На паузе не идёт: _physics_process стоит
+	if invulnerable:
+		invulnerable_timer -= delta
+		if invulnerable_timer <= 0.0:
+			_end_invulnerability()
 
 	# Падаем, пока не стоим на земле
 	if not is_on_floor():
@@ -78,7 +87,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		# -1 влево, 1 вправо, 0 стоим
 		var direction: float = Input.get_axis("move_left", "move_right")
-		velocity.x = direction * speed
+		velocity.x = direction * get_run_speed()
 
 	move_and_slide()
 
@@ -106,7 +115,14 @@ func _process(delta: float) -> void:
 		wings.visible = fmod(wing_time, 0.2) < 0.1
 
 
-## Герой теряет жизнь и возвращается на старт
+## Скорость бега с учётом бонуса «Кофе»
+func get_run_speed() -> float:
+	if GameState.has_bonus(&"coffee"):
+		return speed * coffee_speed_multiplier
+	return speed
+
+
+## Яма или падение: герой теряет жизнь и возвращается к кофейне или на старт
 func hurt() -> void:
 	GameState.lose_life()
 	respawn()
@@ -124,13 +140,19 @@ func hit_by_enemy(enemy_x: float) -> void:
 		side = -1.0
 	velocity = Vector2(knockback_velocity.x * side, knockback_velocity.y)
 	knockback_timer = knockback_time
+	start_invulnerability()
 
+
+## Неуязвимость с миганием на invulnerable_time секунд.
+## Если уже мигаем — просто продлеваем время
+func start_invulnerability() -> void:
+	invulnerable_timer = invulnerable_time
+	if invulnerable:
+		return
 	invulnerable = true
 	blink_tween = create_tween().set_loops()
 	blink_tween.tween_property(self, "modulate:a", 0.3, 0.1)
 	blink_tween.tween_property(self, "modulate:a", 1.0, 0.1)
-	# false — таймер стоит на паузе вместе с игрой
-	get_tree().create_timer(invulnerable_time, false).timeout.connect(_end_invulnerability)
 
 
 ## Неуязвимость закончилась: перестаём мигать
@@ -154,7 +176,13 @@ func bottom_y() -> float:
 	return global_position.y + shape.size.y / 2.0
 
 
-## Вернуть героя в точку старта
+## Вернуть героя к последней кофейне (или на старт) и дать неуязвимость,
+## чтобы враг у точки появления не снял жизнь сразу
 func respawn() -> void:
-	global_position = start_position
+	if GameState.has_checkpoint:
+		global_position = GameState.checkpoint
+	else:
+		global_position = start_position
 	velocity = Vector2.ZERO
+	knockback_timer = 0.0
+	start_invulnerability()

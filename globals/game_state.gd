@@ -29,6 +29,9 @@ var level_start_score: int = 0
 var wallet_tokens: int = 0
 # Жетоны за текущую попытку уровня. В кошелёк попадают только на финише
 var level_tokens: int = 0
+# Чекпоинт (последняя зажжённая кофейня): сюда герой возвращается после ямы
+var checkpoint: Vector2 = Vector2.ZERO
+var has_checkpoint: bool = false
 # Итоги последнего пройденного уровня — для экрана победы
 var last_level_tokens: int = 0
 var last_life_bonus: int = 0
@@ -54,6 +57,7 @@ func _physics_process(delta: float) -> void:
 func start_level() -> void:
 	level_start_score = score
 	set_level_tokens(0)
+	clear_checkpoint()
 	clear_bonuses()
 	reset_lives()
 
@@ -74,6 +78,7 @@ func reset_game() -> void:
 	level_start_score = 0
 	score_changed.emit(score)
 	set_level_tokens(0)
+	clear_checkpoint()
 	clear_bonuses()
 	reset_lives()
 
@@ -111,6 +116,7 @@ func restart_level() -> void:
 	score_changed.emit(score)
 	# Жетоны за попытку сгорают, иначе их можно фармить перезапуском
 	set_level_tokens(0)
+	clear_checkpoint()
 	clear_bonuses()
 	reset_lives()
 	# Откладываем перезапуск, чтобы не менять сцену посреди обработки
@@ -120,8 +126,9 @@ func restart_level() -> void:
 ## Перейти на другую сцену (меню, уровень). Пауза снимается
 func go_to_scene(path: String) -> void:
 	get_tree().paused = false
-	# Незачисленные жетоны не уносим с собой (например, в меню)
+	# Незачисленные жетоны и чекпоинт не уносим с собой (например, в меню)
 	set_level_tokens(0)
+	clear_checkpoint()
 	clear_bonuses()
 	get_tree().change_scene_to_file.call_deferred(path)
 
@@ -153,6 +160,17 @@ func clear_bonuses() -> void:
 	for id in bonuses.keys():
 		bonuses.erase(id)
 		bonus_ended.emit(id)
+
+
+## Запомнить чекпоинт (кофейню)
+func set_checkpoint(pos: Vector2) -> void:
+	checkpoint = pos
+	has_checkpoint = true
+
+
+## Забыть чекпоинт: герой снова появляется на старте уровня
+func clear_checkpoint() -> void:
+	has_checkpoint = false
 
 
 ## Подобрали жетон: пока только в счётчик уровня

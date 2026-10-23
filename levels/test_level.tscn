@@ -1,4 +1,4 @@
-[gd_scene load_steps=22 format=3 uid="uid://d3s47gjd3vkb1"]
+[gd_scene load_steps=24 format=3 uid="uid://d3s47gjd3vkb1"]
 
 [ext_resource type="PackedScene" path="res://player/player.tscn" id="1_player"]
 [ext_resource type="PackedScene" path="res://ui/touch_controls.tscn" id="2_touch"]
@@ -15,6 +15,8 @@
 [ext_resource type="PackedScene" path="res://objects/trolleybus.tscn" id="13_trolleybus"]
 [ext_resource type="PackedScene" path="res://objects/omsk_bird.tscn" id="14_bird"]
 [ext_resource type="PackedScene" path="res://ui/game_over_screen.tscn" id="15_game_over"]
+[ext_resource type="PackedScene" path="res://objects/coffee_shop.tscn" id="16_coffee_shop"]
+[ext_resource type="PackedScene" path="res://objects/coffee_cup.tscn" id="17_coffee_cup"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_floor_left"]
 size = Vector2(836, 32)
@@ -113,7 +115,7 @@ position = Vector2(560, 218)
 position = Vector2(680, 265)
 
 [node name="Token6" parent="." instance=ExtResource("5_token")]
-position = Vector2(770, 298)
+position = Vector2(800, 298)
 
 [node name="Pigeon1" parent="." instance=ExtResource("7_pigeon")]
 position = Vector2(380, 311)
@@ -206,6 +208,12 @@ offset = Vector2(0, 0)
 [node name="ShowTrolleybus" parent="." instance=ExtResource("13_trolleybus")]
 position = Vector2(1768, 296)
 offset = Vector2(0, 0)
+
+[node name="CoffeeShop" parent="." instance=ExtResource("16_coffee_shop")]
+position = Vector2(762, 320)
+
+[node name="CoffeeCup" parent="." instance=ExtResource("17_coffee_cup")]
+position = Vector2(240, 300)
 
 [node name="Player" parent="." instance=ExtResource("1_player")]
 position = Vector2(200, 300)
