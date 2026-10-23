@@ -57,3 +57,28 @@ layout_mode = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 4
 text = "Счёт: 0"
+
+[node name="GlideBonus" type="HBoxContainer" parent="Margin/VBox"]
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="Control" parent="Margin/VBox/GlideBonus"]
+custom_minimum_size = Vector2(16, 16)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Torso" type="Polygon2D" parent="Margin/VBox/GlideBonus/Icon"]
+color = Color(0.95, 0.95, 1, 1)
+polygon = PackedVector2Array(1, 10, 4, 7, 10, 7, 12, 4, 15, 4, 15, 7, 12, 11, 4, 13)
+
+[node name="Wing" type="Polygon2D" parent="Margin/VBox/GlideBonus/Icon"]
+color = Color(0.25, 0.45, 0.85, 1)
+polygon = PackedVector2Array(5, 8, 9, 8, 7, 1, 2, 0)
+
+[node name="TimeLabel" type="Label" parent="Margin/VBox/GlideBonus"]
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+text = "6.0"

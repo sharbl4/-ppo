@@ -19,6 +19,12 @@ extends CharacterBody2D
 @export var stomp_bounce: float = -220.0
 ## Отскок, если в этот момент зажат прыжок
 @export var stomp_bounce_high: float = -340.0
+## Наибольшая скорость падения при планировании («Омская птица»)
+@export var glide_fall_speed: float = 60.0
+## За сколько секунд до конца бонуса крылья начинают мигать
+@export var bonus_warning_time: float = 1.5
+## Скорость взмахов крыльями при планировании
+@export var flap_speed: float = 18.0
 
 # Точка старта, куда герой возвращается после потери жизни
 var start_position: Vector2
@@ -28,6 +34,14 @@ var invulnerable: bool = false
 var knockback_timer: float = 0.0
 # Мигание во время неуязвимости
 var blink_tween: Tween
+# Планируем прямо сейчас (для анимации крыльев)
+var gliding: bool = false
+# Время для взмахов и мигания крыльев
+var wing_time: float = 0.0
+
+@onready var wings: Node2D = $Wings
+@onready var left_wing: Node2D = $Wings/LeftWing
+@onready var right_wing: Node2D = $Wings/RightWing
 
 
 func _ready() -> void:
@@ -47,7 +61,14 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y += gravity * delta
 
-	# Прыжок только с земли
+	# С птицей: падаем медленно, пока зажат прыжок. Подъём не трогаем
+	gliding = false
+	if GameState.has_bonus(&"glide") and not is_on_floor() and velocity.y > 0.0 \
+			and Input.is_action_pressed("jump"):
+		velocity.y = minf(velocity.y, glide_fall_speed)
+		gliding = true
+
+	# Прыжок только по нажатию, удержание не прыгает снова
 	if Input.is_action_just_pressed("jump") and is_on_floor():
 		velocity.y = jump_velocity
 
@@ -60,6 +81,29 @@ func _physics_process(delta: float) -> void:
 		velocity.x = direction * speed
 
 	move_and_slide()
+
+
+## Крылья: видны только с бонусом, машут при планировании, мигают в конце
+func _process(delta: float) -> void:
+	if not GameState.has_bonus(&"glide"):
+		wings.visible = false
+		return
+
+	wing_time += delta
+	var angle: float
+	if gliding:
+		angle = sin(wing_time * flap_speed) * deg_to_rad(30.0)
+	else:
+		# Сложены вдоль тела
+		angle = deg_to_rad(-70.0)
+	# Левое крыло поворачиваем в одну сторону, правое — зеркально
+	left_wing.rotation = angle
+	right_wing.rotation = -angle
+
+	wings.visible = true
+	# Бонус скоро кончится: мигаем раз в 0.2 секунды
+	if GameState.get_bonus_time(&"glide") < bonus_warning_time:
+		wings.visible = fmod(wing_time, 0.2) < 0.1
 
 
 ## Герой теряет жизнь и возвращается на старт
