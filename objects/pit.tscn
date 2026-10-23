@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://objects/pit.gd" id="1_pit"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_pit"]
+resource_local_to_scene = true
 size = Vector2(64, 32)
 
 [node name="Pit" type="Area2D"]

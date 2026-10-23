@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3 uid="uid://d3s47gjd3vkb1"]
+[gd_scene load_steps=13 format=3 uid="uid://d3s47gjd3vkb1"]
 
 [ext_resource type="PackedScene" path="res://player/player.tscn" id="1_player"]
 [ext_resource type="PackedScene" path="res://ui/touch_controls.tscn" id="2_touch"]
@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://objects/token.tscn" id="5_token"]
 [ext_resource type="PackedScene" path="res://objects/finish.tscn" id="6_finish"]
 [ext_resource type="PackedScene" path="res://enemies/pigeon.tscn" id="7_pigeon"]
+[ext_resource type="PackedScene" path="res://objects/moving_platform.tscn" id="8_platform"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_floor_left"]
 size = Vector2(836, 32)
@@ -16,6 +17,9 @@ size = Vector2(116, 32)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_platform"]
 size = Vector2(96, 16)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_floor_end"]
+size = Vector2(200, 32)
 
 [node name="TestLevel" type="Node2D"]
 
@@ -104,8 +108,30 @@ patrol_distance = 60.0
 position = Vector2(420, 274)
 patrol_distance = 36.0
 
+[node name="FloorEnd" type="StaticBody2D" parent="."]
+position = Vector2(1070, 336)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="FloorEnd"]
+shape = SubResource("RectangleShape2D_floor_end")
+
+[node name="ColorRect" type="ColorRect" parent="FloorEnd"]
+offset_left = -100.0
+offset_top = -16.0
+offset_right = 100.0
+offset_bottom = 16.0
+mouse_filter = 2
+color = Color(0.4, 0.4, 0.45, 1)
+
+[node name="Pit2" parent="." instance=ExtResource("3_pit")]
+position = Vector2(895, 400)
+size = Vector2(160, 32)
+
+[node name="Bus" parent="." instance=ExtResource("8_platform")]
+position = Vector2(852, 330)
+offset = Vector2(86, 0)
+
 [node name="Finish" parent="." instance=ExtResource("6_finish")]
-position = Vector2(800, 296)
+position = Vector2(1140, 296)
 
 [node name="Player" parent="." instance=ExtResource("1_player")]
 position = Vector2(200, 300)
