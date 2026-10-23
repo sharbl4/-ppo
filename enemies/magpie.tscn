@@ -1,0 +1,42 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://enemies/magpie.gd" id="1_magpie"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_magpie"]
+size = Vector2(22, 12)
+
+[node name="Magpie" type="Area2D"]
+script = ExtResource("1_magpie")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_magpie")
+
+[node name="Body" type="Node2D" parent="."]
+
+[node name="Tail" type="Polygon2D" parent="Body"]
+color = Color(0.08, 0.1, 0.14, 1)
+polygon = PackedVector2Array(-6, -2, -16, -3, -16, 0, -6, 1)
+
+[node name="Back" type="Polygon2D" parent="Body"]
+color = Color(0.08, 0.1, 0.14, 1)
+polygon = PackedVector2Array(-7, 0, -3, -4, 5, -4, 7, -1, -6, 1)
+
+[node name="Belly" type="Polygon2D" parent="Body"]
+color = Color(0.95, 0.95, 0.95, 1)
+polygon = PackedVector2Array(-6, 1, 7, -1, 4, 4, -4, 4)
+
+[node name="Wing" type="Polygon2D" parent="Body"]
+color = Color(0.08, 0.1, 0.14, 1)
+polygon = PackedVector2Array(-4, -2, 3, -3, 0, -10, -6, -8)
+
+[node name="WingPatch" type="Polygon2D" parent="Body"]
+color = Color(0.95, 0.95, 0.95, 1)
+polygon = PackedVector2Array(-3, -4, 1, -4, 0, -7, -4, -6)
+
+[node name="Head" type="Polygon2D" parent="Body"]
+color = Color(0.08, 0.1, 0.14, 1)
+polygon = PackedVector2Array(5, -4, 7, -6, 10, -5, 10, -1, 7, -1)
+
+[node name="Beak" type="Polygon2D" parent="Body"]
+color = Color(0.25, 0.25, 0.28, 1)
+polygon = PackedVector2Array(10, -4, 13, -3, 10, -2)
