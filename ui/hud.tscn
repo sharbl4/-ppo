@@ -1,0 +1,59 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/hud.gd" id="1_hud"]
+
+[node name="HUD" type="CanvasLayer"]
+layer = 10
+script = ExtResource("1_hud")
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+
+[node name="VBox" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Hearts" type="HBoxContainer" parent="Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Heart1" type="Control" parent="Margin/VBox/Hearts"]
+custom_minimum_size = Vector2(16, 16)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Shape" type="Polygon2D" parent="Margin/VBox/Hearts/Heart1"]
+color = Color(0.9, 0.15, 0.2, 1)
+polygon = PackedVector2Array(8, 15, 1, 8, 0, 5, 1, 2, 4, 1, 8, 4, 12, 1, 15, 2, 16, 5, 15, 8)
+
+[node name="Heart2" type="Control" parent="Margin/VBox/Hearts"]
+custom_minimum_size = Vector2(16, 16)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Shape" type="Polygon2D" parent="Margin/VBox/Hearts/Heart2"]
+color = Color(0.9, 0.15, 0.2, 1)
+polygon = PackedVector2Array(8, 15, 1, 8, 0, 5, 1, 2, 4, 1, 8, 4, 12, 1, 15, 2, 16, 5, 15, 8)
+
+[node name="Heart3" type="Control" parent="Margin/VBox/Hearts"]
+custom_minimum_size = Vector2(16, 16)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Shape" type="Polygon2D" parent="Margin/VBox/Hearts/Heart3"]
+color = Color(0.9, 0.15, 0.2, 1)
+polygon = PackedVector2Array(8, 15, 1, 8, 0, 5, 1, 2, 4, 1, 8, 4, 12, 1, 15, 2, 16, 5, 15, 8)
+
+[node name="ScoreLabel" type="Label" parent="Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+text = "Счёт: 0"
