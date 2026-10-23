@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3 uid="uid://d3s47gjd3vkb1"]
+[gd_scene load_steps=19 format=3 uid="uid://d3s47gjd3vkb1"]
 
 [ext_resource type="PackedScene" path="res://player/player.tscn" id="1_player"]
 [ext_resource type="PackedScene" path="res://ui/touch_controls.tscn" id="2_touch"]
@@ -7,9 +7,12 @@
 [ext_resource type="PackedScene" path="res://objects/token.tscn" id="5_token"]
 [ext_resource type="PackedScene" path="res://objects/finish.tscn" id="6_finish"]
 [ext_resource type="PackedScene" path="res://enemies/pigeon.tscn" id="7_pigeon"]
-[ext_resource type="PackedScene" path="res://objects/moving_platform.tscn" id="8_platform"]
+[ext_resource type="PackedScene" path="res://objects/gazelle.tscn" id="8_gazelle"]
 [ext_resource type="PackedScene" path="res://enemies/crow.tscn" id="9_crow"]
 [ext_resource type="PackedScene" path="res://enemies/magpie.tscn" id="10_magpie"]
+[ext_resource type="PackedScene" path="res://objects/paz.tscn" id="11_paz"]
+[ext_resource type="PackedScene" path="res://objects/ikarus.tscn" id="12_ikarus"]
+[ext_resource type="PackedScene" path="res://objects/trolleybus.tscn" id="13_trolleybus"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_floor_left"]
 size = Vector2(836, 32)
@@ -22,6 +25,9 @@ size = Vector2(96, 16)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_floor_end"]
 size = Vector2(200, 32)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_floor_showcase"]
+size = Vector2(400, 32)
 
 [node name="TestLevel" type="Node2D"]
 
@@ -135,9 +141,9 @@ color = Color(0.4, 0.4, 0.45, 1)
 position = Vector2(895, 400)
 size = Vector2(160, 32)
 
-[node name="Bus" parent="." instance=ExtResource("8_platform")]
-position = Vector2(852, 330)
-offset = Vector2(86, 0)
+[node name="Gazelle" parent="." instance=ExtResource("8_gazelle")]
+position = Vector2(844, 320)
+offset = Vector2(102, 0)
 
 [node name="Crow1" parent="." instance=ExtResource("9_crow")]
 position = Vector2(895, 285)
@@ -148,6 +154,32 @@ patrol_distance = 40.0
 
 [node name="Finish" parent="." instance=ExtResource("6_finish")]
 position = Vector2(1140, 296)
+
+[node name="FloorShowcase" type="StaticBody2D" parent="."]
+position = Vector2(1370, 336)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="FloorShowcase"]
+shape = SubResource("RectangleShape2D_floor_showcase")
+
+[node name="ColorRect" type="ColorRect" parent="FloorShowcase"]
+offset_left = -200.0
+offset_top = -16.0
+offset_right = 200.0
+offset_bottom = 16.0
+mouse_filter = 2
+color = Color(0.4, 0.4, 0.45, 1)
+
+[node name="ShowPaz" parent="." instance=ExtResource("11_paz")]
+position = Vector2(1215, 296)
+offset = Vector2(0, 0)
+
+[node name="ShowIkarus" parent="." instance=ExtResource("12_ikarus")]
+position = Vector2(1320, 294)
+offset = Vector2(0, 0)
+
+[node name="ShowTrolleybus" parent="." instance=ExtResource("13_trolleybus")]
+position = Vector2(1440, 296)
+offset = Vector2(0, 0)
 
 [node name="Player" parent="." instance=ExtResource("1_player")]
 position = Vector2(200, 300)

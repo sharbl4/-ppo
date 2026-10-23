@@ -1,23 +1,41 @@
 extends AnimatableBody2D
 
-# Движущаяся платформа (маршрутка): ездит туда-обратно между стартом и смещением
+# Движущаяся платформа (транспорт): ездит туда-обратно между стартом и смещением.
+# Точка начала — середина крыши. Виды транспорта — наследованные сцены
+# с картинкой в Visual (нарисованы мордой вправо).
 
-## Куда едет от точки старта
+## Куда едет от точки старта. Ноль — стоит на месте
 @export var offset: Vector2 = Vector2(96.0, 0.0)
 ## Сколько секунд едет в одну сторону
 @export var travel_time: float = 1.3
 ## Сколько секунд стоит на каждом конце
-@export var pause_time: float = 0.5
+@export var pause_time: float = 0.15
+
+@onready var visual: Node2D = $Visual
 
 
 func _ready() -> void:
+	if offset == Vector2.ZERO:
+		return
 	var start: Vector2 = position
 	var tween: Tween = create_tween().set_loops()
 	# Двигаем в физическом кадре, чтобы герой ехал вместе с платформой
 	tween.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tween.set_trans(Tween.TRANS_SINE)
 	tween.set_ease(Tween.EASE_IN_OUT)
+	# Туда: разворачиваемся мордой по ходу и едем
+	tween.tween_callback(face.bind(offset.x))
 	tween.tween_property(self, "position", start + offset, travel_time)
 	tween.tween_interval(pause_time)
+	# Обратно
+	tween.tween_callback(face.bind(-offset.x))
 	tween.tween_property(self, "position", start, travel_time)
 	tween.tween_interval(pause_time)
+
+
+## Повернуть картинку мордой в сторону движения по x
+func face(move_x: float) -> void:
+	if move_x > 0.0:
+		visual.scale.x = 1.0
+	elif move_x < 0.0:
+		visual.scale.x = -1.0
