@@ -3,14 +3,26 @@ extends CanvasLayer
 # Сердечки по порядку: первое, второе, третье
 @onready var hearts: Array[Node] = $Margin/VBox/Hearts.get_children()
 @onready var score_label: Label = $Margin/VBox/ScoreLabel
+# Значок «Омской птицы» с обратным отсчётом
+@onready var glide_bonus: Control = $Margin/VBox/GlideBonus
+@onready var glide_time_label: Label = $Margin/VBox/GlideBonus/TimeLabel
 
 
 func _ready() -> void:
 	GameState.lives_changed.connect(_on_lives_changed)
 	GameState.score_changed.connect(_on_score_changed)
+	GameState.bonus_started.connect(_on_bonus_started)
+	GameState.bonus_ended.connect(_on_bonus_ended)
 	# Сразу показываем текущие значения
 	_on_lives_changed(GameState.lives)
 	_on_score_changed(GameState.score)
+	glide_bonus.visible = GameState.has_bonus(&"glide")
+
+
+## Пока бонус идёт, обновляем отсчёт
+func _process(_delta: float) -> void:
+	if glide_bonus.visible:
+		glide_time_label.text = "%.1f" % GameState.get_bonus_time(&"glide")
 
 
 func _on_lives_changed(lives: int) -> void:
@@ -24,3 +36,13 @@ func _on_lives_changed(lives: int) -> void:
 
 func _on_score_changed(score: int) -> void:
 	score_label.text = "Счёт: %d" % score
+
+
+func _on_bonus_started(id: StringName, _duration: float) -> void:
+	if id == &"glide":
+		glide_bonus.visible = true
+
+
+func _on_bonus_ended(id: StringName) -> void:
+	if id == &"glide":
+		glide_bonus.visible = false
