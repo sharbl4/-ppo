@@ -4,28 +4,33 @@ extends Area2D
 
 ## Сколько очков даёт жетон
 @export var value: int = 1
-## На сколько пикселей жетон покачивается вверх-вниз
-@export var bob_height: float = 3.0
-## Время одного движения вверх или вниз, в секундах
-@export var bob_time: float = 0.6
+## На сколько пикселей жетон парит вверх-вниз
+@export var bob_height: float = 5.0
+## Скорость парения (чем больше, тем чаще)
+@export var bob_speed: float = 2.5
+## Наибольший наклон монетки, в градусах
+@export var sway_angle: float = 10.0
 
 # Чтобы жетон не засчитался дважды
 var collected: bool = false
+# Своё время у каждого жетона, чтобы они двигались не синхронно
+var time: float = 0.0
 
 @onready var coin: Node2D = $Coin
 
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
-	_start_bobbing()
+	# Случайная точка цикла (TAU — полный круг)
+	time = randf() * TAU
 
 
-## Бесконечное покачивание картинки (коллизия стоит на месте)
-func _start_bobbing() -> void:
-	var tween: Tween = create_tween().set_loops()
-	tween.set_trans(Tween.TRANS_SINE)
-	tween.tween_property(coin, "position:y", -bob_height, bob_time)
-	tween.tween_property(coin, "position:y", 0.0, bob_time)
+## Парение и покачивание картинки (коллизия стоит на месте)
+func _process(delta: float) -> void:
+	time += delta
+	coin.position.y = sin(time * bob_speed) * bob_height
+	# Другая частота, чтобы наклон не совпадал с парением
+	coin.rotation = sin(time * bob_speed * 0.7) * deg_to_rad(sway_angle)
 
 
 func _on_body_entered(body: Node2D) -> void:

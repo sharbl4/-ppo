@@ -83,25 +83,26 @@ mouse_filter = 2
 color = Color(0.3, 0.6, 0.35, 1)
 
 [node name="Token1" parent="." instance=ExtResource("5_token")]
-position = Vector2(260, 304)
+position = Vector2(260, 298)
 
 [node name="Token2" parent="." instance=ExtResource("5_token")]
-position = Vector2(330, 304)
+position = Vector2(330, 298)
 
 [node name="Token3" parent="." instance=ExtResource("5_token")]
-position = Vector2(420, 264)
+position = Vector2(420, 258)
 
 [node name="Token4" parent="." instance=ExtResource("5_token")]
-position = Vector2(560, 224)
+position = Vector2(560, 218)
 
 [node name="Token5" parent="." instance=ExtResource("5_token")]
 position = Vector2(680, 265)
 
 [node name="Token6" parent="." instance=ExtResource("5_token")]
-position = Vector2(770, 304)
+position = Vector2(770, 298)
 
 [node name="Pigeon1" parent="." instance=ExtResource("7_pigeon")]
 position = Vector2(380, 314)
+speed = 80.0
 patrol_distance = 60.0
 
 [node name="Pigeon2" parent="." instance=ExtResource("7_pigeon")]

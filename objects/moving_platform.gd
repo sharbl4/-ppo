@@ -5,7 +5,7 @@ extends AnimatableBody2D
 ## Куда едет от точки старта
 @export var offset: Vector2 = Vector2(96.0, 0.0)
 ## Сколько секунд едет в одну сторону
-@export var travel_time: float = 2.0
+@export var travel_time: float = 1.3
 ## Сколько секунд стоит на каждом конце
 @export var pause_time: float = 0.5
 
