@@ -9,11 +9,15 @@ extends Enemy
 @export var patrol_distance: float = 48.0
 ## Случайный разброс скорости: 0.3 — это ±30%
 @export var speed_spread: float = 0.3
+## Сам встаёт на землю под собой, если она не дальше этого (0 — не искать)
+@export var floor_snap_distance: float = 200.0
 
 # 1 — идём вправо, -1 — влево
 var direction: float = 1.0
 # Середина патруля — там, где голубя поставили в уровне
 var start_x: float
+# Уже встал на землю (это делается один раз, в первом физическом кадре)
+var snapped_to_floor: bool = false
 
 @onready var body: Node2D = $Body
 @onready var wall_ray: RayCast2D = $Body/WallRay
@@ -29,6 +33,10 @@ func _ready() -> void:
 
 
 func move(delta: float) -> void:
+	if not snapped_to_floor:
+		snapped_to_floor = true
+		snap_to_floor()
+
 	position.x += direction * speed * delta
 
 	# Дошли до края патруля — разворачиваемся
@@ -47,3 +55,24 @@ func move(delta: float) -> void:
 func turn_around() -> void:
 	direction = -direction
 	body.scale.x = direction
+
+
+## Опуститься на землю под собой: луч вниз, ноги ставим на точку попадания.
+## Делается в физическом кадре, когда земля (и тайлы) уже есть в мире
+func snap_to_floor() -> void:
+	if floor_snap_distance <= 0.0:
+		return
+	var half_height: float = $CollisionShape2D.shape.size.y / 2.0
+	var query: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.create(
+		global_position, global_position + Vector2(0, floor_snap_distance + half_height))
+	var space: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
+	# Героя пропускаем: он тоже твёрдое тело
+	for attempt in 3:
+		var hit: Dictionary = space.intersect_ray(query)
+		if hit.is_empty():
+			return
+		if hit.collider is Player:
+			query.exclude = [hit.rid]
+			continue
+		global_position.y = hit.position.y - half_height
+		return

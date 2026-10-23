@@ -1,6 +1,7 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://enemies/pigeon.gd" id="1_pigeon"]
+[ext_resource type="Script" path="res://objects/editor_hints/patrol_hint.gd" id="9_hint"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_pigeon"]
 size = Vector2(24, 18)
@@ -31,3 +32,6 @@ polygon = PackedVector2Array(12, -7.5, 15, -6, 12, -4.5)
 
 [node name="WallRay" type="RayCast2D" parent="Body"]
 target_position = Vector2(15, 0)
+
+[node name="EditorHint" type="Node2D" parent="."]
+script = ExtResource("9_hint")
