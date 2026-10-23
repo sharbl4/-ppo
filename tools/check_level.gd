@@ -1,0 +1,274 @@
+extends SceneTree
+
+# Проверка уровня. Запуск (одна команда, см. CLAUDE.md):
+#   timeout 90 <godot> --headless --path . -s tools/check_level.gd -- res://levels/level_sandbox.tscn
+# Печатает ОШИБКИ и ПРЕДУПРЕЖДЕНИЯ. Код выхода 1, если есть ошибки.
+# Уровень загружается, но не запускается: объекты не двигаются.
+# Объекты узнаём по пути их сцены (class_name в -s скриптах не используем).
+
+const COFFEE_RULE_TIME: float = 6.0  # правило уровней: ~6 с бега с кофе
+const MARGIN: float = 16.0           # запас: 1 тайл
+
+const PLAYER_SCENE: String = "res://player/player.tscn"
+const FINISH_SCENE: String = "res://objects/finish.tscn"
+const CUP_SCENE: String = "res://objects/coffee_cup.tscn"
+const BIRD_SCENE: String = "res://objects/omsk_bird.tscn"
+const TRANSPORT_SCRIPT: String = "res://objects/moving_platform.gd"
+
+var errors: int = 0
+var warnings: int = 0
+var level: Node
+
+
+func _initialize() -> void:
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	if args.is_empty():
+		print("Укажи уровень: -- res://levels/имя.tscn")
+		quit(2)
+		return
+	var path: String = args[0]
+	var scene: PackedScene = load(path)
+	if scene == null:
+		print("Не удалось загрузить ", path)
+		quit(2)
+		return
+	level = scene.instantiate()
+	print("Проверка уровня ", path)
+	check_level()
+	print("Итого: ошибок %d, предупреждений %d" % [errors, warnings])
+	level.free()
+	quit(1 if errors > 0 else 0)
+
+
+func error(text: String) -> void:
+	errors += 1
+	print("  ОШИБКА: ", text)
+
+
+func warning(text: String) -> void:
+	warnings += 1
+	print("  ПРЕДУПРЕЖДЕНИЕ: ", text)
+
+
+## Позиция узла в координатах уровня (уровень не в дереве, global_position нет)
+func level_pos(node: Node) -> Vector2:
+	var pos: Vector2 = Vector2.ZERO
+	var current: Node = node
+	while current != null and current != level:
+		if current is Node2D:
+			pos += current.position
+		current = current.get_parent()
+	return pos
+
+
+## Все объекты, расставленные на уровне (экземпляры сцен), без их внутренних узлов
+func placed_objects() -> Array[Node]:
+	var result: Array[Node] = []
+	var stack: Array[Node] = [level]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		for child in node.get_children():
+			if child.scene_file_path != "":
+				result.append(child)
+			else:
+				stack.append(child)
+	return result
+
+
+func is_transport(node: Node) -> bool:
+	var script: Script = node.get_script()
+	return script != null and script.resource_path == TRANSPORT_SCRIPT
+
+
+func has_scene(node: Node, scene_path: String) -> bool:
+	return node.scene_file_path == scene_path
+
+
+## Время в воздухе прыжка с места до той же высоты (покадрово, как в игре)
+func air_time(player: Node, glide: bool) -> float:
+	var dt: float = 1.0 / 60.0
+	var vy: float = player.jump_velocity
+	var y: float = 0.0
+	var t: float = 0.0
+	while t < 10.0:
+		vy += player.gravity * dt
+		if glide and vy > 0.0:
+			vy = minf(vy, player.glide_fall_speed)
+		y += vy * dt
+		t += dt
+		if y >= 0.0:
+			break
+	return t
+
+
+## Высота прыжка
+func jump_height(player: Node) -> float:
+	var dt: float = 1.0 / 60.0
+	var vy: float = player.jump_velocity
+	var y: float = 0.0
+	var top: float = 0.0
+	while vy < 0.0:
+		vy += player.gravity * dt
+		y += vy * dt
+		top = minf(top, y)
+	return -top
+
+
+func check_level() -> void:
+	var objects: Array[Node] = placed_objects()
+	var player: Node = null
+	var finishes: Array[Node] = []
+	for node in objects:
+		if has_scene(node, PLAYER_SCENE):
+			player = node
+		elif has_scene(node, FINISH_SCENE):
+			finishes.append(node)
+	if player == null:
+		error("нет героя (старта)")
+	if finishes.is_empty():
+		error("нет финиша")
+
+	var ground: TileMapLayer = level.get_node_or_null("Ground")
+	if ground == null:
+		warning("нет TileMapLayer «Ground» — проверка земли и провалов пропущена")
+		return
+	var used: Rect2i = ground.get_used_rect()
+	if used.size == Vector2i.ZERO:
+		error("земля (Ground) не нарисована")
+		return
+	var tile: float = ground.tile_set.tile_size.x
+	var origin: Vector2 = level_pos(ground)
+	var left: float = origin.x + used.position.x * tile
+	var right: float = origin.x + used.end.x * tile
+	var fall_margin: float = 64.0
+	if level.get("fall_margin") != null:
+		fall_margin = level.get("fall_margin")
+	var fall_limit: float = origin.y + used.end.y * tile + fall_margin
+	print("  Земля: x %.0f..%.0f, падение ниже y %.0f" % [left, right, fall_limit])
+
+	# Объекты вне уровня и не в папках
+	for node in objects:
+		var pos: Vector2 = level_pos(node)
+		if pos.x < left or pos.x > right or pos.y > fall_limit:
+			error("%s (%.0f, %.0f) вне границ уровня" % [node.name, pos.x, pos.y])
+		var in_root: bool = node.get_parent() == level
+		var is_ui: bool = node.scene_file_path.begins_with("res://ui/")
+		if in_root and node != player and not finishes.has(node) and not is_ui:
+			warning("%s лежит в корне уровня, а не в папке (Enemies, Pickups…)" % node.name)
+
+	if player == null:
+		return
+
+	# Дальности прыжков по параметрам героя этого уровня
+	var width: float = player.get_node("CollisionShape2D").shape.size.x
+	var speed: float = player.speed
+	var fast: float = speed * player.coffee_speed_multiplier
+	var normal_max: float = speed * air_time(player, false) + width
+	var coffee_max: float = fast * air_time(player, false) + width
+	var glide_max: float = speed * air_time(player, true) + width
+	var both_max: float = fast * air_time(player, true) + width
+	var climb: float = jump_height(player)
+	print("  Прыжок: обычный %.0f, с кофе %.0f, с птицей %.0f, кофе+птица %.0f px, высота %.1f px" \
+			% [normal_max, coffee_max, glide_max, both_max, climb])
+
+	# Верхний тайл в каждом столбце
+	var top_of: Dictionary = {}
+	for cell in ground.get_used_cells():
+		if not top_of.has(cell.x) or cell.y < top_of[cell.x]:
+			top_of[cell.x] = cell.y
+
+	# Провалы: подряд идущие пустые столбцы
+	var gaps: Array[Vector2i] = []
+	var x: int = used.position.x
+	while x < used.end.x:
+		if top_of.has(x):
+			x += 1
+			continue
+		var start: int = x
+		while x < used.end.x and not top_of.has(x):
+			x += 1
+		gaps.append(Vector2i(start, x))
+
+	var cups: Array[Node] = []
+	var birds: Array[Node] = []
+	var transports: Array[Node] = []
+	for node in objects:
+		if has_scene(node, CUP_SCENE):
+			cups.append(node)
+		elif has_scene(node, BIRD_SCENE):
+			birds.append(node)
+		elif is_transport(node):
+			transports.append(node)
+
+	for gap in gaps:
+		var gap_left: float = origin.x + gap.x * tile
+		var gap_right: float = origin.x + gap.y * tile
+		var w: float = gap_right - gap_left
+		var label: String = "провал x %.0f..%.0f (%d тайл., %.0f px)" % [gap_left, gap_right, gap.y - gap.x, w]
+
+		# Высота краёв: >0 — дальний край выше
+		var rise: int = top_of[gap.x - 1] - top_of[gap.y]
+		if rise != 0:
+			var rise_px: float = rise * tile
+			if rise_px > climb:
+				error("%s: дальний край выше на %.0f px, а прыжок только %.0f" % [label, rise_px, climb])
+			else:
+				warning("%s: края на разной высоте (%+d тайл.), дальность прыжка посчитана для ровных краёв" % [label, rise])
+
+		# Какие бонусы могут быть активны у края
+		var coffee_near: bool = false
+		for cup in cups:
+			var d: float = gap_left - level_pos(cup).x
+			if d >= 0.0 and d <= fast * COFFEE_RULE_TIME:
+				coffee_near = true
+		var bird_near: bool = false
+		for bird in birds:
+			var d: float = gap_left - level_pos(bird).x
+			var bird_speed: float = fast if coffee_near else speed
+			if d >= 0.0 and d <= bird_speed * bird.duration:
+				bird_near = true
+		var can: float = normal_max
+		var with: String = "без бонусов"
+		if coffee_near and bird_near:
+			can = both_max
+			with = "с кофе и птицей"
+		elif bird_near:
+			can = glide_max
+			with = "с птицей"
+		elif coffee_near:
+			can = coffee_max
+			with = "с кофе"
+
+		# Транспорт над провалом: его путь закрывает провал (остаток — обычный прыжок)
+		var bridged: bool = false
+		for t in transports:
+			var pos: Vector2 = level_pos(t)
+			var offset: Vector2 = t.offset
+			var half: float = t.get_node("CollisionShape2D").shape.size.x / 2.0
+			var path_left: float = pos.x + minf(0.0, offset.x) - half
+			var path_right: float = pos.x + maxf(0.0, offset.x) + half
+			var miss: float = maxf(0.0, path_left - gap_left) + maxf(0.0, gap_right - path_right)
+			if miss <= normal_max - MARGIN:
+				bridged = true
+
+		if bridged:
+			if w > normal_max + MARGIN and w <= can:
+				error("%s: задуман для транспорта, но перелетается %s (до %.0f px)" % [label, with, can])
+			elif w > normal_max + MARGIN and w <= can + MARGIN:
+				warning("%s: для транспорта, но %s до перелёта не хватает меньше тайла" % [label, with])
+			continue
+
+		if w > can:
+			error("%s: не пройти %s (максимум %.0f px). Нужен бонус перед провалом или транспорт" % [label, with, can])
+		elif w > can - MARGIN:
+			warning("%s: %s на пределе, запас меньше тайла (максимум %.0f px)" % [label, with, can])
+
+		# Ширина между категориями (нет запаса в тайл ни к одной)
+		var in_category: bool = w <= normal_max - MARGIN \
+				or (w >= normal_max + MARGIN and w <= coffee_max - MARGIN) \
+				or (w >= coffee_max + MARGIN and w <= glide_max - MARGIN)
+		if not in_category and w <= glide_max:
+			if coffee_near and w > normal_max and w <= coffee_max:
+				error("%s: ширина между категориями, и кофе рядом его открывает. См. таблицу провалов" % label)
+			else:
+				warning("%s: ширина между категориями (нет запаса в тайл). См. таблицу провалов" % label)

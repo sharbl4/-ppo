@@ -1,6 +1,7 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://objects/coffee_cup.gd" id="1_cup"]
+[ext_resource type="Script" path="res://objects/editor_hints/reach_hint.gd" id="9_hint"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_cup"]
 size = Vector2(16, 20)
@@ -39,3 +40,6 @@ default_color = Color(1, 1, 1, 0.8)
 points = PackedVector2Array(2, -10, 3, -13, 2, -16)
 width = 1.0
 default_color = Color(1, 1, 1, 0.8)
+
+[node name="EditorHint" type="Node2D" parent="."]
+script = ExtResource("9_hint")

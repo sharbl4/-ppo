@@ -1,0 +1,86 @@
+extends SceneTree
+
+# Одноразовый генератор levels/level_sandbox.tscn — уровня, унаследованного от шаблона.
+# После генерации песочница — обычная сцена, правится в редакторе.
+# ВНИМАНИЕ: повторный запуск перезапишет ручные правки песочницы.
+# Запуск: timeout 90 <godot> --headless --path . -s tools/make_sandbox.gd
+#
+# Сохранить сцену унаследованной из скрипта Godot не умеет (PackedScene.pack
+# копирует весь шаблон), поэтому .tscn пишется текстом: ссылка на шаблон,
+# нарисованная земля и добавленные объекты.
+
+const TEMPLATE: String = "res://levels/level_template.tscn"
+const OUT: String = "res://levels/level_sandbox.tscn"
+const GROUND_TOP: int = 20       # строка верхнего тайла земли (y = 320)
+const GROUND_ROWS: int = 3
+const PLATFORM_TILES: Array[Vector2i] = [Vector2i(5, 0), Vector2i(6, 0), Vector2i(7, 0)]
+const WALL_TILE: Vector2i = Vector2i(4, 0)
+
+# Сцены объектов -> id в файле
+var scenes: Dictionary = {}
+# Текст узлов объектов
+var nodes: String = ""
+
+
+func _initialize() -> void:
+	var level: Node = load(TEMPLATE).instantiate()
+	var ground: TileMapLayer = level.get_node("Ground")
+	# Участки земли: столбцы от и до (не включая). Между ними — провалы:
+	# 4 тайла (обычный прыжок), 7 тайлов (кофе), 11 тайлов (птица)
+	for part in [Vector2i(0, 30), Vector2i(34, 60), Vector2i(67, 90), Vector2i(101, 126)]:
+		var cells: Array[Vector2i] = []
+		for x in range(part.x, part.y):
+			for y in range(GROUND_TOP, GROUND_TOP + GROUND_ROWS):
+				cells.append(Vector2i(x, y))
+		ground.set_cells_terrain_connect(cells, 0, 0)
+	# Висячая платформа над вторым участком
+	for i in 5:
+		var tile: Vector2i = PLATFORM_TILES[1]
+		if i == 0:
+			tile = PLATFORM_TILES[0]
+		elif i == 4:
+			tile = PLATFORM_TILES[2]
+		ground.set_cell(Vector2i(40 + i, 17), 0, tile)
+	# Кирпичная стена в конце уровня
+	for y in range(GROUND_TOP - 5, GROUND_TOP):
+		ground.set_cell(Vector2i(125, y), 0, WALL_TILE)
+	var tile_data: String = Marshalls.raw_to_base64(ground.tile_map_data)
+	level.free()
+
+	add("Pickups", "res://objects/coffee_shop.tscn", "CoffeeShop", Vector2(600, 320), {})
+	add("Pickups", "res://objects/coffee_cup.tscn", "CoffeeCup", Vector2(900, 300), {})
+	add("Pickups", "res://objects/omsk_bird.tscn", "OmskBird", Vector2(1400, 298), {})
+	var tokens: Array[Vector2] = [Vector2(200, 298), Vector2(512, 260), Vector2(672, 256),
+			Vector2(1016, 250), Vector2(1528, 240), Vector2(1850, 298)]
+	for i in tokens.size():
+		add("Pickups", "res://objects/token.tscn", "Token%d" % (i + 1), tokens[i], {})
+	add("Enemies", "res://enemies/pigeon.tscn", "Pigeon1", Vector2(300, 290), {})
+	add("Enemies", "res://enemies/crow.tscn", "Crow1", Vector2(800, 236), {"patrol_distance": "60.0"})
+	add("Enemies", "res://enemies/magpie.tscn", "Magpie1", Vector2(1250, 220), {"detect_radius": "70.0"})
+	add("Enemies", "res://enemies/pigeon.tscn", "Pigeon2", Vector2(1760, 290), {"patrol_distance": "40.0"})
+
+	var text: String = "[gd_scene load_steps=%d format=4]\n\n" % (scenes.size() + 2)
+	text += "[ext_resource type=\"PackedScene\" path=\"%s\" id=\"1_template\"]\n" % TEMPLATE
+	for path in scenes:
+		text += "[ext_resource type=\"PackedScene\" path=\"%s\" id=\"%s\"]\n" % [path, scenes[path]]
+	text += "\n[node name=\"LevelSandbox\" instance=ExtResource(\"1_template\")]\n"
+	text += "\n[node name=\"Ground\" parent=\".\"]\ntile_map_data = PackedByteArray(\"%s\")\n" % tile_data
+	text += nodes
+	text += "\n[node name=\"Finish\" parent=\".\"]\nposition = Vector2(1960, 296)\n"
+	text += "\n[node name=\"Player\" parent=\".\"]\nposition = Vector2(48, 300)\n"
+
+	var file: FileAccess = FileAccess.open(OUT, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+	print("Сохранено: ", OUT)
+	quit()
+
+
+## Добавить объект в папку уровня (props — значения как в .tscn)
+func add(folder: String, scene_path: String, node_name: String, pos: Vector2, props: Dictionary) -> void:
+	if not scenes.has(scene_path):
+		scenes[scene_path] = "%d_%s" % [scenes.size() + 2, scene_path.get_file().get_basename()]
+	nodes += "\n[node name=\"%s\" parent=\"%s\" instance=ExtResource(\"%s\")]\n" % [node_name, folder, scenes[scene_path]]
+	nodes += "position = Vector2(%d, %d)\n" % [pos.x, pos.y]
+	for key in props:
+		nodes += "%s = %s\n" % [key, props[key]]
