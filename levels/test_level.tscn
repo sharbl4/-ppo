@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3 uid="uid://d3s47gjd3vkb1"]
+[gd_scene load_steps=11 format=3 uid="uid://d3s47gjd3vkb1"]
 
 [ext_resource type="PackedScene" path="res://player/player.tscn" id="1_player"]
 [ext_resource type="PackedScene" path="res://ui/touch_controls.tscn" id="2_touch"]
@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://ui/hud.tscn" id="4_hud"]
 [ext_resource type="PackedScene" path="res://objects/token.tscn" id="5_token"]
 [ext_resource type="PackedScene" path="res://objects/finish.tscn" id="6_finish"]
+[ext_resource type="PackedScene" path="res://enemies/pigeon.tscn" id="7_pigeon"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_floor_left"]
 size = Vector2(836, 32)
@@ -94,6 +95,14 @@ position = Vector2(680, 265)
 
 [node name="Token6" parent="." instance=ExtResource("5_token")]
 position = Vector2(770, 304)
+
+[node name="Pigeon1" parent="." instance=ExtResource("7_pigeon")]
+position = Vector2(380, 314)
+patrol_distance = 60.0
+
+[node name="Pigeon2" parent="." instance=ExtResource("7_pigeon")]
+position = Vector2(420, 274)
+patrol_distance = 36.0
 
 [node name="Finish" parent="." instance=ExtResource("6_finish")]
 position = Vector2(800, 296)
