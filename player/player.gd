@@ -20,7 +20,7 @@ extends CharacterBody2D
 ## Отскок, если в этот момент зажат прыжок
 @export var stomp_bounce_high: float = -340.0
 ## Наибольшая скорость падения при планировании («Омская птица»)
-@export var glide_fall_speed: float = 60.0
+@export var glide_fall_speed: float = 40.0
 ## За сколько секунд до конца бонуса крылья начинают мигать
 @export var bonus_warning_time: float = 1.5
 ## Скорость взмахов крыльями при планировании
