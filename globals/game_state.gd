@@ -18,6 +18,14 @@ func start_level() -> void:
 	reset_lives()
 
 
+## Новая игра с нуля: счёт и жизни как в начале
+func reset_game() -> void:
+	score = 0
+	level_start_score = 0
+	score_changed.emit(score)
+	reset_lives()
+
+
 ## Прибавить очки (например, за жетон)
 func add_score(amount: int) -> void:
 	score += amount
