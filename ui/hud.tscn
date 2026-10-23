@@ -58,6 +58,37 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 4
 text = "Счёт: 0"
 
+[node name="Tokens" type="HBoxContainer" parent="Margin/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Icon" type="Control" parent="Margin/VBox/Tokens"]
+custom_minimum_size = Vector2(16, 16)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Coin" type="Polygon2D" parent="Margin/VBox/Tokens/Icon"]
+position = Vector2(8, 8)
+scale = Vector2(0.66, 0.66)
+color = Color(1, 0.82, 0.1, 1)
+polygon = PackedVector2Array(12, 0, 10.392, 6, 6, 10.392, 0, 12, -6, 10.392, -10.392, 6, -12, 0, -10.392, -6, -6, -10.392, 0, -12, 6, -10.392, 10.392, -6)
+
+[node name="Inner" type="Polygon2D" parent="Margin/VBox/Tokens/Icon/Coin"]
+color = Color(0.85, 0.6, 0.05, 1)
+polygon = PackedVector2Array(8, 0, 6.928, 4, 4, 6.928, 0, 8, -4, 6.928, -6.928, 4, -8, 0, -6.928, -4, -4, -6.928, 0, -8, 4, -6.928, 6.928, -4)
+
+[node name="Letter" type="Line2D" parent="Margin/VBox/Tokens/Icon/Coin"]
+points = PackedVector2Array(-4, 4, -4, -4, 0, 1, 4, -4, 4, 4)
+width = 2.0
+default_color = Color(0.6, 0.1, 0.1, 1)
+
+[node name="CountLabel" type="Label" parent="Margin/VBox/Tokens"]
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+text = "0"
+
 [node name="GlideBonus" type="HBoxContainer" parent="Margin/VBox"]
 visible = false
 layout_mode = 2

@@ -59,6 +59,13 @@ theme_override_font_sizes/font_size = 20
 text = "Счёт: 0"
 horizontal_alignment = 1
 
+[node name="LostTokensLabel" type="Label" parent="Root/Center/VBox/Stats"]
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Потеряно жетонов: 0"
+horizontal_alignment = 1
+
 [node name="Buttons" type="HBoxContainer" parent="Root/Center/VBox"]
 layout_mode = 2
 size_flags_horizontal = 4

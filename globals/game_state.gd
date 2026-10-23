@@ -2,6 +2,8 @@ extends Node
 
 signal lives_changed(lives: int)
 signal score_changed(score: int)
+## Изменилось число жетонов за уровень
+signal tokens_changed(level_tokens: int)
 ## Герой потерял жизнь (птица и другие бонусы возвращаются на место)
 signal life_lost
 ## Жизни кончились: игра на паузе, ждём «Заново» или «В меню»
@@ -13,13 +15,29 @@ signal bonus_ended(id: StringName)
 
 ## Сколько жизней даётся на уровень
 const MAX_LIVES: int = 3
+## Сколько очков за каждую оставшуюся жизнь на финише
+const LIFE_BONUS: int = 10
+
+## Файл сохранения (тесты подставляют свой)
+var save_path: String = "user://save.json"
 
 var lives: int = MAX_LIVES
 var score: int = 0
 # Счёт на начало уровня: к нему откатываемся, если жизни кончились
 var level_start_score: int = 0
+# Жетоны метро — отдельная валюта. Всего в кошельке (хранится на диске)
+var wallet_tokens: int = 0
+# Жетоны за текущую попытку уровня. В кошелёк попадают только на финише
+var level_tokens: int = 0
+# Итоги последнего пройденного уровня — для экрана победы
+var last_level_tokens: int = 0
+var last_life_bonus: int = 0
 # Активные бонусы: имя бонуса -> сколько секунд ещё осталось
 var bonuses: Dictionary[StringName, float] = {}
+
+
+func _ready() -> void:
+	load_wallet()
 
 
 ## Отсчитываем время бонусов
@@ -35,8 +53,19 @@ func _physics_process(delta: float) -> void:
 ## Начать уровень: запомнить счёт и восстановить жизни
 func start_level() -> void:
 	level_start_score = score
+	set_level_tokens(0)
 	clear_bonuses()
 	reset_lives()
+
+
+## Герой дошёл до финиша: бонус за жизни, жетоны в кошелёк, сохранение
+func finish_level() -> void:
+	last_life_bonus = lives * LIFE_BONUS
+	add_score(last_life_bonus)
+	last_level_tokens = level_tokens
+	wallet_tokens += level_tokens
+	save_wallet()
+	start_level()
 
 
 ## Новая игра с нуля: счёт и жизни как в начале
@@ -44,11 +73,12 @@ func reset_game() -> void:
 	score = 0
 	level_start_score = 0
 	score_changed.emit(score)
+	set_level_tokens(0)
 	clear_bonuses()
 	reset_lives()
 
 
-## Прибавить очки (например, за жетон)
+## Прибавить очки (например, за врага)
 func add_score(amount: int) -> void:
 	score += amount
 	score_changed.emit(score)
@@ -79,6 +109,8 @@ func restart_level() -> void:
 	# Жетоны появятся снова, поэтому счёт откатываем
 	score = level_start_score
 	score_changed.emit(score)
+	# Жетоны за попытку сгорают, иначе их можно фармить перезапуском
+	set_level_tokens(0)
 	clear_bonuses()
 	reset_lives()
 	# Откладываем перезапуск, чтобы не менять сцену посреди обработки
@@ -88,6 +120,8 @@ func restart_level() -> void:
 ## Перейти на другую сцену (меню, уровень). Пауза снимается
 func go_to_scene(path: String) -> void:
 	get_tree().paused = false
+	# Незачисленные жетоны не уносим с собой (например, в меню)
+	set_level_tokens(0)
 	clear_bonuses()
 	get_tree().change_scene_to_file.call_deferred(path)
 
@@ -119,3 +153,48 @@ func clear_bonuses() -> void:
 	for id in bonuses.keys():
 		bonuses.erase(id)
 		bonus_ended.emit(id)
+
+
+## Подобрали жетон: пока только в счётчик уровня
+func add_tokens(amount: int) -> void:
+	set_level_tokens(level_tokens + amount)
+
+
+func set_level_tokens(value: int) -> void:
+	level_tokens = value
+	tokens_changed.emit(level_tokens)
+
+
+## Прочитать кошелёк с диска. Нет файла или он испорчен — кошелёк пустой
+func load_wallet() -> void:
+	var data: Dictionary = read_save()
+	var value: Variant = data.get("wallet_tokens", 0)
+	# В JSON все числа дробные, поэтому проверяем, что это целое и не меньше 0
+	if value is float and value >= 0.0 and value == floorf(value):
+		wallet_tokens = int(value)
+	else:
+		wallet_tokens = 0
+
+
+## Записать кошелёк на диск
+func save_wallet() -> void:
+	# Берём старые данные, чтобы не потерять другие поля (скины и т.п.)
+	var data: Dictionary = read_save()
+	data["wallet_tokens"] = wallet_tokens
+	var file: FileAccess = FileAccess.open(save_path, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify(data, "	"))
+
+
+## Прочитать файл сохранения в словарь. Если что-то не так — пустой словарь.
+## JSON, а не ConfigFile: ConfigFile пишет ошибку в консоль на испорченном файле
+func read_save() -> Dictionary:
+	if not FileAccess.file_exists(save_path):
+		return {}
+	var file: FileAccess = FileAccess.open(save_path, FileAccess.READ)
+	if file == null:
+		return {}
+	var json: JSON = JSON.new()
+	if json.parse(file.get_as_text()) != OK or not json.data is Dictionary:
+		return {}
+	return json.data

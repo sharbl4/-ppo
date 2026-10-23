@@ -1,8 +1,8 @@
 extends Area2D
 
-# Жетон омского метро: герой касается — получает очки, жетон исчезает
+# Жетон омского метро: герой касается — получает жетон, жетон исчезает
 
-## Сколько очков даёт жетон
+## Сколько жетонов даёт (не очков: жетоны — отдельная валюта)
 @export var value: int = 1
 ## На сколько пикселей жетон парит вверх-вниз
 @export var bob_height: float = 5.0
@@ -38,5 +38,5 @@ func _on_body_entered(body: Node2D) -> void:
 		return
 	if body is Player:
 		collected = true
-		GameState.add_score(value)
+		GameState.add_tokens(value)
 		queue_free()
