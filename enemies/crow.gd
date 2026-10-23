@@ -1,6 +1,7 @@
 extends Enemy
 
-# Ворона: летает туда-обратно по волнистой линии (синусоиде)
+# Ворона: летает туда-обратно по волнистой линии (синусоиде).
+# Прыжок сверху её побеждает (это умеет любой Enemy).
 
 ## Скорость полёта по горизонтали, пикселей в секунду
 @export var speed: float = 60.0
@@ -25,7 +26,7 @@ func _ready() -> void:
 	time = randf() * TAU
 
 
-func _physics_process(delta: float) -> void:
+func move(delta: float) -> void:
 	time += delta
 	position.x += direction * speed * delta
 	position.y = start_position.y + sin(time * wave_speed) * wave_amplitude
@@ -37,8 +38,6 @@ func _physics_process(delta: float) -> void:
 	elif position.x < start_position.x - patrol_distance:
 		position.x = start_position.x - patrol_distance
 		turn_around()
-
-	check_player_touch()
 
 
 ## Развернуться и отразить картинку

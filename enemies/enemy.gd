@@ -1,8 +1,45 @@
 class_name Enemy
 extends Area2D
 
-# Общий код всех врагов: урон герою при касании.
-# Враг пишет «extends Enemy» и в конце _physics_process вызывает check_player_touch().
+# Общий код всех врагов: урон при касании, смерть от прыжка сверху и падение.
+# Враг пишет «extends Enemy» и описывает своё движение в move(delta).
+
+## Сколько очков за прыжок на врага
+@export var stomp_score: int = 3
+## Гравитация при падении после смерти
+@export var death_gravity: float = 980.0
+## Начальная скорость падения (минус y — сначала чуть подлетает)
+@export var death_velocity: Vector2 = Vector2(0.0, -120.0)
+## Когда враг упал на столько пикселей — он точно за экраном, удаляем
+@export var death_fall_distance: float = 400.0
+## Скорость вращения звёздочек над головой
+@export var stars_speed: float = 6.0
+
+# Враг побеждён и падает
+var dead: bool = false
+# Высота врага в начале кадра — для проверки прыжка сверху
+var last_y: float = 0.0
+# Если враг двигается твином — сохрани его сюда, при смерти он остановится
+var move_tween: Tween
+# Скорость падения и точка смерти
+var fall_velocity: Vector2
+var death_y: float = 0.0
+# Звёздочки над головой (создаются при смерти)
+var stars: Node2D
+
+
+func _physics_process(delta: float) -> void:
+	if dead:
+		fall(delta)
+		return
+	last_y = global_position.y
+	move(delta)
+	check_player_touch()
+
+
+## Своё движение врага. Переписывается в голубе, вороне, сороке
+func move(_delta: float) -> void:
+	pass
 
 
 ## Проверяем каждый кадр, чтобы урон прошёл и после неуязвимости
@@ -12,7 +49,72 @@ func check_player_touch() -> void:
 			touch_player(other)
 
 
-## Что делать при касании героя. По умолчанию — урон.
-## Враг может переписать эту функцию (как голубь для прыжка сверху)
+## Касание героя: сверху — враг погибает, иначе — урон
 func touch_player(player: Player) -> void:
-	player.hit_by_enemy(global_position.x)
+	if dead:
+		return
+	if is_stomped_by(player):
+		die(player)
+	else:
+		player.hit_by_enemy(global_position.x)
+
+
+## Герой падает сверху: кадр назад его середина была выше середины врага.
+## Касание замечается с опозданием в кадр-два, поэтому сравниваем середины,
+## а не низ героя: так хватает запаса и для быстрой пикирующей сороки
+func is_stomped_by(player: Player) -> bool:
+	if player.velocity.y <= 0.0:
+		return false
+	var delta: float = get_physics_process_delta_time()
+	var previous_y: float = player.global_position.y - player.velocity.y * delta
+	return previous_y < last_y
+
+
+## Враг побеждён: очки, отскок героя, переворот и падение со звёздочками
+func die(player: Player) -> void:
+	dead = true
+	# Больше не задевает героя
+	$CollisionShape2D.set_deferred("disabled", true)
+	set_deferred("monitoring", false)
+	# Останавливаем всё, что могло двигать врага
+	if move_tween != null:
+		move_tween.kill()
+	for child in get_children():
+		if child is Timer:
+			child.stop()
+
+	GameState.add_score(stomp_score)
+	player.bounce()
+
+	# Переворачиваемся вверх ногами (scale.x не трогаем — это направление)
+	$Body.scale.y = -1.0
+	fall_velocity = Vector2(death_velocity.x * randf_range(-1.0, 1.0), death_velocity.y)
+	death_y = global_position.y
+	stars = make_stars()
+	add_child(stars)
+
+
+## Падение после смерти. Упал достаточно низко — удаляемся
+func fall(delta: float) -> void:
+	fall_velocity.y += death_gravity * delta
+	position += fall_velocity * delta
+	stars.rotation += stars_speed * delta
+	if global_position.y > death_y + death_fall_distance:
+		queue_free()
+
+
+## Три жёлтые звёздочки по кругу над головой
+func make_stars() -> Node2D:
+	var ring: Node2D = Node2D.new()
+	ring.position = Vector2(0.0, -14.0)
+	# Сплющиваем круг, чтобы звёзды кружились «нимбом»
+	ring.scale = Vector2(1.0, 0.4)
+	for i in 3:
+		var star: Polygon2D = Polygon2D.new()
+		star.color = Color(1.0, 0.9, 0.2, 1.0)
+		star.polygon = PackedVector2Array([
+			Vector2(0, -3), Vector2(1, -1), Vector2(3, 0), Vector2(1, 1),
+			Vector2(0, 3), Vector2(-1, 1), Vector2(-3, 0), Vector2(-1, -1)])
+		star.position = Vector2.RIGHT.rotated(TAU * i / 3.0) * 9.0
+		ring.add_child(star)
+	return ring
