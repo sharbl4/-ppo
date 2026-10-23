@@ -20,7 +20,7 @@ func _on_body_entered(body: Node2D) -> void:
 		return
 	if body is Player:
 		finished = true
-		GameState.start_level()
+		GameState.finish_level()
 		var target: String = next_level
 		if target == "":
 			target = win_screen
