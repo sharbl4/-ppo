@@ -1,0 +1,91 @@
+[gd_scene load_steps=6 format=3]
+
+[sub_resource type="Gradient" id="Gradient_normal"]
+offsets = PackedFloat32Array(0, 0.9, 1)
+colors = PackedColorArray(1, 1, 1, 0.35, 1, 1, 1, 0.35, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_normal"]
+gradient = SubResource("Gradient_normal")
+width = 56
+height = 56
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="Gradient" id="Gradient_pressed"]
+offsets = PackedFloat32Array(0, 0.9, 1)
+colors = PackedColorArray(1, 1, 1, 0.6, 1, 1, 1, 0.6, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_pressed"]
+gradient = SubResource("Gradient_pressed")
+width = 56
+height = 56
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_button"]
+radius = 28.0
+
+[node name="TouchControls" type="CanvasLayer"]
+layer = 10
+
+[node name="LeftCorner" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 16.0
+offset_top = -72.0
+offset_right = 140.0
+offset_bottom = -16.0
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="LeftButton" type="TouchScreenButton" parent="LeftCorner"]
+texture_normal = SubResource("GradientTexture2D_normal")
+texture_pressed = SubResource("GradientTexture2D_pressed")
+shape = SubResource("CircleShape2D_button")
+passby_press = true
+action = "move_left"
+
+[node name="Arrow" type="Polygon2D" parent="LeftCorner/LeftButton"]
+color = Color(1, 1, 1, 0.7)
+polygon = PackedVector2Array(20, 28, 34, 18, 34, 38)
+
+[node name="RightButton" type="TouchScreenButton" parent="LeftCorner"]
+position = Vector2(68, 0)
+texture_normal = SubResource("GradientTexture2D_normal")
+texture_pressed = SubResource("GradientTexture2D_pressed")
+shape = SubResource("CircleShape2D_button")
+passby_press = true
+action = "move_right"
+
+[node name="Arrow" type="Polygon2D" parent="LeftCorner/RightButton"]
+color = Color(1, 1, 1, 0.7)
+polygon = PackedVector2Array(36, 28, 22, 18, 22, 38)
+
+[node name="RightCorner" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -72.0
+offset_top = -72.0
+offset_right = -16.0
+offset_bottom = -16.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="JumpButton" type="TouchScreenButton" parent="RightCorner"]
+texture_normal = SubResource("GradientTexture2D_normal")
+texture_pressed = SubResource("GradientTexture2D_pressed")
+shape = SubResource("CircleShape2D_button")
+action = "jump"
+
+[node name="Arrow" type="Polygon2D" parent="RightCorner/JumpButton"]
+color = Color(1, 1, 1, 0.7)
+polygon = PackedVector2Array(28, 19, 18, 35, 38, 35)
