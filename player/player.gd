@@ -129,7 +129,8 @@ func hit_by_enemy(enemy_x: float) -> void:
 	blink_tween = create_tween().set_loops()
 	blink_tween.tween_property(self, "modulate:a", 0.3, 0.1)
 	blink_tween.tween_property(self, "modulate:a", 1.0, 0.1)
-	get_tree().create_timer(invulnerable_time).timeout.connect(_end_invulnerability)
+	# false — таймер стоит на паузе вместе с игрой
+	get_tree().create_timer(invulnerable_time, false).timeout.connect(_end_invulnerability)
 
 
 ## Неуязвимость закончилась: перестаём мигать

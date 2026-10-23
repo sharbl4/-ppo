@@ -18,8 +18,8 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-mouse_filter = 2
 color = Color(0.12, 0.14, 0.2, 1)
+mouse_filter = 2
 
 [node name="Center" type="CenterContainer" parent="."]
 layout_mode = 1
@@ -39,15 +39,31 @@ theme_override_font_sizes/font_size = 32
 text = "Уровень пройден!"
 horizontal_alignment = 1
 
-[node name="ScoreLabel" type="Label" parent="Center/VBox"]
+[node name="Stats" type="VBoxContainer" parent="Center/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="ScoreLabel" type="Label" parent="Center/VBox/Stats"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "Счёт: 0"
 horizontal_alignment = 1
 
-[node name="RestartButton" type="Button" parent="Center/VBox"]
+[node name="Buttons" type="HBoxContainer" parent="Center/VBox"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 16
+
+[node name="RestartButton" type="Button" parent="Center/VBox/Buttons"]
 custom_minimum_size = Vector2(200, 64)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 24
 text = "Заново"
+
+[node name="MenuButton" type="Button" parent="Center/VBox/Buttons"]
+custom_minimum_size = Vector2(200, 64)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 24
+text = "В меню"
