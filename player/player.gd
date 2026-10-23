@@ -9,9 +9,21 @@ extends CharacterBody2D
 @export var gravity: float = 980.0
 ## Если герой упал ниже этой высоты — это как яма
 @export var fall_limit_y: float = 600.0
+## Скорость отброса от врага (x — в сторону, минус y — вверх)
+@export var knockback_velocity: Vector2 = Vector2(160.0, -180.0)
+## Сколько секунд после удара управление не перебивает отброс
+@export var knockback_time: float = 0.25
+## Сколько секунд после удара враги не отнимают жизни
+@export var invulnerable_time: float = 1.5
 
 # Точка старта, куда герой возвращается после потери жизни
 var start_position: Vector2
+# Неуязвим после удара врага
+var invulnerable: bool = false
+# Сколько ещё секунд длится отброс
+var knockback_timer: float = 0.0
+# Мигание во время неуязвимости
+var blink_tween: Tween
 
 
 func _ready() -> void:
@@ -33,9 +45,13 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("jump") and is_on_floor():
 		velocity.y = jump_velocity
 
-	# -1 влево, 1 вправо, 0 стоим
-	var direction: float = Input.get_axis("move_left", "move_right")
-	velocity.x = direction * speed
+	if knockback_timer > 0.0:
+		# Пока летим от удара, управление не работает
+		knockback_timer -= delta
+	else:
+		# -1 влево, 1 вправо, 0 стоим
+		var direction: float = Input.get_axis("move_left", "move_right")
+		velocity.x = direction * speed
 
 	move_and_slide()
 
@@ -44,6 +60,33 @@ func _physics_process(delta: float) -> void:
 func hurt() -> void:
 	GameState.lose_life()
 	respawn()
+
+
+## Удар врага: жизнь минус, отброс и неуязвимость, но без возврата на старт
+func hit_by_enemy(enemy_x: float) -> void:
+	if invulnerable:
+		return
+	GameState.lose_life()
+
+	# Отбрасываем в сторону от врага
+	var side: float = 1.0
+	if global_position.x < enemy_x:
+		side = -1.0
+	velocity = Vector2(knockback_velocity.x * side, knockback_velocity.y)
+	knockback_timer = knockback_time
+
+	invulnerable = true
+	blink_tween = create_tween().set_loops()
+	blink_tween.tween_property(self, "modulate:a", 0.3, 0.1)
+	blink_tween.tween_property(self, "modulate:a", 1.0, 0.1)
+	get_tree().create_timer(invulnerable_time).timeout.connect(_end_invulnerability)
+
+
+## Неуязвимость закончилась: перестаём мигать
+func _end_invulnerability() -> void:
+	invulnerable = false
+	blink_tween.kill()
+	modulate.a = 1.0
 
 
 ## Вернуть героя в точку старта
