@@ -1,0 +1,79 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://objects/moving_platform.tscn" id="1_base"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_ikarus"]
+size = Vector2(110, 26)
+
+[node name="Ikarus" instance=ExtResource("1_base")]
+
+[node name="CollisionShape2D" parent="."]
+position = Vector2(0, 13)
+shape = SubResource("RectangleShape2D_ikarus")
+
+[node name="RearSection" type="Polygon2D" parent="Visual"]
+color = Color(1, 0.6, 0.1, 1)
+polygon = PackedVector2Array(-55, 2, -53, 0, -5, 0, -5, 22, -55, 22)
+
+[node name="FrontSection" type="Polygon2D" parent="Visual"]
+color = Color(1, 0.6, 0.1, 1)
+polygon = PackedVector2Array(5, 0, 53, 0, 55, 2, 55, 22, 5, 22)
+
+[node name="Accordion" type="Polygon2D" parent="Visual"]
+color = Color(0.25, 0.25, 0.28, 1)
+polygon = PackedVector2Array(-5, 1, 5, 1, 5, 21, -5, 21)
+
+[node name="Fold1" type="Polygon2D" parent="Visual"]
+color = Color(0.5, 0.5, 0.52, 1)
+polygon = PackedVector2Array(-3.5, 2, -2.5, 2, -2.5, 20, -3.5, 20)
+
+[node name="Fold2" type="Polygon2D" parent="Visual"]
+color = Color(0.5, 0.5, 0.52, 1)
+polygon = PackedVector2Array(-0.5, 2, 0.5, 2, 0.5, 20, -0.5, 20)
+
+[node name="Fold3" type="Polygon2D" parent="Visual"]
+color = Color(0.5, 0.5, 0.52, 1)
+polygon = PackedVector2Array(2.5, 2, 3.5, 2, 3.5, 20, 2.5, 20)
+
+[node name="Window1" type="Polygon2D" parent="Visual"]
+color = Color(0.2, 0.3, 0.45, 1)
+polygon = PackedVector2Array(-51, 3, -41, 3, -41, 11, -51, 11)
+
+[node name="Window2" type="Polygon2D" parent="Visual"]
+color = Color(0.2, 0.3, 0.45, 1)
+polygon = PackedVector2Array(-37, 3, -27, 3, -27, 11, -37, 11)
+
+[node name="Window3" type="Polygon2D" parent="Visual"]
+color = Color(0.2, 0.3, 0.45, 1)
+polygon = PackedVector2Array(-23, 3, -13, 3, -13, 11, -23, 11)
+
+[node name="Window4" type="Polygon2D" parent="Visual"]
+color = Color(0.2, 0.3, 0.45, 1)
+polygon = PackedVector2Array(9, 3, 19, 3, 19, 11, 9, 11)
+
+[node name="Window5" type="Polygon2D" parent="Visual"]
+color = Color(0.2, 0.3, 0.45, 1)
+polygon = PackedVector2Array(23, 3, 33, 3, 33, 11, 23, 11)
+
+[node name="Window6" type="Polygon2D" parent="Visual"]
+color = Color(0.2, 0.3, 0.45, 1)
+polygon = PackedVector2Array(37, 3, 46, 3, 46, 11, 37, 11)
+
+[node name="Windshield" type="Polygon2D" parent="Visual"]
+color = Color(0.2, 0.3, 0.45, 1)
+polygon = PackedVector2Array(49, 3, 53, 3, 54, 5, 54, 12, 49, 12)
+
+[node name="WheelRear" type="Polygon2D" parent="Visual"]
+position = Vector2(-40, 22)
+color = Color(0.12, 0.12, 0.14, 1)
+polygon = PackedVector2Array(4, 0, 2.8, 2.8, 0, 4, -2.8, 2.8, -4, 0, -2.8, -2.8, 0, -4, 2.8, -2.8)
+
+[node name="WheelMiddle" type="Polygon2D" parent="Visual"]
+position = Vector2(14, 22)
+color = Color(0.12, 0.12, 0.14, 1)
+polygon = PackedVector2Array(4, 0, 2.8, 2.8, 0, 4, -2.8, 2.8, -4, 0, -2.8, -2.8, 0, -4, 2.8, -2.8)
+
+[node name="WheelFront" type="Polygon2D" parent="Visual"]
+position = Vector2(44, 22)
+color = Color(0.12, 0.12, 0.14, 1)
+polygon = PackedVector2Array(4, 0, 2.8, 2.8, 0, 4, -2.8, 2.8, -4, 0, -2.8, -2.8, 0, -4, 2.8, -2.8)
