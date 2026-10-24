@@ -3,7 +3,7 @@ extends Control
 # Главное меню: «Играть» и «Выход»
 
 ## С какого уровня начинать игру
-@export_file("*.tscn") var first_level: String = "res://levels/test_level.tscn"
+@export_file("*.tscn") var first_level: String = "res://levels/level_sandbox.tscn"
 
 @onready var play_button: Button = $Center/VBox/Buttons/PlayButton
 @onready var exit_button: Button = $Center/VBox/Buttons/ExitButton
