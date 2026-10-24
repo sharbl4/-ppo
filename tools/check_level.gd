@@ -10,7 +10,7 @@ const COFFEE_RULE_TIME: float = 6.0  # правило уровней: ~6 с бе
 const MARGIN: float = 16.0           # запас: 1 тайл
 
 const PLAYER_SCENE: String = "res://player/player.tscn"
-const FINISH_SCENE: String = "res://objects/finish.tscn"
+const FINISH_SCRIPT: String = "res://objects/finish.gd"  # флаг, Тарские ворота
 const CUP_SCENE: String = "res://objects/coffee_cup.tscn"
 const BIRD_SCENE: String = "res://objects/omsk_bird.tscn"
 const TRANSPORT_SCRIPT: String = "res://objects/moving_platform.gd"
@@ -75,9 +75,13 @@ func placed_objects() -> Array[Node]:
 	return result
 
 
-func is_transport(node: Node) -> bool:
+func has_script(node: Node, script_path: String) -> bool:
 	var script: Script = node.get_script()
-	return script != null and script.resource_path == TRANSPORT_SCRIPT
+	return script != null and script.resource_path == script_path
+
+
+func is_transport(node: Node) -> bool:
+	return has_script(node, TRANSPORT_SCRIPT)
 
 
 func has_scene(node: Node, scene_path: String) -> bool:
@@ -121,7 +125,7 @@ func check_level() -> void:
 	for node in objects:
 		if has_scene(node, PLAYER_SCENE):
 			player = node
-		elif has_scene(node, FINISH_SCENE):
+		elif has_script(node, FINISH_SCRIPT):
 			finishes.append(node)
 	if player == null:
 		error("нет героя (старта)")

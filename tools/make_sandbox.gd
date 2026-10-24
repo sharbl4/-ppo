@@ -58,6 +58,8 @@ func _initialize() -> void:
 	add("Enemies", "res://enemies/crow.tscn", "Crow1", Vector2(800, 236), {"patrol_distance": "60.0"})
 	add("Enemies", "res://enemies/magpie.tscn", "Magpie1", Vector2(1250, 220), {"detect_radius": "70.0"})
 	add("Enemies", "res://enemies/pigeon.tscn", "Pigeon2", Vector2(1760, 290), {"patrol_distance": "40.0"})
+	# Финиш — обычный объект в корне уровня (флаг или Тарские ворота)
+	add(".", "res://objects/finish_gates.tscn", "FinishGates", Vector2(1960, 296), {})
 
 	var text: String = "[gd_scene load_steps=%d format=4]\n\n" % (scenes.size() + 2)
 	text += "[ext_resource type=\"PackedScene\" path=\"%s\" id=\"1_template\"]\n" % TEMPLATE
@@ -66,7 +68,6 @@ func _initialize() -> void:
 	text += "\n[node name=\"LevelSandbox\" instance=ExtResource(\"1_template\")]\n"
 	text += "\n[node name=\"Ground\" parent=\".\"]\ntile_map_data = PackedByteArray(\"%s\")\n" % tile_data
 	text += nodes
-	text += "\n[node name=\"Finish\" parent=\".\"]\nposition = Vector2(1960, 296)\n"
 	text += "\n[node name=\"Player\" parent=\".\"]\nposition = Vector2(48, 300)\n"
 
 	var file: FileAccess = FileAccess.open(OUT, FileAccess.WRITE)
