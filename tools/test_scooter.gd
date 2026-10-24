@@ -1,7 +1,8 @@
 extends SceneTree
 
 # Тест самоката (и туриста рядом с ним). Запуск:
-#   timeout 90 <godot> --headless --path . -s tools/test_scooter.gd
+#   timeout 90 <godot> --headless --path . -s tools/test_scooter.gd [-- 1.4]
+# Число после «--» — скорость игры (game_speed), по умолчанию 1.0.
 # Код выхода 0 — всё хорошо, 1 — что-то сломалось (смотри строки «ПРОВАЛ»).
 # class_name проекта здесь не используем (см. CLAUDE.md), только сцены и get().
 
@@ -15,7 +16,14 @@ func _initialize() -> void:
 
 
 func run() -> void:
-	game_state = root.get_node("GameState")
+	var game_state_node: Node = root.get_node("GameState")
+	# Скорость игры из командной строки (-- 1.4), иначе обычная
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	if not args.is_empty():
+		game_state_node.game_speed = float(args[0])
+	Engine.time_scale = game_state_node.game_speed
+	print("Скорость игры ", game_state_node.game_speed)
+	game_state = game_state_node
 	game_state.reset_game()
 	world = Node2D.new()
 	root.add_child(world)
@@ -46,6 +54,15 @@ func frames(count: int) -> void:
 		await physics_frame
 
 
+## Сколько физических кадров идёт sec игровых секунд при текущей скорости
+func frames_for(sec: float) -> int:
+	return roundi(sec * Engine.physics_ticks_per_second / Engine.time_scale)
+
+
+func seconds(sec: float) -> void:
+	await frames(frames_for(sec))
+
+
 func add_ground(center: Vector2, size: Vector2) -> StaticBody2D:
 	var ground: StaticBody2D = StaticBody2D.new()
 	var shape: CollisionShape2D = CollisionShape2D.new()
@@ -74,7 +91,7 @@ func test_turns_at_edges() -> void:
 	var last_direction: float = 1.0
 	var min_x: float = 1000.0
 	var max_x: float = -1000.0
-	for i in 300:
+	for i in frames_for(5.0):
 		await physics_frame
 		if scooter.direction != last_direction:
 			turns += 1
@@ -96,7 +113,7 @@ func test_stomp_bounces() -> void:
 	var player: CharacterBody2D = add_scene("res://player/player.tscn", Vector2(160, 270))
 	player.velocity = Vector2(0, 100)
 	var bounced: bool = false
-	for i in 120:
+	for i in frames_for(2.0):
 		await physics_frame
 		if player.velocity.y < -150.0:
 			bounced = true
@@ -115,7 +132,7 @@ func test_side_hurts() -> void:
 	var player: CharacterBody2D = add_scene("res://player/player.tscn", Vector2(120, 308))
 	var scooter: Node2D = add_scene("res://enemies/scooter.tscn", Vector2(200, 310),
 			{"start_direction": -1, "speed": 60.0})
-	for i in 90:
+	for i in frames_for(1.5):
 		await physics_frame
 	check(game_state.lives == 2, "снята одна жизнь: осталось %d" % game_state.lives)
 	player.queue_free()
@@ -135,7 +152,7 @@ func test_turns_at_tourist() -> void:
 	var tourist: Node2D = add_still_tourist(240)
 	var scooter: Node2D = add_scene("res://enemies/scooter.tscn", Vector2(160, 310), {"start_direction": 1})
 	var max_x: float = 0.0
-	for i in 120:
+	for i in frames_for(2.0):
 		await physics_frame
 		max_x = maxf(max_x, scooter.position.x)
 	# Турист шириной 14, самокат 24: вплотную — это x 221
@@ -153,7 +170,7 @@ func test_pigeon_passes_tourist() -> void:
 			{"patrol_distance": 60.0, "speed": 60.0, "speed_spread": 0.0})
 	var min_x: float = 1000.0
 	var max_x: float = -1000.0
-	for i in 240:
+	for i in frames_for(4.0):
 		await physics_frame
 		min_x = minf(min_x, pigeon.position.x)
 		max_x = maxf(max_x, pigeon.position.x)
@@ -169,7 +186,7 @@ func test_stand_on_tourist() -> void:
 	var tourist: Node2D = add_still_tourist(160)
 	await frames(2)
 	var player: CharacterBody2D = add_scene("res://player/player.tscn", Vector2(160, 240))
-	await frames(90)
+	await seconds(1.5)
 	# Верх туриста 320 - 28 = 292, середина героя на 12 выше
 	check(player.is_on_floor() and absf(player.position.y - 280.0) < 1.0,
 			"стоит на туристе: y %.1f (ждём 280)" % player.position.y)

@@ -15,6 +15,8 @@ extends Node2D
 
 
 func _ready() -> void:
+	# Темп игры: всё в уровне идёт в game_speed раз быстрее
+	Engine.time_scale = GameState.game_speed
 	# Тайлы получают коллизии с задержкой, и в первом физическом кадре
 	# голубь, самокат и турист не нашли бы землю под собой. Строим сразу
 	ground.update_internals()
@@ -29,6 +31,11 @@ func _ready() -> void:
 	var screen_height: float = ProjectSettings.get_setting("display/window/size/viewport_height", 360)
 	camera.limit_top = int(minf(bounds.position.y - sky_height, bounds.end.y - screen_height))
 	player.fall_limit_y = bounds.end.y + fall_margin
+
+
+## Ушли с уровня (меню, экран победы, перезапуск) — там обычная скорость
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
 
 
 ## Прямоугольник нарисованной земли в координатах уровня
