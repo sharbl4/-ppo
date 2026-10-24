@@ -1,13 +1,17 @@
 extends SceneTree
 
 # Проверка уровня. Запуск (одна команда, см. CLAUDE.md):
-#   timeout 90 <godot> --headless --path . -s tools/check_level.gd -- res://levels/level_sandbox.tscn
+#   timeout 90 <godot> --headless --path . -s tools/check_level.gd -- res://levels/level_sandbox.tscn [1.4]
+# Второе число — скорость игры (game_speed), по умолчанию — как в GameState.
 # Печатает ОШИБКИ и ПРЕДУПРЕЖДЕНИЯ. Код выхода 1, если есть ошибки.
 # Уровень загружается, но не запускается: объекты не двигаются.
 # Объекты узнаём по пути их сцены (class_name в -s скриптах не используем).
 
 const COFFEE_RULE_TIME: float = 6.0  # правило уровней: ~6 с бега с кофе
 const MARGIN: float = 16.0           # запас: 1 тайл
+# Провал «только с кофе» без кофе физически не перепрыгнуть, поэтому снизу
+# хватает полтайла запаса (с тайлом для кофе не осталось ни одной ширины)
+const COFFEE_LOW_MARGIN: float = 8.0
 
 const PLAYER_SCENE: String = "res://player/player.tscn"
 const FINISH_SCRIPT: String = "res://objects/finish.gd"  # флаг, Тарские ворота
@@ -21,6 +25,8 @@ const MANHOLE_SCENE: String = "res://objects/manhole.tscn"
 var errors: int = 0
 var warnings: int = 0
 var level: Node
+# Длина физического шага в игровых секундах: при game_speed 1.4 шаг в 1.4 раза длиннее
+var dt: float = 1.0 / 60.0
 
 
 func _initialize() -> void:
@@ -30,13 +36,20 @@ func _initialize() -> void:
 		quit(2)
 		return
 	var path: String = args[0]
+	# Скорость игры: из командной строки или значение по умолчанию из GameState
+	var game_state: Node = load("res://globals/game_state.gd").new()
+	var game_speed: float = game_state.game_speed
+	game_state.free()
+	if args.size() > 1:
+		game_speed = float(args[1])
+	dt = game_speed / ProjectSettings.get_setting("physics/common/physics_ticks_per_second", 60)
 	var scene: PackedScene = load(path)
 	if scene == null:
 		print("Не удалось загрузить ", path)
 		quit(2)
 		return
 	level = scene.instantiate()
-	print("Проверка уровня ", path)
+	print("Проверка уровня ", path, " (скорость игры ", game_speed, ")")
 	check_level()
 	print("Итого: ошибок %d, предупреждений %d" % [errors, warnings])
 	level.free()
@@ -91,29 +104,29 @@ func has_scene(node: Node, scene_path: String) -> bool:
 	return node.scene_file_path == scene_path
 
 
-## Время в воздухе прыжка с места до той же высоты (покадрово, как в игре)
+## Время в воздухе прыжка с места до той же высоты (покадрово, как в игре).
+## В кадре отрыва герой ещё на земле: гравитации нет, он сразу летит со скоростью прыжка
 func air_time(player: Node, glide: bool) -> float:
-	var dt: float = 1.0 / 60.0
 	var vy: float = player.jump_velocity
-	var y: float = 0.0
-	var t: float = 0.0
-	while t < 10.0:
+	var y: float = vy * dt
+	var t: float = dt
+	while y < 0.0 and t < 10.0:
 		vy += player.gravity * dt
 		if glide and vy > 0.0:
 			vy = minf(vy, player.glide_fall_speed)
 		y += vy * dt
 		t += dt
-		if y >= 0.0:
-			break
 	return t
 
 
-## Высота прыжка (или отскока) с начальной скоростью velocity
-func jump_height(player: Node, velocity: float) -> float:
-	var dt: float = 1.0 / 60.0
+## Высота прыжка с начальной скоростью velocity. from_floor — прыжок с земли
+## (в первом кадре без гравитации); отскок от врага — уже в воздухе, гравитация сразу
+func jump_height(player: Node, velocity: float, from_floor: bool) -> float:
 	var vy: float = velocity
 	var y: float = 0.0
-	var top: float = 0.0
+	if from_floor:
+		y = vy * dt
+	var top: float = y
 	while vy < 0.0:
 		vy += player.gravity * dt
 		y += vy * dt
@@ -178,7 +191,7 @@ func check_level() -> void:
 	var coffee_max: float = fast * air_time(player, false) + width
 	var glide_max: float = speed * air_time(player, true) + width
 	var both_max: float = fast * air_time(player, true) + width
-	var climb: float = jump_height(player, player.jump_velocity)
+	var climb: float = jump_height(player, player.jump_velocity, true)
 	print("  Прыжок: обычный %.0f, с кофе %.0f, с птицей %.0f, кофе+птица %.0f px, высота %.1f px" \
 			% [normal_max, coffee_max, glide_max, both_max, climb])
 
@@ -226,7 +239,7 @@ func check_level() -> void:
 	# Люки: стоят ровно над своей дырой. Закрытый люк для самоката — дорога
 	for manhole in manholes:
 		check_manhole(manhole, gaps, top_of, cells, origin, tile)
-	var bounce: float = jump_height(player, player.stomp_bounce_high)
+	var bounce: float = jump_height(player, player.stomp_bounce_high, false)
 	for scooter in scooters:
 		check_scooter(scooter, cells, used, origin, tile, bounce)
 
@@ -295,7 +308,7 @@ func check_level() -> void:
 
 		# Ширина между категориями (нет запаса в тайл ни к одной)
 		var in_category: bool = w <= normal_max - MARGIN \
-				or (w >= normal_max + MARGIN and w <= coffee_max - MARGIN) \
+				or (w >= normal_max + COFFEE_LOW_MARGIN and w <= coffee_max - MARGIN) \
 				or (w >= coffee_max + MARGIN and w <= glide_max - MARGIN)
 		if not in_category and w <= glide_max:
 			if coffee_near and w > normal_max and w <= coffee_max:
