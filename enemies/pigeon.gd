@@ -57,22 +57,6 @@ func turn_around() -> void:
 	body.scale.x = direction
 
 
-## Опуститься на землю под собой: луч вниз, ноги ставим на точку попадания.
-## Делается в физическом кадре, когда земля (и тайлы) уже есть в мире
+## Опуститься на землю под собой (делается в первом физическом кадре)
 func snap_to_floor() -> void:
-	if floor_snap_distance <= 0.0:
-		return
-	var half_height: float = $CollisionShape2D.shape.size.y / 2.0
-	var query: PhysicsRayQueryParameters2D = PhysicsRayQueryParameters2D.create(
-		global_position, global_position + Vector2(0, floor_snap_distance + half_height))
-	var space: PhysicsDirectSpaceState2D = get_world_2d().direct_space_state
-	# Героя пропускаем: он тоже твёрдое тело
-	for attempt in 3:
-		var hit: Dictionary = space.intersect_ray(query)
-		if hit.is_empty():
-			return
-		if hit.collider is Player:
-			query.exclude = [hit.rid]
-			continue
-		global_position.y = hit.position.y - half_height
-		return
+	FloorSnap.snap(self, $CollisionShape2D.shape.size.y / 2.0, floor_snap_distance)

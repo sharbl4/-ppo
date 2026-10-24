@@ -3,6 +3,7 @@ extends Area2D
 
 # Общий код всех врагов: урон при касании, смерть от прыжка сверху и падение.
 # Враг пишет «extends Enemy» и описывает своё движение в move(delta).
+# Другое поведение при прыжке сверху — переписать on_stomp (так сделан самокат).
 
 ## Сколько очков за прыжок на врага
 @export var stomp_score: int = 3
@@ -49,14 +50,24 @@ func check_player_touch() -> void:
 			touch_player(other)
 
 
-## Касание героя: сверху — враг погибает, иначе — урон
+## Касание героя: сверху — on_stomp, иначе — on_side_touch
 func touch_player(player: Player) -> void:
 	if dead:
 		return
 	if is_stomped_by(player):
-		die(player)
+		on_stomp(player)
 	else:
-		player.hit_by_enemy(global_position.x)
+		on_side_touch(player)
+
+
+## Герой прыгнул сверху. Обычный враг погибает; самокат переписывает это
+func on_stomp(player: Player) -> void:
+	die(player)
+
+
+## Герой коснулся сбоку или снизу: урон
+func on_side_touch(player: Player) -> void:
+	player.hit_by_enemy(global_position.x)
 
 
 ## Герой падает сверху: кадр назад его середина была выше середины врага.

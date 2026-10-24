@@ -14,6 +14,7 @@ const FINISH_SCRIPT: String = "res://objects/finish.gd"  # флаг, Тарск�
 const CUP_SCENE: String = "res://objects/coffee_cup.tscn"
 const BIRD_SCENE: String = "res://objects/omsk_bird.tscn"
 const TRANSPORT_SCRIPT: String = "res://objects/moving_platform.gd"
+const SCOOTER_SCENE: String = "res://enemies/scooter.tscn"
 
 var errors: int = 0
 var warnings: int = 0
@@ -105,10 +106,10 @@ func air_time(player: Node, glide: bool) -> float:
 	return t
 
 
-## Высота прыжка
-func jump_height(player: Node) -> float:
+## Высота прыжка (или отскока) с начальной скоростью velocity
+func jump_height(player: Node, velocity: float) -> float:
 	var dt: float = 1.0 / 60.0
-	var vy: float = player.jump_velocity
+	var vy: float = velocity
 	var y: float = 0.0
 	var top: float = 0.0
 	while vy < 0.0:
@@ -171,7 +172,7 @@ func check_level() -> void:
 	var coffee_max: float = fast * air_time(player, false) + width
 	var glide_max: float = speed * air_time(player, true) + width
 	var both_max: float = fast * air_time(player, true) + width
-	var climb: float = jump_height(player)
+	var climb: float = jump_height(player, player.jump_velocity)
 	print("  Прыжок: обычный %.0f, с кофе %.0f, с птицей %.0f, кофе+птица %.0f px, высота %.1f px" \
 			% [normal_max, coffee_max, glide_max, both_max, climb])
 
@@ -196,6 +197,7 @@ func check_level() -> void:
 	var cups: Array[Node] = []
 	var birds: Array[Node] = []
 	var transports: Array[Node] = []
+	var scooters: Array[Node] = []
 	for node in objects:
 		if has_scene(node, CUP_SCENE):
 			cups.append(node)
@@ -203,6 +205,16 @@ func check_level() -> void:
 			birds.append(node)
 		elif is_transport(node):
 			transports.append(node)
+		elif has_scene(node, SCOOTER_SCENE):
+			scooters.append(node)
+
+	# Самокаты: где ездят и на что с них можно запрыгнуть
+	var cells: Dictionary = {}
+	for cell in ground.get_used_cells():
+		cells[cell] = true
+	var bounce: float = jump_height(player, player.stomp_bounce_high)
+	for scooter in scooters:
+		check_scooter(scooter, cells, used, origin, tile, bounce)
 
 	for gap in gaps:
 		var gap_left: float = origin.x + gap.x * tile
@@ -276,3 +288,57 @@ func check_level() -> void:
 				error("%s: ширина между категориями, и кофе рядом его открывает. См. таблицу провалов" % label)
 			else:
 				warning("%s: ширина между категориями (нет запаса в тайл). См. таблицу провалов" % label)
+
+
+## Самокат едет по земле, пока впереди нет стены или края. Находим этот путь
+## и ищем рядом уступы выше 2 тайлов: с отскока от самоката (его высота + отскок)
+## на них можно запрыгнуть, хотя обычным прыжком нельзя
+func check_scooter(scooter: Node, cells: Dictionary, used: Rect2i, origin: Vector2,
+		tile: float, bounce: float) -> void:
+	var pos: Vector2 = level_pos(scooter)
+	var col: int = floori((pos.x - origin.x) / tile)
+	var row: int = floori((pos.y - origin.y) / tile)
+	# Земля под самокатом
+	var floor_row: int = -1
+	for r in range(row, used.end.y):
+		if cells.has(Vector2i(col, r)):
+			floor_row = r
+			break
+	var floor_y: float = origin.y + floor_row * tile
+	if floor_row == -1 or floor_y - pos.y > scooter.floor_snap_distance:
+		error("%s (%.0f, %.0f) не над землёй" % [scooter.name, pos.x, pos.y])
+		return
+
+	# Путь: едем, пока под колесом земля той же высоты и впереди нет стены
+	var path_left: int = col
+	while is_road(cells, path_left - 1, floor_row):
+		path_left -= 1
+	var path_right: int = col
+	while is_road(cells, path_right + 1, floor_row):
+		path_right += 1
+	var from_x: float = origin.x + path_left * tile
+	var to_x: float = origin.x + (path_right + 1) * tile
+	if path_right - path_left + 1 < 3:
+		warning("%s: путь x %.0f..%.0f короче 3 тайлов, самокат будет дёргаться на месте" 				% [scooter.name, from_x, to_x])
+
+	# Уступы рядом с путём (до 4 тайлов в стороны)
+	var height: float = scooter.get_node("CollisionShape2D").shape.size.y
+	var reach: float = height + bounce
+	var highest: int = 0
+	var highest_x: float = 0.0
+	for x in range(path_left - 4, path_right + 5):
+		for r in range(used.position.y, floor_row - 2):
+			# Верх уступа: клетка, над которой пусто
+			if not cells.has(Vector2i(x, r)) or cells.has(Vector2i(x, r - 1)):
+				continue
+			var above: int = floor_row - r
+			if above * tile <= reach + MARGIN and above > highest:
+				highest = above
+				highest_x = origin.x + x * tile
+	if highest > 0:
+		warning("%s: у пути x %.0f..%.0f уступ на %d тайл. выше (x %.0f). С отскока от самоката можно подняться на %.0f px — проверь, что так и задумано" 				% [scooter.name, from_x, to_x, highest, highest_x, reach])
+
+
+## По клетке (x, row) самокат проедет: там земля, а над ней не стена
+func is_road(cells: Dictionary, x: int, row: int) -> bool:
+	return cells.has(Vector2i(x, row)) and not cells.has(Vector2i(x, row - 1))
