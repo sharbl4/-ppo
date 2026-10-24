@@ -15,6 +15,7 @@ const CUP_SCENE: String = "res://objects/coffee_cup.tscn"
 const BIRD_SCENE: String = "res://objects/omsk_bird.tscn"
 const TRANSPORT_SCRIPT: String = "res://objects/moving_platform.gd"
 const SCOOTER_SCENE: String = "res://enemies/scooter.tscn"
+const TOURIST_SCENE: String = "res://enemies/tourist.tscn"
 
 var errors: int = 0
 var warnings: int = 0
@@ -207,6 +208,8 @@ func check_level() -> void:
 			transports.append(node)
 		elif has_scene(node, SCOOTER_SCENE):
 			scooters.append(node)
+		elif has_scene(node, TOURIST_SCENE):
+			check_tourist(node, climb)
 
 	# Самокаты: где ездят и на что с них можно запрыгнуть
 	var cells: Dictionary = {}
@@ -337,6 +340,15 @@ func check_scooter(scooter: Node, cells: Dictionary, used: Rect2i, origin: Vecto
 				highest_x = origin.x + x * tile
 	if highest > 0:
 		warning("%s: у пути x %.0f..%.0f уступ на %d тайл. выше (x %.0f). С отскока от самоката можно подняться на %.0f px — проверь, что так и задумано" 				% [scooter.name, from_x, to_x, highest, highest_x, reach])
+
+
+## Турист — ступенька: комфортно до 2 тайлов, выше прыжка — не запрыгнуть
+func check_tourist(tourist: Node, climb: float) -> void:
+	var height: float = tourist.get_node("CollisionShape2D").shape.size.y
+	if height > climb:
+		error("%s: высота %.0f px, а прыжок только %.1f — на него не запрыгнуть" % [tourist.name, height, climb])
+	elif height > 2.0 * MARGIN:
+		warning("%s: высота %.0f px — выше 2 тайлов, запрыгнуть на пределе" % [tourist.name, height])
 
 
 ## По клетке (x, row) самокат проедет: там земля, а над ней не стена
