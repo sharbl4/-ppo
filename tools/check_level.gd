@@ -162,6 +162,10 @@ func check_level() -> void:
 		var is_ui: bool = node.scene_file_path.begins_with("res://ui/")
 		if in_root and node != player and not finishes.has(node) and not is_ui:
 			warning("%s лежит в корне уровня, а не в папке (Enemies, Pickups…)" % node.name)
+		# Декор рисуется за героем, только если лежит в Decor (она первая в дереве)
+		var is_decor: bool = node.scene_file_path.begins_with("res://objects/decor/")
+		if is_decor and node.get_parent() != level.get_node_or_null("Decor"):
+			warning("%s — декор, положи его в папку Decor" % node.name)
 
 	if player == null:
 		return

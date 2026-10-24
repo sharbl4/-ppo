@@ -47,6 +47,10 @@ func _initialize() -> void:
 	var tile_data: String = Marshalls.raw_to_base64(ground.tile_map_data)
 	level.free()
 
+	add("Decor", "res://objects/decor/lyubochka_bench.tscn", "LyubochkaBench", Vector2(120, 320), {})
+	add("Decor", "res://objects/decor/street_lamp.tscn", "StreetLamp", Vector2(250, 320), {})
+	add("Decor", "res://objects/decor/bench.tscn", "Bench", Vector2(440, 320), {})
+	add("Decor", "res://objects/decor/trash_bin.tscn", "TrashBin", Vector2(464, 320), {})
 	add("Pickups", "res://objects/coffee_shop.tscn", "CoffeeShop", Vector2(600, 320), {})
 	add("Pickups", "res://objects/coffee_cup.tscn", "CoffeeCup", Vector2(900, 300), {})
 	add("Pickups", "res://objects/omsk_bird.tscn", "OmskBird", Vector2(1400, 298), {})
