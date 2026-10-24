@@ -15,6 +15,9 @@ extends Node2D
 
 
 func _ready() -> void:
+	# Тайлы получают коллизии с задержкой, и в первом физическом кадре
+	# голубь, самокат и турист не нашли бы землю под собой. Строим сразу
+	ground.update_internals()
 	var bounds: Rect2 = get_ground_bounds()
 	if bounds.size == Vector2.ZERO:
 		push_warning("На уровне не нарисована земля (Ground)")
