@@ -1,7 +1,8 @@
 extends SceneTree
 
 # Тест люка со Степанычем. Запуск:
-#   timeout 90 <godot> --headless --path . -s tools/test_manhole.gd
+#   timeout 90 <godot> --headless --path . -s tools/test_manhole.gd [-- 1.4]
+# Число после «--» — скорость игры (game_speed), по умолчанию 1.0.
 # Код выхода 0 — всё хорошо, 1 — что-то сломалось (смотри строки «ПРОВАЛ»).
 # class_name проекта здесь не используем (см. CLAUDE.md), только сцены и get().
 
@@ -14,7 +15,14 @@ func _initialize() -> void:
 
 
 func run() -> void:
-	root.get_node("GameState").reset_game()
+	var game_state_node: Node = root.get_node("GameState")
+	# Скорость игры из командной строки (-- 1.4), иначе обычная
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	if not args.is_empty():
+		game_state_node.game_speed = float(args[0])
+	Engine.time_scale = game_state_node.game_speed
+	print("Скорость игры ", game_state_node.game_speed)
+	game_state_node.reset_game()
 	world = Node2D.new()
 	root.add_child(world)
 	# Земля x 0..96 и 128..224, верх на y 320. Между ними дыра в 2 тайла
@@ -40,6 +48,15 @@ func check(ok: bool, text: String) -> void:
 func frames(count: int) -> void:
 	for i in count:
 		await physics_frame
+
+
+## Сколько физических кадров идёт sec игровых секунд при текущей скорости
+func frames_for(sec: float) -> int:
+	return roundi(sec * Engine.physics_ticks_per_second / Engine.time_scale)
+
+
+func seconds(sec: float) -> void:
+	await frames(frames_for(sec))
 
 
 func add_ground(center: Vector2, size: Vector2) -> void:
@@ -77,11 +94,11 @@ func test_cycle() -> void:
 	print("Цикл люка")
 	var manhole: Node2D = add_manhole()
 	var lid: CollisionShape2D = manhole.get_node("Lid/CollisionShape2D")
-	await frames(30)
+	await seconds(0.5)
 	check(manhole.closed and not lid.disabled, "0.5 с: закрыт, крышка твёрдая")
-	await frames(60)
+	await seconds(1.0)
 	check(not manhole.closed and lid.disabled, "1.5 с: открыт, крышки нет")
-	await frames(60)
+	await seconds(1.0)
 	check(manhole.closed and not lid.disabled, "2.5 с: снова закрыт")
 	manhole.queue_free()
 	await frames(1)
@@ -92,10 +109,10 @@ func test_stand_and_fall() -> void:
 	print("Герой на люке")
 	var manhole: Node2D = add_manhole()
 	var player: CharacterBody2D = add_player(Vector2(112, 300))
-	await frames(30)
+	await seconds(0.5)
 	check(player.is_on_floor() and absf(player.position.y - 308.0) < 1.0,
 			"стоит на закрытом люке: y %.1f" % player.position.y)
-	await frames(60)
+	await seconds(1.0)
 	check(player.position.y > 340.0, "люк открылся — упал в дыру: y %.0f" % player.position.y)
 	player.queue_free()
 	manhole.queue_free()
@@ -106,12 +123,12 @@ func test_stand_and_fall() -> void:
 func test_no_close_on_player() -> void:
 	print("Люк не закрывается на герое")
 	var manhole: Node2D = add_manhole()
-	await frames(70)
+	await seconds(1.2)
 	check(not manhole.closed, "1.2 с: открыт")
 	# Герой висит в дыре на уровне крышки (без гравитации)
 	var player: CharacterBody2D = add_player(Vector2(112, 324))
 	player.set("gravity", 0.0)
-	await frames(60)
+	await seconds(1.0)
 	check(not manhole.closed, "2.2 с: по времени пора закрыть, но герой в дыре — открыт")
 	check(absf(player.position.y - 324.0) < 0.5 and absf(player.position.x - 112.0) < 0.5,
 			"героя не вытолкнуло: (%.1f, %.1f)" % [player.position.x, player.position.y])

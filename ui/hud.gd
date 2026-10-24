@@ -27,13 +27,14 @@ func _ready() -> void:
 		bonus_rows[id].visible = GameState.has_bonus(id)
 
 
-## Пока бонусы идут, обновляем отсчёт
+## Пока бонусы идут, обновляем отсчёт. Бонус считается в игровых секундах,
+## а показываем настоящие: при ускоренной игре (time_scale > 1) их меньше
 func _process(_delta: float) -> void:
 	for id in bonus_rows:
 		var row: Control = bonus_rows[id]
 		if row.visible:
 			var time_label: Label = row.get_node("TimeLabel")
-			time_label.text = "%.1f" % GameState.get_bonus_time(id)
+			time_label.text = "%.1f" % (GameState.get_bonus_time(id) / Engine.time_scale)
 
 
 func _on_lives_changed(lives: int) -> void:
