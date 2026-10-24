@@ -1,9 +1,8 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://levels/level.gd" id="1_level"]
 [ext_resource type="TileSet" path="res://levels/tiles/tileset.tres" id="2_tileset"]
 [ext_resource type="PackedScene" path="res://player/player.tscn" id="3_player"]
-[ext_resource type="PackedScene" path="res://objects/finish.tscn" id="4_finish"]
 [ext_resource type="PackedScene" path="res://ui/hud.tscn" id="5_hud"]
 [ext_resource type="PackedScene" path="res://ui/touch_controls.tscn" id="6_touch"]
 [ext_resource type="PackedScene" path="res://ui/game_over_screen.tscn" id="7_game_over"]
@@ -23,9 +22,6 @@ tile_set = ExtResource("2_tileset")
 [node name="Pickups" type="Node2D" parent="."]
 
 [node name="Enemies" type="Node2D" parent="."]
-
-[node name="Finish" parent="." instance=ExtResource("4_finish")]
-position = Vector2(600, 296)
 
 [node name="Player" parent="." instance=ExtResource("3_player")]
 position = Vector2(48, 300)
