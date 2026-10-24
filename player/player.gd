@@ -115,11 +115,12 @@ func _process(delta: float) -> void:
 		wings.visible = fmod(wing_time, 0.2) < 0.1
 
 
-## Скорость бега с учётом бонуса «Кофе»
+## Скорость бега с учётом множителя бега и бонуса «Кофе»
 func get_run_speed() -> float:
+	var run_speed: float = speed * GameState.run_speed_multiplier
 	if GameState.has_bonus(&"coffee"):
-		return speed * coffee_speed_multiplier
-	return speed
+		return run_speed * coffee_speed_multiplier
+	return run_speed
 
 
 ## Яма или падение: герой теряет жизнь и возвращается к кофейне или на старт

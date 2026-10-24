@@ -41,6 +41,9 @@ var bonuses: Dictionary[StringName, float] = {}
 ## в Engine.time_scale при старте. Всё время в игре (бонусы, неуязвимость) — игровое:
 ## при 1.3 бонус короче в реальности, но герой с ним пробегает то же расстояние
 var game_speed: float = 1.0
+## Множитель скорости бега героя (только бег, не темп игры). Кофе действует поверх.
+## Крутится отладочными клавишами (ui/debug_speed.gd)
+var run_speed_multiplier: float = 1.0
 
 
 func _ready() -> void:

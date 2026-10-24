@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://levels/level.gd" id="1_level"]
 [ext_resource type="TileSet" path="res://levels/tiles/tileset.tres" id="2_tileset"]
@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://ui/touch_controls.tscn" id="6_touch"]
 [ext_resource type="PackedScene" path="res://ui/game_over_screen.tscn" id="7_game_over"]
 [ext_resource type="Script" path="res://levels/background_layer.gd" id="8_background"]
+[ext_resource type="Script" path="res://player/player_camera.gd" id="9_camera"]
 
 [sub_resource type="Gradient" id="Gradient_sky"]
 offsets = PackedFloat32Array(0, 0.6, 1)
@@ -89,6 +90,7 @@ position = Vector2(48, 300)
 
 [node name="Camera2D" type="Camera2D" parent="Player"]
 position_smoothing_enabled = true
+script = ExtResource("9_camera")
 
 [node name="TouchControls" parent="." instance=ExtResource("6_touch")]
 

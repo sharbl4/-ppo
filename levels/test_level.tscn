@@ -1,4 +1,4 @@
-[gd_scene load_steps=24 format=3 uid="uid://d3s47gjd3vkb1"]
+[gd_scene load_steps=25 format=3 uid="uid://d3s47gjd3vkb1"]
 
 [ext_resource type="PackedScene" path="res://player/player.tscn" id="1_player"]
 [ext_resource type="PackedScene" path="res://ui/touch_controls.tscn" id="2_touch"]
@@ -17,6 +17,7 @@
 [ext_resource type="PackedScene" path="res://ui/game_over_screen.tscn" id="15_game_over"]
 [ext_resource type="PackedScene" path="res://objects/coffee_shop.tscn" id="16_coffee_shop"]
 [ext_resource type="PackedScene" path="res://objects/coffee_cup.tscn" id="17_coffee_cup"]
+[ext_resource type="Script" path="res://player/player_camera.gd" id="18_camera"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_floor_left"]
 size = Vector2(836, 32)
@@ -221,6 +222,7 @@ position = Vector2(200, 300)
 [node name="Camera2D" type="Camera2D" parent="Player"]
 limit_bottom = 352
 position_smoothing_enabled = true
+script = ExtResource("18_camera")
 
 [node name="TouchControls" parent="." instance=ExtResource("2_touch")]
 
