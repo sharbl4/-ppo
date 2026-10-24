@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=4]
+[gd_scene load_steps=12 format=4]
 
 [ext_resource type="PackedScene" path="res://levels/level_template.tscn" id="1_template"]
 [ext_resource type="PackedScene" path="res://objects/coffee_shop.tscn" id="2_coffee_shop"]
@@ -9,7 +9,8 @@
 [ext_resource type="PackedScene" path="res://enemies/crow.tscn" id="7_crow"]
 [ext_resource type="PackedScene" path="res://enemies/magpie.tscn" id="8_magpie"]
 [ext_resource type="PackedScene" path="res://enemies/scooter.tscn" id="9_scooter"]
-[ext_resource type="PackedScene" path="res://objects/finish_gates.tscn" id="10_finish_gates"]
+[ext_resource type="PackedScene" path="res://enemies/tourist.tscn" id="10_tourist"]
+[ext_resource type="PackedScene" path="res://objects/finish_gates.tscn" id="11_finish_gates"]
 
 [node name="LevelSandbox" instance=ExtResource("1_template")]
 
@@ -61,7 +62,10 @@ patrol_distance = 40.0
 [node name="Scooter1" parent="Enemies" instance=ExtResource("9_scooter")]
 position = Vector2(1150, 300)
 
-[node name="FinishGates" parent="." instance=ExtResource("10_finish_gates")]
+[node name="Tourist1" parent="Enemies" instance=ExtResource("10_tourist")]
+position = Vector2(400, 300)
+
+[node name="FinishGates" parent="." instance=ExtResource("11_finish_gates")]
 position = Vector2(1960, 296)
 
 [node name="Player" parent="."]

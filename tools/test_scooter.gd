@@ -25,6 +25,9 @@ func run() -> void:
 	await test_turns_at_edges()
 	await test_stomp_bounces()
 	await test_side_hurts()
+	await test_turns_at_tourist()
+	await test_pigeon_passes_tourist()
+	await test_stand_on_tourist()
 
 	print("Итого провалов: ", failed)
 	quit(1 if failed > 0 else 0)
@@ -117,4 +120,59 @@ func test_side_hurts() -> void:
 	check(game_state.lives == 2, "снята одна жизнь: осталось %d" % game_state.lives)
 	player.queue_free()
 	scooter.queue_free()
+	await frames(1)
+
+
+## Турист, который стоит и не фотографирует (для тестов)
+func add_still_tourist(x: float) -> Node2D:
+	return add_scene("res://enemies/tourist.tscn", Vector2(x, 290),
+			{"patrol_distance": 0.0, "photo_interval_min": 100.0, "photo_interval_max": 100.0})
+
+
+## Турист для самоката как стена
+func test_turns_at_tourist() -> void:
+	print("Самокат перед туристом")
+	var tourist: Node2D = add_still_tourist(240)
+	var scooter: Node2D = add_scene("res://enemies/scooter.tscn", Vector2(160, 310), {"start_direction": 1})
+	var max_x: float = 0.0
+	for i in 120:
+		await physics_frame
+		max_x = maxf(max_x, scooter.position.x)
+	# Турист шириной 14, самокат 24: вплотную — это x 221
+	check(max_x < 221.0, "развернулся, не доехав до туриста: x до %.0f" % max_x)
+	scooter.queue_free()
+	tourist.queue_free()
+	await frames(1)
+
+
+## Голубь проходит сквозь туриста
+func test_pigeon_passes_tourist() -> void:
+	print("Голубь и турист")
+	var tourist: Node2D = add_still_tourist(200)
+	var pigeon: Node2D = add_scene("res://enemies/pigeon.tscn", Vector2(200, 311),
+			{"patrol_distance": 60.0, "speed": 60.0, "speed_spread": 0.0})
+	var min_x: float = 1000.0
+	var max_x: float = -1000.0
+	for i in 240:
+		await physics_frame
+		min_x = minf(min_x, pigeon.position.x)
+		max_x = maxf(max_x, pigeon.position.x)
+	check(min_x < 170.0 and max_x > 230.0, "голубь ходит по обе стороны туриста: x %.0f..%.0f" % [min_x, max_x])
+	pigeon.queue_free()
+	tourist.queue_free()
+	await frames(1)
+
+
+## На туриста можно встать
+func test_stand_on_tourist() -> void:
+	print("Герой на туристе")
+	var tourist: Node2D = add_still_tourist(160)
+	await frames(2)
+	var player: CharacterBody2D = add_scene("res://player/player.tscn", Vector2(160, 240))
+	await frames(90)
+	# Верх туриста 320 - 28 = 292, середина героя на 12 выше
+	check(player.is_on_floor() and absf(player.position.y - 280.0) < 1.0,
+			"стоит на туристе: y %.1f (ждём 280)" % player.position.y)
+	player.queue_free()
+	tourist.queue_free()
 	await frames(1)

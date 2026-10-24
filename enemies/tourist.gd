@@ -1,0 +1,84 @@
+extends AnimatableBody2D
+
+# Турист с картой: урона не наносит, медленно топчется туда-обратно.
+# Твёрдый — на него можно запрыгнуть, как на ступеньку (не выше 2 тайлов).
+# Иногда фотографирует: вспышка на долю секунды, просто для жизни.
+# Слой физики 2 («люди»): герой и самокат в него упираются, голуби проходят насквозь.
+
+## Скорость топтания, пикселей в секунду
+@export var speed: float = 10.0
+## На сколько пикселей уходит в каждую сторону от точки старта (0 — стоит на месте)
+@export var patrol_distance: float = 12.0
+## Фото не чаще, чем раз в столько секунд
+@export var photo_interval_min: float = 3.0
+## И не реже, чем раз в столько секунд
+@export var photo_interval_max: float = 7.0
+## Сколько секунд горит вспышка
+@export var flash_time: float = 0.3
+## Сам встаёт на землю под собой, если она не дальше этого (0 — не искать)
+@export var floor_snap_distance: float = 200.0
+
+# 1 — идём вправо, -1 — влево
+var direction: float = 1.0
+# Середина топтания — там, где туриста поставили в уровне
+var start_x: float
+# Уже встал на землю (это делается один раз, в первом физическом кадре)
+var snapped_to_floor: bool = false
+# Сколько секунд до следующего фото и сколько ещё горит вспышка
+var photo_timer: float = 0.0
+var flash_timer: float = 0.0
+
+@onready var body: Node2D = $Body
+@onready var flash: Node2D = $Body/Flash
+
+
+func _ready() -> void:
+	start_x = position.x
+	direction = [-1.0, 1.0].pick_random()
+	body.scale.x = direction
+	photo_timer = randf_range(photo_interval_min, photo_interval_max)
+	flash.visible = false
+
+
+func _physics_process(delta: float) -> void:
+	if not snapped_to_floor:
+		snapped_to_floor = true
+		FloorSnap.snap(self, $CollisionShape2D.shape.size.y / 2.0, floor_snap_distance)
+
+	# Пока горит вспышка — стоим на месте
+	if flash_timer > 0.0:
+		flash_timer -= delta
+		if flash_timer <= 0.0:
+			flash.visible = false
+		return
+
+	photo_timer -= delta
+	if photo_timer <= 0.0:
+		take_photo()
+		return
+
+	if patrol_distance > 0.0:
+		walk(delta)
+
+
+## Шаг туда-обратно в пределах patrol_distance
+func walk(delta: float) -> void:
+	position.x += direction * speed * delta
+	if position.x > start_x + patrol_distance:
+		position.x = start_x + patrol_distance
+		turn_around()
+	elif position.x < start_x - patrol_distance:
+		position.x = start_x - patrol_distance
+		turn_around()
+
+
+func turn_around() -> void:
+	direction = -direction
+	body.scale.x = direction
+
+
+## Щёлк: вспышка и новый случайный срок до следующего фото
+func take_photo() -> void:
+	flash.visible = true
+	flash_timer = flash_time
+	photo_timer = randf_range(photo_interval_min, photo_interval_max)
