@@ -58,6 +58,7 @@ func _initialize() -> void:
 	add("Enemies", "res://enemies/crow.tscn", "Crow1", Vector2(800, 236), {"patrol_distance": "60.0"})
 	add("Enemies", "res://enemies/magpie.tscn", "Magpie1", Vector2(1250, 220), {"detect_radius": "70.0"})
 	add("Enemies", "res://enemies/pigeon.tscn", "Pigeon2", Vector2(1760, 290), {"patrol_distance": "40.0"})
+	add("Enemies", "res://enemies/scooter.tscn", "Scooter1", Vector2(1150, 300), {})
 	# Финиш — обычный объект в корне уровня (флаг или Тарские ворота)
 	add(".", "res://objects/finish_gates.tscn", "FinishGates", Vector2(1960, 296), {})
 

@@ -1,0 +1,56 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://enemies/scooter.gd" id="1_scooter"]
+[ext_resource type="Script" path="res://objects/editor_hints/direction_hint.gd" id="2_hint"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_scooter"]
+size = Vector2(24, 20)
+
+[node name="Scooter" type="Area2D"]
+script = ExtResource("1_scooter")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_scooter")
+
+[node name="Body" type="Node2D" parent="."]
+
+[node name="Deck" type="Polygon2D" parent="Body"]
+color = Color(0.3, 0.75, 0.3, 1)
+polygon = PackedVector2Array(-11, 3, 9, 3, 10, 6, -11, 6)
+
+[node name="Stem" type="Polygon2D" parent="Body"]
+color = Color(0.25, 0.27, 0.3, 1)
+polygon = PackedVector2Array(7, 4, 7, -9, 9, -9, 10, 4)
+
+[node name="Handlebar" type="Polygon2D" parent="Body"]
+color = Color(0.15, 0.15, 0.17, 1)
+polygon = PackedVector2Array(4, -10, 12, -10, 12, -8, 4, -8)
+
+[node name="Light" type="Polygon2D" parent="Body"]
+color = Color(1, 0.95, 0.6, 1)
+polygon = PackedVector2Array(9, -6, 11, -6, 11, -4, 9, -4)
+
+[node name="Sticker" type="Polygon2D" parent="Body"]
+color = Color(0.95, 0.95, 0.95, 1)
+polygon = PackedVector2Array(-6, 3, -2, 3, -2, 5, -6, 5)
+
+[node name="BackWheel" type="Polygon2D" parent="Body"]
+position = Vector2(-8, 7)
+color = Color(0.12, 0.12, 0.14, 1)
+polygon = PackedVector2Array(-1.5, -3, 1.5, -3, 3, -1.5, 3, 1.5, 1.5, 3, -1.5, 3, -3, 1.5, -3, -1.5)
+
+[node name="FrontWheel" type="Polygon2D" parent="Body"]
+position = Vector2(8, 7)
+color = Color(0.12, 0.12, 0.14, 1)
+polygon = PackedVector2Array(-1.5, -3, 1.5, -3, 3, -1.5, 3, 1.5, 1.5, 3, -1.5, 3, -3, 1.5, -3, -1.5)
+
+[node name="WallRay" type="RayCast2D" parent="Body"]
+target_position = Vector2(16, 0)
+collision_mask = 3
+
+[node name="FloorRay" type="RayCast2D" parent="Body"]
+position = Vector2(14, 8)
+target_position = Vector2(0, 8)
+
+[node name="EditorHint" type="Node2D" parent="."]
+script = ExtResource("2_hint")
