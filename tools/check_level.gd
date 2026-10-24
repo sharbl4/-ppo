@@ -16,6 +16,7 @@ const BIRD_SCENE: String = "res://objects/omsk_bird.tscn"
 const TRANSPORT_SCRIPT: String = "res://objects/moving_platform.gd"
 const SCOOTER_SCENE: String = "res://enemies/scooter.tscn"
 const TOURIST_SCENE: String = "res://enemies/tourist.tscn"
+const MANHOLE_SCENE: String = "res://objects/manhole.tscn"
 
 var errors: int = 0
 var warnings: int = 0
@@ -199,6 +200,7 @@ func check_level() -> void:
 	var birds: Array[Node] = []
 	var transports: Array[Node] = []
 	var scooters: Array[Node] = []
+	var manholes: Array[Node] = []
 	for node in objects:
 		if has_scene(node, CUP_SCENE):
 			cups.append(node)
@@ -210,11 +212,16 @@ func check_level() -> void:
 			scooters.append(node)
 		elif has_scene(node, TOURIST_SCENE):
 			check_tourist(node, climb)
+		elif has_scene(node, MANHOLE_SCENE):
+			manholes.append(node)
 
 	# Самокаты: где ездят и на что с них можно запрыгнуть
 	var cells: Dictionary = {}
 	for cell in ground.get_used_cells():
 		cells[cell] = true
+	# Люки: стоят ровно над своей дырой. Закрытый люк для самоката — дорога
+	for manhole in manholes:
+		check_manhole(manhole, gaps, top_of, cells, origin, tile)
 	var bounce: float = jump_height(player, player.stomp_bounce_high)
 	for scooter in scooters:
 		check_scooter(scooter, cells, used, origin, tile, bounce)
@@ -340,6 +347,39 @@ func check_scooter(scooter: Node, cells: Dictionary, used: Rect2i, origin: Vecto
 				highest_x = origin.x + x * tile
 	if highest > 0:
 		warning("%s: у пути x %.0f..%.0f уступ на %d тайл. выше (x %.0f). С отскока от самоката можно подняться на %.0f px — проверь, что так и задумано" 				% [scooter.name, from_x, to_x, highest, highest_x, reach])
+
+
+## Люк ставится точкой в левый верхний угол дыры: под ним провал ровно
+## шириной width_tiles, края провала — на уровне точки люка
+func check_manhole(manhole: Node, gaps: Array[Vector2i], top_of: Dictionary,
+		cells: Dictionary, origin: Vector2, tile: float) -> void:
+	var pos: Vector2 = level_pos(manhole)
+	var width: int = manhole.width_tiles
+	var label: String = "%s (%.0f, %.0f)" % [manhole.name, pos.x, pos.y]
+	var col_f: float = (pos.x - origin.x) / tile
+	var row_f: float = (pos.y - origin.y) / tile
+	if col_f != roundf(col_f) or row_f != roundf(row_f):
+		error("%s: не по сетке. Точку люка ставь в левый верхний угол дыры (кратно %d px)" % [label, tile])
+		return
+	var col: int = int(col_f)
+	var row: int = int(row_f)
+	var gap: Vector2i = Vector2i(-1, -1)
+	for g in gaps:
+		if g.x <= col and col < g.y:
+			gap = g
+	if gap.x == -1:
+		error("%s: под люком нет дыры — сотри в Ground %d тайл. под ним" % [label, width])
+		return
+	if gap != Vector2i(col, col + width):
+		error("%s: дыра под ним x %.0f..%.0f (%d тайл.), а люк — x %.0f..%.0f (%d тайл.)" \
+				% [label, origin.x + gap.x * tile, origin.x + gap.y * tile, gap.y - gap.x,
+				pos.x, pos.x + width * tile, width])
+		return
+	if top_of.get(col - 1, -1) != row or top_of.get(col + width, -1) != row:
+		error("%s: не на уровне дороги — края дыры должны быть на высоте y %.0f" % [label, pos.y])
+		return
+	for c in range(col, col + width):
+		cells[Vector2i(c, row)] = true
 
 
 ## Турист — ступенька: комфортно до 2 тайлов, выше прыжка — не запрыгнуть
