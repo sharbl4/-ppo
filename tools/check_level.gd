@@ -240,8 +240,12 @@ func check_level() -> void:
 	for manhole in manholes:
 		check_manhole(manhole, gaps, top_of, cells, origin, tile)
 	var bounce: float = jump_height(player, player.stomp_bounce_high, false)
+	# Докуда в сторону долетает герой, пока взлетает с отскока (+ тайл запаса).
+	# При скорости 120 это 4 тайла, при 192 — 6
+	var rise_time: float = -player.stomp_bounce_high / player.gravity
+	var side_tiles: int = ceili((speed * rise_time + tile) / tile)
 	for scooter in scooters:
-		check_scooter(scooter, cells, used, origin, tile, bounce)
+		check_scooter(scooter, cells, used, origin, tile, bounce, side_tiles)
 
 	for gap in gaps:
 		var gap_left: float = origin.x + gap.x * tile
@@ -321,7 +325,7 @@ func check_level() -> void:
 ## и ищем рядом уступы выше 2 тайлов: с отскока от самоката (его высота + отскок)
 ## на них можно запрыгнуть, хотя обычным прыжком нельзя
 func check_scooter(scooter: Node, cells: Dictionary, used: Rect2i, origin: Vector2,
-		tile: float, bounce: float) -> void:
+		tile: float, bounce: float, side_tiles: int) -> void:
 	var pos: Vector2 = level_pos(scooter)
 	var col: int = floori((pos.x - origin.x) / tile)
 	var row: int = floori((pos.y - origin.y) / tile)
@@ -348,12 +352,12 @@ func check_scooter(scooter: Node, cells: Dictionary, used: Rect2i, origin: Vecto
 	if path_right - path_left + 1 < 3:
 		warning("%s: путь x %.0f..%.0f короче 3 тайлов, самокат будет дёргаться на месте" 				% [scooter.name, from_x, to_x])
 
-	# Уступы рядом с путём (до 4 тайлов в стороны)
+	# Уступы рядом с путём (до side_tiles тайлов в стороны)
 	var height: float = scooter.get_node("CollisionShape2D").shape.size.y
 	var reach: float = height + bounce
 	var highest: int = 0
 	var highest_x: float = 0.0
-	for x in range(path_left - 4, path_right + 5):
+	for x in range(path_left - side_tiles, path_right + side_tiles + 1):
 		for r in range(used.position.y, floor_row - 2):
 			# Верх уступа: клетка, над которой пусто
 			if not cells.has(Vector2i(x, r)) or cells.has(Vector2i(x, r - 1)):
