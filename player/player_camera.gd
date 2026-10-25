@@ -9,7 +9,7 @@ extends Camera2D
 ## Насколько вперёд от героя смотрит камера, пикселей
 @export var look_ahead: float = 160.0
 ## Как быстро камера переезжает на другую сторону при развороте, пикселей в секунду
-@export var turn_speed: float = 160.0
+@export var turn_speed: float = 230.0
 
 # Куда смотрим: 1 — вправо, -1 — влево
 var facing: float = 1.0
