@@ -7,7 +7,9 @@ extends SceneTree
 #
 # Сохранить сцену унаследованной из скрипта Godot не умеет (PackedScene.pack
 # копирует весь шаблон), поэтому .tscn пишется текстом: ссылка на шаблон,
-# нарисованная земля и добавленные объекты.
+# нарисованная земля и добавленные объекты. Потом сцена пересохраняется так же,
+# как это делает редактор (uid, индексы узлов), — тогда открытие и сохранение
+# в редакторе ничего в файле не меняют.
 
 const TEMPLATE: String = "res://levels/level_template.tscn"
 const OUT: String = "res://levels/level_sandbox.tscn"
@@ -73,6 +75,8 @@ func _initialize() -> void:
 			{"offset": "Vector2(304, 0)", "travel_time": "3.0"})
 	add(".", "res://objects/finish_gates.tscn", "FinishGates", Vector2(3440, 296), {})
 
+	# uid читаем до перезаписи файла, иначе он потеряется
+	var uid: int = scene_uid()
 	var text: String = "[gd_scene load_steps=%d format=4]\n\n" % (scenes.size() + 2)
 	text += "[ext_resource type=\"PackedScene\" path=\"%s\" id=\"1_template\"]\n" % TEMPLATE
 	for path in scenes:
@@ -80,13 +84,44 @@ func _initialize() -> void:
 	text += "\n[node name=\"LevelSandbox\" instance=ExtResource(\"1_template\")]\n"
 	text += "\n[node name=\"Ground\" parent=\".\"]\ntile_map_data = PackedByteArray(\"%s\")\n" % tile_data
 	text += nodes
-	text += "\n[node name=\"Player\" parent=\".\"]\nposition = Vector2(48, 300)\n"
 
 	var file: FileAccess = FileAccess.open(OUT, FileAccess.WRITE)
 	file.store_string(text)
 	file.close()
+	resave_like_editor()
+	add_uid(uid)
 	print("Сохранено: ", OUT)
 	quit()
+
+
+## uid песочницы: прежний, если файл уже есть, иначе новый
+func scene_uid() -> int:
+	var id: int = ResourceLoader.get_resource_uid(OUT)
+	if id == ResourceUID.INVALID_ID:
+		id = ResourceUID.create_id()
+	return id
+
+
+## Загрузить сцену для редактирования и сохранить по тому же пути — как редактор.
+## Он сам расставит индексы узлов и уберёт свойства, равные шаблону
+func resave_like_editor() -> void:
+	var scene: PackedScene = load(OUT)
+	var level: Node = scene.instantiate(PackedScene.GEN_EDIT_STATE_MAIN)
+	var packed: PackedScene = PackedScene.new()
+	packed.pack(level)
+	level.free()
+	ResourceSaver.save(packed, OUT)
+
+
+## Сохранение из скрипта uid не пишет (ResourceSaver.set_uid появился позже 4.4),
+## поэтому вписываем его в первую строку сами: [gd_scene ... uid="uid://..."]
+func add_uid(uid: int) -> void:
+	var text: String = FileAccess.get_file_as_string(OUT)
+	var header_end: int = text.find("]")
+	text = text.left(header_end) + " uid=\"%s\"" % ResourceUID.id_to_text(uid) + text.substr(header_end)
+	var file: FileAccess = FileAccess.open(OUT, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
 
 
 ## Добавить объект в папку уровня (props — значения как в .tscn)
