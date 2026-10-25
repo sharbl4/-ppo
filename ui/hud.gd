@@ -5,6 +5,8 @@ extends CanvasLayer
 @onready var score_label: Label = $Margin/VBox/ScoreLabel
 # Жетоны за уровень (значок «М» и число)
 @onready var tokens_label: Label = $Margin/VBox/Tokens/CountLabel
+# Таймер прохождения уровня, сверху по центру
+@onready var level_time_label: Label = $LevelTime
 # Строки бонусов (значок + обратный отсчёт): имя бонуса -> строка.
 # Новый бонус: добавь строку в сцену и запись сюда
 @onready var bonus_rows: Dictionary[StringName, Control] = {
@@ -27,9 +29,11 @@ func _ready() -> void:
 		bonus_rows[id].visible = GameState.has_bonus(id)
 
 
-## Пока бонусы идут, обновляем отсчёт. Бонус считается в игровых секундах,
-## а показываем настоящие: при ускоренной игре (time_scale > 1) их меньше
+## Обновляем таймер уровня и, пока бонусы идут, их отсчёт.
+## Бонус считается в игровых секундах, а показываем настоящие:
+## при ускоренной игре (time_scale > 1) их меньше
 func _process(_delta: float) -> void:
+	level_time_label.text = GameState.format_time(GameState.level_time)
 	for id in bonus_rows:
 		var row: Control = bonus_rows[id]
 		if row.visible:
