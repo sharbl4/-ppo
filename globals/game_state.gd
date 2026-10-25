@@ -45,6 +45,8 @@ var last_new_time_record: bool = false
 var last_new_score_record: bool = false
 # Попытку проходили с отладочной скоростью — рекорд не засчитан
 var last_debug_tuned: bool = false
+# Путь сцены пройденного уровня — по нему экран победы берёт рекорд
+var last_level_path: String = ""
 # Таймер прохождения: настоящие секунды с начала уровня (game_speed не влияет).
 # Идёт в _physics_process, поэтому на паузе и на экране проигрыша стоит сам
 var level_time: float = 0.0
@@ -105,6 +107,7 @@ func finish_level(level_path: String) -> void:
 	last_level_time = level_time
 	last_level_score = score - level_start_score
 	last_debug_tuned = debug_tuned
+	last_level_path = level_path
 	update_record(level_path, last_level_time, last_level_score)
 	save_game()
 	start_level()
