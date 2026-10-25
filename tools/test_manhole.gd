@@ -2,7 +2,7 @@ extends SceneTree
 
 # Тест люка со Степанычем. Запуск:
 #   timeout 90 <godot> --headless --path . -s tools/test_manhole.gd [-- 1.4]
-# Число после «--» — скорость игры (game_speed), по умолчанию 1.0.
+# Число после «--» — скорость игры (game_speed), по умолчанию — как в GameState.
 # Код выхода 0 — всё хорошо, 1 — что-то сломалось (смотри строки «ПРОВАЛ»).
 # class_name проекта здесь не используем (см. CLAUDE.md), только сцены и get().
 
@@ -16,7 +16,7 @@ func _initialize() -> void:
 
 func run() -> void:
 	var game_state_node: Node = root.get_node("GameState")
-	# Скорость игры из командной строки (-- 1.4), иначе обычная
+	# Скорость игры из командной строки (-- 1.4), иначе по умолчанию из GameState
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	if not args.is_empty():
 		game_state_node.game_speed = float(args[0])
