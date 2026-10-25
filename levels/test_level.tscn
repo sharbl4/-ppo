@@ -132,7 +132,7 @@ position = Vector2(590, 175)
 detect_radius = 70.0
 
 [node name="FloorEnd" type="StaticBody2D" parent="."]
-position = Vector2(1070, 336)
+position = Vector2(1272, 336)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="FloorEnd"]
 shape = SubResource("RectangleShape2D_floor_end")
@@ -146,29 +146,30 @@ mouse_filter = 2
 color = Color(0.4, 0.4, 0.45, 1)
 
 [node name="Pit2" parent="." instance=ExtResource("3_pit")]
-position = Vector2(895, 400)
-size = Vector2(160, 32)
+position = Vector2(996, 400)
+size = Vector2(384, 32)
 
 [node name="Gazelle" parent="." instance=ExtResource("8_gazelle")]
 position = Vector2(844, 320)
-offset = Vector2(102, 0)
+offset = Vector2(304, 0)
+travel_time = 3.0
 
 [node name="Crow1" parent="." instance=ExtResource("9_crow")]
-position = Vector2(895, 285)
+position = Vector2(996, 285)
 
 [node name="Pigeon3" parent="." instance=ExtResource("7_pigeon")]
-position = Vector2(1035, 311)
+position = Vector2(1237, 311)
 patrol_distance = 35.0
 
 [node name="OmskBird" parent="." instance=ExtResource("14_bird")]
-position = Vector2(1135, 298)
+position = Vector2(1337, 298)
 
 [node name="Pit3" parent="." instance=ExtResource("3_pit")]
-position = Vector2(1290, 400)
+position = Vector2(1492, 400)
 size = Vector2(272, 32)
 
 [node name="FloorGlide" type="StaticBody2D" parent="."]
-position = Vector2(1510, 336)
+position = Vector2(1712, 336)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="FloorGlide"]
 shape = SubResource("RectangleShape2D_floor_glide")
@@ -182,10 +183,10 @@ mouse_filter = 2
 color = Color(0.4, 0.4, 0.45, 1)
 
 [node name="Finish" parent="." instance=ExtResource("6_finish")]
-position = Vector2(1552, 296)
+position = Vector2(1754, 296)
 
 [node name="FloorShowcase" type="StaticBody2D" parent="."]
-position = Vector2(1810, 336)
+position = Vector2(2012, 336)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="FloorShowcase"]
 shape = SubResource("RectangleShape2D_floor_showcase")
@@ -199,15 +200,15 @@ mouse_filter = 2
 color = Color(0.4, 0.4, 0.45, 1)
 
 [node name="ShowPaz" parent="." instance=ExtResource("11_paz")]
-position = Vector2(1655, 296)
+position = Vector2(1857, 296)
 offset = Vector2(0, 0)
 
 [node name="ShowIkarus" parent="." instance=ExtResource("12_ikarus")]
-position = Vector2(1760, 294)
+position = Vector2(1962, 294)
 offset = Vector2(0, 0)
 
 [node name="ShowTrolleybus" parent="." instance=ExtResource("13_trolleybus")]
-position = Vector2(1880, 296)
+position = Vector2(2082, 296)
 offset = Vector2(0, 0)
 
 [node name="CoffeeShop" parent="." instance=ExtResource("16_coffee_shop")]
