@@ -7,7 +7,7 @@ extends Camera2D
 # Ставится на Camera2D — ребёнка героя.
 
 ## Насколько вперёд от героя смотрит камера, пикселей
-@export var look_ahead: float = 112.0
+@export var look_ahead: float = 160.0
 ## Как быстро камера переезжает на другую сторону при развороте, пикселей в секунду
 @export var turn_speed: float = 160.0
 
