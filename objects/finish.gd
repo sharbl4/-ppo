@@ -20,7 +20,8 @@ func _on_body_entered(body: Node2D) -> void:
 		return
 	if body is Player:
 		finished = true
-		GameState.finish_level()
+		# Ключ рекорда — путь сцены уровня
+		GameState.finish_level(get_tree().current_scene.scene_file_path)
 		var target: String = next_level
 		if target == "":
 			target = win_screen
