@@ -26,8 +26,8 @@ func _initialize() -> void:
 	var level: Node = load(TEMPLATE).instantiate()
 	var ground: TileMapLayer = level.get_node("Ground")
 	# Участки земли: столбцы от и до (не включая). Между ними — провалы:
-	# 4 тайла (обычный прыжок), 7 тайлов (кофе), 11 тайлов (птица), 2 тайла (люк)
-	for part in [Vector2i(0, 30), Vector2i(34, 60), Vector2i(67, 90), Vector2i(101, 130), Vector2i(132, 160)]:
+	# 8 тайлов (обычный прыжок), 11 тайлов (кофе), 15 тайлов (птица), 2 тайла (люк)
+	for part in [Vector2i(0, 30), Vector2i(38, 64), Vector2i(75, 98), Vector2i(113, 142), Vector2i(144, 172)]:
 		var cells: Array[Vector2i] = []
 		for x in range(part.x, part.y):
 			for y in range(GROUND_TOP, GROUND_TOP + GROUND_ROWS):
@@ -40,10 +40,10 @@ func _initialize() -> void:
 			tile = PLATFORM_TILES[0]
 		elif i == 4:
 			tile = PLATFORM_TILES[2]
-		ground.set_cell(Vector2i(40 + i, 17), 0, tile)
+		ground.set_cell(Vector2i(44 + i, 17), 0, tile)
 	# Кирпичная стена в конце уровня
 	for y in range(GROUND_TOP - 5, GROUND_TOP):
-		ground.set_cell(Vector2i(159, y), 0, WALL_TILE)
+		ground.set_cell(Vector2i(171, y), 0, WALL_TILE)
 	var tile_data: String = Marshalls.raw_to_base64(ground.tile_map_data)
 	level.free()
 
@@ -51,22 +51,22 @@ func _initialize() -> void:
 	add("Decor", "res://objects/decor/street_lamp.tscn", "StreetLamp", Vector2(250, 320), {})
 	add("Decor", "res://objects/decor/bench.tscn", "Bench", Vector2(440, 320), {})
 	add("Decor", "res://objects/decor/trash_bin.tscn", "TrashBin", Vector2(464, 320), {})
-	add("Pickups", "res://objects/coffee_shop.tscn", "CoffeeShop", Vector2(600, 320), {})
-	add("Pickups", "res://objects/coffee_cup.tscn", "CoffeeCup", Vector2(900, 300), {})
-	add("Pickups", "res://objects/omsk_bird.tscn", "OmskBird", Vector2(1400, 298), {})
-	var tokens: Array[Vector2] = [Vector2(200, 298), Vector2(512, 260), Vector2(672, 256),
-			Vector2(1016, 250), Vector2(1528, 240), Vector2(1850, 298)]
+	add("Pickups", "res://objects/coffee_shop.tscn", "CoffeeShop", Vector2(664, 320), {})
+	add("Pickups", "res://objects/coffee_cup.tscn", "CoffeeCup", Vector2(964, 300), {})
+	add("Pickups", "res://objects/omsk_bird.tscn", "OmskBird", Vector2(1528, 298), {})
+	var tokens: Array[Vector2] = [Vector2(200, 298), Vector2(544, 260), Vector2(736, 256),
+			Vector2(1112, 250), Vector2(1688, 240), Vector2(2042, 298)]
 	for i in tokens.size():
 		add("Pickups", "res://objects/token.tscn", "Token%d" % (i + 1), tokens[i], {})
 	add("Enemies", "res://enemies/pigeon.tscn", "Pigeon1", Vector2(300, 290), {})
-	add("Enemies", "res://enemies/crow.tscn", "Crow1", Vector2(800, 236), {"patrol_distance": "60.0"})
-	add("Enemies", "res://enemies/magpie.tscn", "Magpie1", Vector2(1250, 220), {"detect_radius": "70.0"})
-	add("Enemies", "res://enemies/pigeon.tscn", "Pigeon2", Vector2(1760, 290), {"patrol_distance": "40.0"})
-	add("Enemies", "res://enemies/scooter.tscn", "Scooter1", Vector2(1150, 300), {})
+	add("Enemies", "res://enemies/crow.tscn", "Crow1", Vector2(864, 236), {"patrol_distance": "60.0"})
+	add("Enemies", "res://enemies/magpie.tscn", "Magpie1", Vector2(1378, 220), {"detect_radius": "70.0"})
+	add("Enemies", "res://enemies/pigeon.tscn", "Pigeon2", Vector2(1952, 290), {"patrol_distance": "40.0"})
+	add("Enemies", "res://enemies/scooter.tscn", "Scooter1", Vector2(1278, 300), {})
 	add("Enemies", "res://enemies/tourist.tscn", "Tourist1", Vector2(400, 300), {})
 	# Финиш — обычный объект в корне уровня (флаг или Тарские ворота)
-	add("Hazards", "res://objects/manhole.tscn", "Manhole1", Vector2(2080, 320), {})
-	add(".", "res://objects/finish_gates.tscn", "FinishGates", Vector2(2480, 296), {})
+	add("Hazards", "res://objects/manhole.tscn", "Manhole1", Vector2(2272, 320), {})
+	add(".", "res://objects/finish_gates.tscn", "FinishGates", Vector2(2672, 296), {})
 
 	var text: String = "[gd_scene load_steps=%d format=4]\n\n" % (scenes.size() + 2)
 	text += "[ext_resource type=\"PackedScene\" path=\"%s\" id=\"1_template\"]\n" % TEMPLATE
