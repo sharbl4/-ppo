@@ -26,8 +26,10 @@ func _initialize() -> void:
 	var level: Node = load(TEMPLATE).instantiate()
 	var ground: TileMapLayer = level.get_node("Ground")
 	# Участки земли: столбцы от и до (не включая). Между ними — провалы:
-	# 8 тайлов (обычный прыжок), 11 тайлов (кофе), 15 тайлов (птица), 2 тайла (люк)
-	for part in [Vector2i(0, 30), Vector2i(38, 64), Vector2i(75, 98), Vector2i(113, 142), Vector2i(144, 172)]:
+	# 8 тайлов (обычный прыжок), 11 тайлов (кофе), 15 тайлов (птица), 2 тайла (люк),
+	# 22 тайла (транспорт; дальше, чем достают кофе и птица)
+	for part in [Vector2i(0, 30), Vector2i(38, 64), Vector2i(75, 98), Vector2i(113, 142),
+			Vector2i(144, 170), Vector2i(192, 220)]:
 		var cells: Array[Vector2i] = []
 		for x in range(part.x, part.y):
 			for y in range(GROUND_TOP, GROUND_TOP + GROUND_ROWS):
@@ -43,7 +45,7 @@ func _initialize() -> void:
 		ground.set_cell(Vector2i(44 + i, 17), 0, tile)
 	# Кирпичная стена в конце уровня
 	for y in range(GROUND_TOP - 5, GROUND_TOP):
-		ground.set_cell(Vector2i(171, y), 0, WALL_TILE)
+		ground.set_cell(Vector2i(219, y), 0, WALL_TILE)
 	var tile_data: String = Marshalls.raw_to_base64(ground.tile_map_data)
 	level.free()
 
@@ -66,7 +68,10 @@ func _initialize() -> void:
 	add("Enemies", "res://enemies/tourist.tscn", "Tourist1", Vector2(400, 300), {})
 	# Финиш — обычный объект в корне уровня (флаг или Тарские ворота)
 	add("Hazards", "res://objects/manhole.tscn", "Manhole1", Vector2(2272, 320), {})
-	add(".", "res://objects/finish_gates.tscn", "FinishGates", Vector2(2672, 296), {})
+	# ГАЗель ездит через весь провал 2720..3072: от края до края
+	add("Platforms", "res://objects/gazelle.tscn", "Gazelle1", Vector2(2744, 320),
+			{"offset": "Vector2(304, 0)", "travel_time": "3.0"})
+	add(".", "res://objects/finish_gates.tscn", "FinishGates", Vector2(3440, 296), {})
 
 	var text: String = "[gd_scene load_steps=%d format=4]\n\n" % (scenes.size() + 2)
 	text += "[ext_resource type=\"PackedScene\" path=\"%s\" id=\"1_template\"]\n" % TEMPLATE
