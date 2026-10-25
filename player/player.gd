@@ -2,7 +2,7 @@ class_name Player
 extends CharacterBody2D
 
 ## Скорость бега, пикселей в секунду
-@export var speed: float = 120.0
+@export var speed: float = 192.0
 ## Начальная скорость прыжка (минус — вверх)
 @export var jump_velocity: float = -320.0
 ## Гравитация, пикселей в секунду за секунду
@@ -20,13 +20,13 @@ extends CharacterBody2D
 ## Отскок, если в этот момент зажат прыжок
 @export var stomp_bounce_high: float = -340.0
 ## Наибольшая скорость падения при планировании («Омская птица»)
-@export var glide_fall_speed: float = 40.0
+@export var glide_fall_speed: float = 50.0
 ## За сколько секунд до конца бонуса крылья начинают мигать
 @export var bonus_warning_time: float = 1.5
 ## Скорость взмахов крыльями при планировании
 @export var flap_speed: float = 18.0
 ## Во сколько раз быстрее бег с бонусом «Кофе»
-@export var coffee_speed_multiplier: float = 1.5
+@export var coffee_speed_multiplier: float = 1.4
 
 # Точка старта, куда герой возвращается, если нет чекпоинта
 var start_position: Vector2
