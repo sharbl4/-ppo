@@ -144,6 +144,21 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 4
 text = "5.0"
 
+[node name="LevelTime" type="Label" parent="."]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -40.0
+offset_top = 8.0
+offset_right = 40.0
+offset_bottom = 31.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+text = "00:00.0"
+horizontal_alignment = 1
+
 [node name="DebugSpeed" type="Label" parent="."]
 modulate = Color(1, 1, 1, 0.6)
 anchors_preset = 1
