@@ -19,7 +19,7 @@ enum State { HOVER, DIVE, RETURN }
 var state: State = State.HOVER
 # Точка, где сорока висит
 var home: Vector2
-# Куда пикирует: где был герой в момент начала пике
+# Куда пикирует: где герой будет к концу пике
 var target: Vector2
 # Сколько ещё отдыхать до следующего пике
 var rest_timer: float = 0.0
@@ -38,11 +38,11 @@ func move(delta: float) -> void:
 			time += delta
 			position.y = home.y + sin(time * 3.0) * hover_height
 			rest_timer -= delta
-			var player: Node2D = get_tree().get_first_node_in_group("player")
+			var player: Player = get_tree().get_first_node_in_group("player") as Player
 			if rest_timer <= 0.0 and player != null:
 				if global_position.distance_to(player.global_position) < detect_radius:
-					# Запоминаем, где герой сейчас: за ним не доворачиваем
-					target = position + (player.global_position - global_position)
+					# Цель выбираем один раз: за героем не доворачиваем
+					target = aim_at(player)
 					state = State.DIVE
 		State.DIVE:
 			if fly_to(target, dive_speed, delta):
@@ -51,6 +51,17 @@ func move(delta: float) -> void:
 			if fly_to(home, return_speed, delta):
 				rest_timer = rest_time
 				state = State.HOVER
+
+
+## Куда пикировать: туда, где окажется герой, пока сорока летит,
+## иначе бегущего не догнать. Упреждаем только по x: от пике спасает прыжок
+func aim_at(player: Player) -> Vector2:
+	var aim: Vector2 = player.global_position
+	# Время полёта зависит от того, куда летим, поэтому уточняем пару раз
+	for i in 2:
+		var flight_time: float = global_position.distance_to(aim) / dive_speed
+		aim.x = player.global_position.x + player.velocity.x * flight_time
+	return position + (aim - global_position)
 
 
 ## Лететь к точке. Возвращает true, когда долетели

@@ -34,6 +34,7 @@ func run() -> void:
 	for path in ["res://enemies/pigeon.tscn", "res://enemies/crow.tscn", "res://enemies/magpie.tscn"]:
 		await test_stomps(path)
 	await test_magpie_dive()
+	await test_magpie_dive_running()
 	await test_one_way_platform()
 
 	print("Итого провалов: ", failed)
@@ -195,6 +196,29 @@ func test_magpie_dive() -> void:
 		player.queue_free()
 		magpie.queue_free()
 		await frames(1)
+	check(hits == 5, "урон в %d из 5 пике" % hits)
+
+
+## Сорока целится с упреждением: достаёт и героя, бегущего под ней
+func test_magpie_dive_running() -> void:
+	print("Пике сороки на бегущего героя")
+	var hits: int = 0
+	Input.action_press("move_right")
+	for dx in [0, 30, 60, 90, 120]:
+		game_state.reset_lives()
+		var player: CharacterBody2D = add_player(Vector2(300, 308))
+		var magpie: Node2D = load("res://enemies/magpie.tscn").instantiate()
+		magpie.position = Vector2(600 + dx, 240)
+		world.add_child(magpie)
+		for i in frames_for(3.0):
+			await physics_frame
+			if game_state.lives < 3:
+				hits += 1
+				break
+		player.queue_free()
+		magpie.queue_free()
+		await frames(1)
+	Input.action_release("move_right")
 	check(hits == 5, "урон в %d из 5 пике" % hits)
 
 
