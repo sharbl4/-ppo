@@ -37,6 +37,23 @@ var has_checkpoint: bool = false
 # Итоги последнего пройденного уровня — для экрана победы
 var last_level_tokens: int = 0
 var last_life_bonus: int = 0
+# Время прохождения (настоящие секунды) и очки за уровень вместе с бонусом за жизни
+var last_level_time: float = 0.0
+var last_level_score: int = 0
+# Побиты ли рекорды уровня (время и счёт по отдельности)
+var last_new_time_record: bool = false
+var last_new_score_record: bool = false
+# Попытку проходили с отладочной скоростью — рекорд не засчитан
+var last_debug_tuned: bool = false
+# Таймер прохождения: настоящие секунды с начала уровня (game_speed не влияет).
+# Идёт в _physics_process, поэтому на паузе и на экране проигрыша стоит сам
+var level_time: float = 0.0
+var timer_running: bool = false
+# За эту попытку крутили отладочную скорость (game_speed или бег не по умолчанию)
+var debug_tuned: bool = false
+# Рекорды уровней: путь сцены уровня -> {"time": секунды, "score": очки}.
+# Хранятся в save.json рядом с кошельком
+var records: Dictionary = {}
 # Активные бонусы: имя бонуса -> сколько секунд ещё осталось (игровых)
 var bonuses: Dictionary[StringName, float] = {}
 ## Скорость игры: 1.0 — по часам, 1.2 — на 20% быстрее. Уровень (level.gd) ставит её
@@ -50,10 +67,16 @@ var run_speed_multiplier: float = 1.0
 
 func _ready() -> void:
 	load_wallet()
+	load_records()
 
 
-## Отсчитываем время бонусов
+## Отсчитываем время бонусов и таймер прохождения
 func _physics_process(delta: float) -> void:
+	if timer_running:
+		# delta — игровые секунды, делим на темп и получаем настоящие
+		level_time += delta / Engine.time_scale
+		if not is_equal_approx(game_speed, DEFAULT_GAME_SPEED) 				or not is_equal_approx(run_speed_multiplier, 1.0):
+			debug_tuned = true
 	# keys() — копия, поэтому удалять из словаря внутри цикла можно
 	for id in bonuses.keys():
 		bonuses[id] -= delta
@@ -71,14 +94,60 @@ func start_level() -> void:
 	reset_lives()
 
 
-## Герой дошёл до финиша: бонус за жизни, жетоны в кошелёк, сохранение
-func finish_level() -> void:
+## Герой дошёл до финиша: бонус за жизни, жетоны в кошелёк, рекорды, сохранение.
+## level_path — путь сцены уровня (ключ рекорда)
+func finish_level(level_path: String) -> void:
+	timer_running = false
 	last_life_bonus = lives * LIFE_BONUS
 	add_score(last_life_bonus)
 	last_level_tokens = level_tokens
 	wallet_tokens += level_tokens
-	save_wallet()
+	last_level_time = level_time
+	last_level_score = score - level_start_score
+	last_debug_tuned = debug_tuned
+	update_record(level_path, last_level_time, last_level_score)
+	save_game()
 	start_level()
+
+
+## Таймер с нуля: новый запуск уровня или «Заново» (сцена уровня загружается снова)
+func start_timer() -> void:
+	level_time = 0.0
+	debug_tuned = false
+	timer_running = true
+
+
+## Ушли с уровня (в меню и т.п.) — таймер больше не идёт
+func stop_timer() -> void:
+	timer_running = false
+
+
+## Записать рекорд уровня, если он лучше. Время и счёт — по отдельности.
+## С отладочной скоростью рекорд не пишется
+func update_record(level_path: String, time: float, level_score: int) -> void:
+	last_new_time_record = false
+	last_new_score_record = false
+	if debug_tuned:
+		return
+	var record: Dictionary = records.get(level_path, {})
+	if not record.has("time") or time < record["time"]:
+		record["time"] = time
+		last_new_time_record = true
+	if not record.has("score") or level_score > record["score"]:
+		record["score"] = level_score
+		last_new_score_record = true
+	records[level_path] = record
+
+
+## Рекорд уровня: {"time": секунды, "score": очки}. Нет рекорда — пустой словарь
+func get_record(level_path: String) -> Dictionary:
+	return records.get(level_path, {}).duplicate()
+
+
+## Время в виде мм:сс.д (десятые секунды)
+func format_time(seconds: float) -> String:
+	var tenths: int = floori(seconds * 10.0)
+	return "%02d:%02d.%d" % [floori(tenths / 600.0), floori(tenths / 10.0) % 60, tenths % 10]
 
 
 ## Новая игра с нуля: счёт и жизни как в начале
@@ -206,11 +275,35 @@ func load_wallet() -> void:
 		wallet_tokens = 0
 
 
-## Записать кошелёк на диск
-func save_wallet() -> void:
+## Прочитать рекорды с диска. В старых сохранениях их нет — тогда рекордов нет.
+## Испорченные записи пропускаем
+func load_records() -> void:
+	records = {}
+	var data: Variant = read_save().get("records", {})
+	if not data is Dictionary:
+		return
+	for level_path in data:
+		var saved: Variant = data[level_path]
+		if not level_path is String or not saved is Dictionary:
+			continue
+		var record: Dictionary = {}
+		var time: Variant = saved.get("time")
+		if time is float and time > 0.0:
+			record["time"] = time
+		# В JSON все числа дробные: счёт — целое и не меньше 0
+		var level_score: Variant = saved.get("score")
+		if level_score is float and level_score >= 0.0 and level_score == floorf(level_score):
+			record["score"] = int(level_score)
+		if not record.is_empty():
+			records[level_path] = record
+
+
+## Записать кошелёк и рекорды на диск
+func save_game() -> void:
 	# Берём старые данные, чтобы не потерять другие поля (скины и т.п.)
 	var data: Dictionary = read_save()
 	data["wallet_tokens"] = wallet_tokens
+	data["records"] = records
 	var file: FileAccess = FileAccess.open(save_path, FileAccess.WRITE)
 	if file != null:
 		file.store_string(JSON.stringify(data, "	"))
