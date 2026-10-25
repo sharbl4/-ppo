@@ -36,7 +36,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		change_run(-STEP)
 
 
-## Новая скорость сразу действует и сохраняется в GameState до конца сеанса
+## Новая скорость сразу действует и держится до выхода в меню (GameState.go_to_scene)
 func change_speed(step: float) -> void:
 	GameState.game_speed = clampf(snappedf(GameState.game_speed + step, STEP), MIN_SPEED, MAX_SPEED)
 	Engine.time_scale = GameState.game_speed

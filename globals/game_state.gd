@@ -17,6 +17,8 @@ signal bonus_ended(id: StringName)
 const MAX_LIVES: int = 3
 ## Сколько очков за каждую оставшуюся жизнь на финише
 const LIFE_BONUS: int = 10
+## Скорость игры по умолчанию (см. game_speed)
+const DEFAULT_GAME_SPEED: float = 1.2
 
 ## Файл сохранения (тесты подставляют свой)
 var save_path: String = "user://save.json"
@@ -37,12 +39,12 @@ var last_level_tokens: int = 0
 var last_life_bonus: int = 0
 # Активные бонусы: имя бонуса -> сколько секунд ещё осталось (игровых)
 var bonuses: Dictionary[StringName, float] = {}
-## Скорость игры: 1.0 — обычная, 1.3 — на 30% быстрее. Уровень (level.gd) ставит её
+## Скорость игры: 1.0 — по часам, 1.2 — на 20% быстрее. Уровень (level.gd) ставит её
 ## в Engine.time_scale при старте. Всё время в игре (бонусы, неуязвимость) — игровое:
-## при 1.3 бонус короче в реальности, но герой с ним пробегает то же расстояние
-var game_speed: float = 1.0
-## Множитель скорости бега героя (только бег, не темп игры). Кофе действует поверх.
-## Крутится отладочными клавишами (ui/debug_speed.gd)
+## при 1.2 бонус короче в реальности, но герой с ним пробегает то же расстояние
+var game_speed: float = DEFAULT_GAME_SPEED
+## Множитель скорости бега героя (только бег, не темп игры). Только для отладки:
+## крутится клавишами (ui/debug_speed.gd), в игре всегда 1.0 — скорость задаёт player.speed
 var run_speed_multiplier: float = 1.0
 
 
@@ -137,6 +139,9 @@ func go_to_scene(path: String) -> void:
 	set_level_tokens(0)
 	clear_checkpoint()
 	clear_bonuses()
+	# Скорость, накрученную отладочными клавишами, тоже сбрасываем
+	game_speed = DEFAULT_GAME_SPEED
+	run_speed_multiplier = 1.0
 	get_tree().change_scene_to_file.call_deferred(path)
 
 
