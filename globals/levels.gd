@@ -1,0 +1,51 @@
+class_name Levels
+extends RefCounted
+
+# Список уровней игры — один на всё: из него строится экран выбора уровня.
+# Новый уровень — строка сюда (и next_level у финиша предыдущего уровня).
+#   path     — сцена уровня (по ней же хранится рекорд)
+#   title    — название на карточке
+#   district — округ Омска
+#   kind     — "main" (основной: открывается прохождением предыдущего основного)
+#              или "bonus" (бонусный: открывается покупкой в магазине)
+# Сцены ещё нет на диске — карточка «в разработке».
+
+## Пока всё открыто: замки включим, когда будут уровни и магазин
+const ALL_UNLOCKED: bool = true
+
+const LIST: Array[Dictionary] = [
+	{"path": "res://levels/level_sandbox.tscn", "title": "Песочница",
+			"district": "Тренировочный двор", "kind": "main"},
+	{"path": "res://levels/level_01_central.tscn", "title": "Любинский проспект",
+			"district": "Центральный округ", "kind": "main"},
+	{"path": "res://levels/level_02_soviet.tscn", "title": "Нефтяники",
+			"district": "Советский округ", "kind": "main"},
+	{"path": "res://levels/level_03_kirov.tscn", "title": "Левый берег",
+			"district": "Кировский округ", "kind": "main"},
+	{"path": "res://levels/level_metro.tscn", "title": "Омское метро",
+			"district": "Секретный уровень", "kind": "bonus"},
+]
+
+
+## Сцена уровня уже есть (иначе — «в разработке»)
+static func exists(index: int) -> bool:
+	return ResourceLoader.exists(LIST[index]["path"])
+
+
+## Уровень пройден: на финише записан рекорд
+static func is_completed(index: int) -> bool:
+	return not GameState.get_record(LIST[index]["path"]).is_empty()
+
+
+## Можно ли играть: основной — если пройден предыдущий основной (первый открыт всегда),
+## бонусный — если куплен
+static func is_unlocked(index: int) -> bool:
+	if ALL_UNLOCKED:
+		return true
+	var level: Dictionary = LIST[index]
+	if level["kind"] == "bonus":
+		return GameState.purchases.has(level["path"])
+	for i in range(index - 1, -1, -1):
+		if LIST[i]["kind"] == "main":
+			return is_completed(i)
+	return true
