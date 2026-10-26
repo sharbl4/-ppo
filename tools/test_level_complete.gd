@@ -5,7 +5,8 @@ extends SceneTree
 # только при рекорде, строки появляются по очереди (касание пропускает и не
 # нажимает кнопку), рекорд мерцает, а с «меньше вспышек» — нет, кнопки «Дальше»,
 # «Финал», «К уровням», «Заново» (счёт откатывается), «В меню», Escape и «назад»,
-# отладочная скорость держится при «Дальше», экран победы — общий счёт и время. Запуск:
+# отладочная скорость держится при «Дальше», экран победы — общий счёт и время,
+# следующий уровень по умолчанию — из Levels.LIST (next_level финиша — переопределение). Запуск:
 #   timeout 120 <godot> --headless --path . -s tools/test_level_complete.gd
 # Код выхода 0 — всё хорошо, 1 — что-то сломалось (смотри строки «ПРОВАЛ»).
 # class_name проекта здесь не используем (см. CLAUDE.md), только сцены и get().
@@ -38,6 +39,7 @@ func run() -> void:
 	game_state.load_settings()
 	root.get_node("Sfx").played.connect(func(id: StringName) -> void: sounds.append(id))
 
+	await test_next_from_list()
 	await test_numbers_and_record()
 	await test_no_record()
 	await test_skip()
@@ -94,7 +96,7 @@ func button(name: String) -> Button:
 
 
 ## Пройти песочницу: level_time секунд, gained очков и tokens жетонов за уровень.
-## Финиш ведёт на next_level. Ждём экран итогов
+## next_level — переопределение у финиша (пусто — по Levels.LIST). Ждём экран итогов
 func finish_sandbox(next_level: String, level_time: float, gained: int, tokens: int) -> void:
 	change_scene_to_file(SANDBOX)
 	await wait_scene("LevelSandbox")
@@ -161,6 +163,43 @@ func press_key(keycode: Key) -> void:
 	key.pressed = false
 	Input.parse_input_event(key)
 	await frames(1)
+
+
+func test_next_from_list() -> void:
+	print("Следующий уровень — по Levels.LIST")
+	var levels: GDScript = load("res://globals/levels.gd")
+	var list: Array = levels.LIST
+	var mains: Array = []
+	for level in list:
+		if level["kind"] == "main":
+			mains.append(level["path"])
+	var in_order: bool = true
+	for i in mains.size() - 1:
+		if levels.next_in_list(mains[i]) != mains[i + 1]:
+			in_order = false
+	check(in_order, "за каждым основным — следующий основной по списку")
+	check(levels.next_in_list(mains[-1]) == "", "после последнего основного — пусто (финал)")
+	check(levels.next_in_list(METRO) == "" and levels.next_main(METRO) == "", "после бонусного — пусто")
+	check(levels.next_in_list(TEST_LEVEL) == "", "уровня нет в списке — пусто")
+	# По умолчанию идём только на уровни, которые уже есть на диске
+	var expected: String = ""
+	for i in range(mains.find(SANDBOX) + 1, mains.size()):
+		if ResourceLoader.exists(mains[i]):
+			expected = mains[i]
+			break
+	check(levels.next_main(SANDBOX) == expected,
+			"после песочницы — первый готовый основной: «%s»" % expected)
+
+	game_state.reset_game()
+	await finish_sandbox("", 30.0, 0, 0)
+	check(game_state.last_next_level == expected, "финиш без next_level берёт уровень из списка")
+	await wait_reveal()
+	check(button("NextButton").text == ("Дальше" if expected != "" else "Финал"),
+			"кнопка — «%s»" % button("NextButton").text)
+	game_state.reset_game()
+	await finish_sandbox(TEST_LEVEL, 30.0, 0, 0)
+	check(game_state.last_next_level == TEST_LEVEL, "next_level у финиша переопределяет список")
+	await wait_reveal()
 
 
 func test_numbers_and_record() -> void:
