@@ -27,6 +27,14 @@ const LIST: Array[Dictionary] = [
 ]
 
 
+## Номер уровня в списке по пути сцены. Нет в списке — −1
+static func find(path: String) -> int:
+	for i in LIST.size():
+		if LIST[i]["path"] == path:
+			return i
+	return -1
+
+
 ## Сцена уровня уже есть (иначе — «в разработке»)
 static func exists(index: int) -> bool:
 	return ResourceLoader.exists(LIST[index]["path"])

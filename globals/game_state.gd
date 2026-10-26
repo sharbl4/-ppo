@@ -76,8 +76,13 @@ var last_new_time_record: bool = false
 var last_new_score_record: bool = false
 # Попытку проходили с отладочной скоростью — рекорд не засчитан
 var last_debug_tuned: bool = false
-# Путь сцены пройденного уровня — по нему экран победы берёт рекорд
+# Путь сцены пройденного уровня — по нему экран итогов берёт рекорд и название
 var last_level_path: String = ""
+# Следующий уровень после пройденного (пусто — дальше финал)
+var last_next_level: String = ""
+# Общее время прохождения: настоящие секунды всех пройденных за игру уровней
+# (с начала игры — reset_game). Показывает экран победы
+var run_time: float = 0.0
 # Таймер прохождения: настоящие секунды с начала уровня (game_speed не влияет).
 # Идёт в _physics_process, поэтому на паузе и на экране проигрыша стоит сам
 var level_time: float = 0.0
@@ -171,6 +176,7 @@ func finish_level(level_path: String) -> void:
 	last_level_score = score - level_start_score
 	last_debug_tuned = debug_tuned
 	last_level_path = level_path
+	run_time += level_time
 	update_record(level_path, last_level_time, last_level_score)
 	save_game()
 	start_level()
@@ -220,6 +226,7 @@ func format_time(seconds: float) -> String:
 func reset_game() -> void:
 	score = 0
 	level_start_score = 0
+	run_time = 0.0
 	score_changed.emit(score)
 	set_level_tokens(0)
 	clear_checkpoint()
@@ -297,6 +304,24 @@ func restart_level() -> void:
 	reset_lives()
 	# Откладываем перезапуск, чтобы не менять сцену посреди обработки
 	get_tree().reload_current_scene.call_deferred()
+
+
+## Перейти на уровень дальше по игре (с экрана итогов). Отладочная скорость
+## (game_speed, бег) держится, как при «Заново», — в отличие от go_to_scene
+func change_level(path: String) -> void:
+	get_tree().paused = false
+	paused_by_player = false
+	get_tree().change_scene_to_file.call_deferred(path)
+
+
+## «Заново» с экрана итогов: пройденный уровень ещё раз. Счёт и общее время
+## откатываются к началу уровня, жетоны остаются в кошельке, рекорды — на месте
+func replay_last_level() -> void:
+	score -= last_level_score
+	level_start_score = score
+	score_changed.emit(score)
+	run_time = maxf(run_time - last_level_time, 0.0)
+	change_level(last_level_path)
 
 
 ## Перейти на другую сцену (меню, уровень). Пауза снимается

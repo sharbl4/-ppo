@@ -1,11 +1,12 @@
 extends Area2D
 
-# Финиш уровня: герой касается — переходим на следующий уровень или экран победы
+# Финиш уровня: герой касается — экран итогов уровня, а с него — следующий
+# уровень (или финал, если уровень последний)
 
 ## Путь к следующему уровню. Пусто — значит, это последний уровень
 @export_file("*.tscn") var next_level: String = ""
-## Куда идём, если следующего уровня нет
-@export_file("*.tscn") var win_screen: String = "res://ui/win_screen.tscn"
+
+const LEVEL_COMPLETE: String = "res://ui/level_complete.tscn"
 
 # Чтобы финиш не сработал дважды
 var finished: bool = false
@@ -23,8 +24,7 @@ func _on_body_entered(body: Node2D) -> void:
 		Sfx.play(&"finish")
 		# Ключ рекорда — путь сцены уровня
 		GameState.finish_level(get_tree().current_scene.scene_file_path)
-		var target: String = next_level
-		if target == "":
-			target = win_screen
-		# Откладываем переход, чтобы не менять сцену посреди физики
-		get_tree().change_scene_to_file.call_deferred(target)
+		GameState.last_next_level = next_level
+		# Отладочная скорость держится до следующего уровня (change_level откладывает
+		# переход, чтобы не менять сцену посреди физики)
+		GameState.change_level(LEVEL_COMPLETE)
