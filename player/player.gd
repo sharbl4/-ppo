@@ -5,6 +5,12 @@ extends CharacterBody2D
 @export var speed: float = 192.0
 ## Начальная скорость прыжка (минус — вверх)
 @export var jump_velocity: float = -320.0
+## Сколько секунд после схода с края ещё можно прыгнуть («койот»)
+@export var coyote_time: float = 0.07
+## Нажал прыжок за столько секунд до приземления — прыжок всё равно сработает
+@export var jump_buffer_time: float = 0.1
+## Отпустил прыжок на подъёме — скорость подъёма умножается на это число (прыжок ниже)
+@export var jump_cut_multiplier: float = 0.5
 ## Гравитация, пикселей в секунду за секунду
 @export var gravity: float = 980.0
 ## Если герой упал ниже этой высоты — это как яма
@@ -42,6 +48,12 @@ var blink_tween: Tween
 var gliding: bool = false
 # Время для взмахов и мигания крыльев
 var wing_time: float = 0.0
+# Сколько ещё секунд можно прыгнуть после схода с края
+var coyote_timer: float = 0.0
+# Сколько ещё секунд ждёт нажатый заранее прыжок
+var jump_buffer_timer: float = 0.0
+# Летим вверх от прыжка с земли: отпустил кнопку — прыжок ниже (отскок от врага не срезается)
+var jump_rising: bool = false
 
 @onready var wings: Node2D = $Wings
 @onready var left_wing: Node2D = $Wings/LeftWing
@@ -77,9 +89,31 @@ func _physics_process(delta: float) -> void:
 		velocity.y = minf(velocity.y, glide_fall_speed)
 		gliding = true
 
-	# Прыжок только по нажатию, удержание не прыгает снова
-	if Input.is_action_just_pressed("jump") and is_on_floor():
+	# На земле — можно прыгать; сошёл с края — ещё coyote_time секунд можно
+	if is_on_floor():
+		coyote_timer = coyote_time
+		jump_rising = false
+	# Прыжок только по нажатию, удержание не прыгает снова.
+	# Нажатие ждёт jump_buffer_time секунд: нажал чуть раньше приземления — прыгнет
+	if Input.is_action_just_pressed("jump"):
+		jump_buffer_timer = jump_buffer_time
+	if jump_buffer_timer > 0.0 and coyote_timer > 0.0:
 		velocity.y = jump_velocity
+		jump_buffer_timer = 0.0
+		coyote_timer = 0.0
+		jump_rising = true
+	jump_buffer_timer -= delta
+	if not is_on_floor():
+		coyote_timer -= delta
+
+	# Отпустил прыжок на подъёме — подъём медленнее, прыжок ниже.
+	# С зажатой кнопкой прыжок полный (по нему считаются провалы)
+	if jump_rising:
+		if velocity.y >= 0.0:
+			jump_rising = false
+		elif not Input.is_action_pressed("jump"):
+			velocity.y *= jump_cut_multiplier
+			jump_rising = false
 
 	if knockback_timer > 0.0:
 		# Пока летим от удара, управление не работает
@@ -140,6 +174,7 @@ func hit_by_enemy(enemy_x: float) -> void:
 	if global_position.x < enemy_x:
 		side = -1.0
 	velocity = Vector2(knockback_velocity.x * side, knockback_velocity.y)
+	jump_rising = false
 	knockback_timer = knockback_time
 	start_invulnerability()
 
@@ -165,6 +200,7 @@ func _end_invulnerability() -> void:
 
 ## Отскок вверх после прыжка на врага; с зажатым прыжком — выше
 func bounce() -> void:
+	jump_rising = false
 	if Input.is_action_pressed("jump"):
 		velocity.y = stomp_bounce_high
 	else:
@@ -186,4 +222,7 @@ func respawn() -> void:
 		global_position = start_position
 	velocity = Vector2.ZERO
 	knockback_timer = 0.0
+	coyote_timer = 0.0
+	jump_buffer_timer = 0.0
+	jump_rising = false
 	start_invulnerability()
