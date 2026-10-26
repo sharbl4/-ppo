@@ -252,7 +252,8 @@ func test_glide() -> void:
 	Input.action_release("jump")
 	game_state.clear_bonuses()
 	check(fastest <= player.glide_fall_speed + 0.01 and air_frames > frames_for(1.0),
-			"падает не быстрее %.0f px/с (было %.1f), в воздухе %d кадр." 			% [player.glide_fall_speed, fastest, air_frames])
+			"падает не быстрее %.0f px/с (было %.1f), в воздухе %d кадр." \
+			% [player.glide_fall_speed, fastest, air_frames])
 	player.queue_free()
 	await frames(1)
 

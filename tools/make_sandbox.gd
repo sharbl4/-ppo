@@ -28,10 +28,10 @@ func _initialize() -> void:
 	var level: Node = load(TEMPLATE).instantiate()
 	var ground: TileMapLayer = level.get_node("Ground")
 	# Участки земли: столбцы от и до (не включая). Между ними — провалы:
-	# 8 тайлов (обычный прыжок), 11 тайлов (кофе), 16 тайлов (птица), 2 тайла (люк),
+	# 8 тайлов (обычный прыжок), 11 тайлов (кофе), 16 тайлов (птица), 4 тайла (люк),
 	# 22 тайла (транспорт; дальше, чем достают кофе и птица)
 	for part in [Vector2i(0, 30), Vector2i(38, 64), Vector2i(75, 97), Vector2i(113, 142),
-			Vector2i(144, 170), Vector2i(192, 220)]:
+			Vector2i(146, 170), Vector2i(192, 220)]:
 		var cells: Array[Vector2i] = []
 		for x in range(part.x, part.y):
 			for y in range(GROUND_TOP, GROUND_TOP + GROUND_ROWS):
