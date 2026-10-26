@@ -25,13 +25,15 @@ func run() -> void:
 	game_state_node.reset_game()
 	world = Node2D.new()
 	root.add_child(world)
-	# Земля x 0..96 и 128..224, верх на y 320. Между ними дыра в 2 тайла
+	# Земля x 0..96 и 160..256, верх на y 320. Между ними дыра в 4 тайла (как у люка по умолчанию)
 	add_ground(Vector2(48, 336), Vector2(96, 32))
-	add_ground(Vector2(176, 336), Vector2(96, 32))
+	add_ground(Vector2(208, 336), Vector2(96, 32))
 
 	await test_cycle()
 	await test_stand_and_fall()
 	await test_no_close_on_player()
+	for width in [3, 4]:
+		await test_run_into_hole(width)
 
 	print("Итого провалов: ", failed)
 	quit(1 if failed > 0 else 0)
@@ -59,7 +61,7 @@ func seconds(sec: float) -> void:
 	await frames(frames_for(sec))
 
 
-func add_ground(center: Vector2, size: Vector2) -> void:
+func add_ground(center: Vector2, size: Vector2) -> StaticBody2D:
 	var ground: StaticBody2D = StaticBody2D.new()
 	var shape: CollisionShape2D = CollisionShape2D.new()
 	shape.shape = RectangleShape2D.new()
@@ -67,6 +69,7 @@ func add_ground(center: Vector2, size: Vector2) -> void:
 	ground.add_child(shape)
 	ground.position = center
 	world.add_child(ground)
+	return ground
 
 
 ## Люк над дырой: 1 с закрыт, 1 с открыт
@@ -108,7 +111,7 @@ func test_cycle() -> void:
 func test_stand_and_fall() -> void:
 	print("Герой на люке")
 	var manhole: Node2D = add_manhole()
-	var player: CharacterBody2D = add_player(Vector2(112, 300))
+	var player: CharacterBody2D = add_player(Vector2(128, 300))
 	await seconds(0.5)
 	check(player.is_on_floor() and absf(player.position.y - 308.0) < 1.0,
 			"стоит на закрытом люке: y %.1f" % player.position.y)
@@ -126,16 +129,57 @@ func test_no_close_on_player() -> void:
 	await seconds(1.2)
 	check(not manhole.closed, "1.2 с: открыт")
 	# Герой висит в дыре на уровне крышки (без гравитации)
-	var player: CharacterBody2D = add_player(Vector2(112, 324))
+	var player: CharacterBody2D = add_player(Vector2(128, 324))
 	player.set("gravity", 0.0)
 	await seconds(1.0)
 	check(not manhole.closed, "2.2 с: по времени пора закрыть, но герой в дыре — открыт")
-	check(absf(player.position.y - 324.0) < 0.5 and absf(player.position.x - 112.0) < 0.5,
+	check(absf(player.position.y - 324.0) < 0.5 and absf(player.position.x - 128.0) < 0.5,
 			"героя не вытолкнуло: (%.1f, %.1f)" % [player.position.x, player.position.y])
 	# Герой ушёл вниз — люк закрывается
-	player.position = Vector2(112, 400)
+	player.position = Vector2(128, 400)
 	await frames(3)
 	check(manhole.closed, "герой ушёл — люк закрылся")
 	player.queue_free()
 	manhole.queue_free()
+	await frames(1)
+
+
+## Открытый люк: бегущий без прыжка герой (и с кофе) падает в дыру, а не проскакивает.
+## Пробуем несколько начальных сдвигов, чтобы край попадал на разные места кадра
+func test_run_into_hole(width: int) -> void:
+	print("Бег по открытому люку в %d тайл." % width)
+	var game_state: Node = root.get_node("GameState")
+	# Отдельная земля: x 400..600, дыра, дальше земля до 900
+	var hole_x: float = 600.0
+	var left_ground: StaticBody2D = add_ground(Vector2(500, 336), Vector2(200, 32))
+	var right_x: float = hole_x + width * 16.0
+	var right_ground: StaticBody2D = add_ground(Vector2((right_x + 900.0) / 2.0, 336), Vector2(900.0 - right_x, 32))
+	var manhole: Node2D = load("res://objects/manhole.tscn").instantiate()
+	manhole.set("width_tiles", width)
+	# Без «высунут»: люк всё время открыт
+	manhole.set("up_time", 0.0)
+	manhole.position = Vector2(hole_x, 320)
+	world.add_child(manhole)
+	for coffee in [false, true]:
+		var fell: int = 0
+		for shift in 5:
+			if coffee:
+				game_state.add_bonus(&"coffee", 100.0)
+			var player: CharacterBody2D = add_player(Vector2(420 + shift * 1.3, 308))
+			await physics_frame
+			Input.action_press("move_right")
+			for i in frames_for(1.5):
+				await physics_frame
+				if player.position.y > 340.0:
+					fell += 1
+					break
+			Input.action_release("move_right")
+			game_state.clear_bonuses()
+			player.queue_free()
+			await frames(1)
+		var with: String = "с кофе" if coffee else "без кофе"
+		check(fell == 5, "%s: упал %d из 5" % [with, fell])
+	manhole.queue_free()
+	left_ground.queue_free()
+	right_ground.queue_free()
 	await frames(1)

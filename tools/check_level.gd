@@ -12,6 +12,9 @@ const MARGIN: float = 16.0           # запас: 1 тайл
 # Провал «только с кофе» без кофе физически не перепрыгнуть, поэтому снизу
 # хватает полтайла запаса (с тайлом для кофе не осталось ни одной ширины)
 const COFFEE_LOW_MARGIN: float = 8.0
+# Люк: у дальнего края дыры бегущий герой уже ниже дороги хотя бы на столько —
+# тогда он упирается в стенку и падает, а не проезжает по краю
+const MANHOLE_DROP: float = 3.0
 
 const PLAYER_SCENE: String = "res://player/player.tscn"
 const FINISH_SCRIPT: String = "res://objects/finish.gd"  # флаг, Тарские ворота
@@ -268,8 +271,11 @@ func check_level() -> void:
 	for cell in ground.get_used_cells():
 		cells[cell] = true
 	# Люки: стоят ровно над своей дырой. Закрытый люк для самоката — дорога
+	var manhole_min: int = manhole_min_tiles(player, width, tile)
+	if not manholes.is_empty():
+		print("  Люк: бегущий герой точно падает в дыру от %d тайл." % manhole_min)
 	for manhole in manholes:
-		check_manhole(manhole, gaps, top_of, cells, origin, tile)
+		check_manhole(manhole, gaps, top_of, cells, origin, tile, manhole_min)
 	var bounce: float = jump_height(player, player.stomp_bounce_high, false)
 	# Докуда в сторону долетает герой, пока взлетает с отскока (+ тайл запаса).
 	# При скорости 120 это 4 тайла, при 192 — 6
@@ -389,7 +395,8 @@ func check_scooter(scooter: Node, cells: Dictionary, used: Rect2i, origin: Vecto
 	var from_x: float = origin.x + path_left * tile
 	var to_x: float = origin.x + (path_right + 1) * tile
 	if path_right - path_left + 1 < 3:
-		warning("%s: путь x %.0f..%.0f короче 3 тайлов, самокат будет дёргаться на месте" 				% [scooter.name, from_x, to_x])
+		warning("%s: путь x %.0f..%.0f короче 3 тайлов, самокат будет дёргаться на месте" \
+				% [scooter.name, from_x, to_x])
 
 	# Уступы рядом с путём (до side_tiles тайлов в стороны)
 	var height: float = scooter.get_node("CollisionShape2D").shape.size.y
@@ -406,16 +413,20 @@ func check_scooter(scooter: Node, cells: Dictionary, used: Rect2i, origin: Vecto
 				highest = above
 				highest_x = origin.x + x * tile
 	if highest > 0:
-		warning("%s: у пути x %.0f..%.0f уступ на %d тайл. выше (x %.0f). С отскока от самоката можно подняться на %.0f px — проверь, что так и задумано" 				% [scooter.name, from_x, to_x, highest, highest_x, reach])
+		warning("%s: у пути x %.0f..%.0f уступ на %d тайл. выше (x %.0f). С отскока от самоката можно подняться на %.0f px — проверь, что так и задумано" \
+				% [scooter.name, from_x, to_x, highest, highest_x, reach])
 
 
 ## Люк ставится точкой в левый верхний угол дыры: под ним провал ровно
 ## шириной width_tiles, края провала — на уровне точки люка
 func check_manhole(manhole: Node, gaps: Array[Vector2i], top_of: Dictionary,
-		cells: Dictionary, origin: Vector2, tile: float) -> void:
+		cells: Dictionary, origin: Vector2, tile: float, min_tiles: int) -> void:
 	var pos: Vector2 = level_pos(manhole)
 	var width: int = manhole.width_tiles
 	var label: String = "%s (%.0f, %.0f)" % [manhole.name, pos.x, pos.y]
+	if width < min_tiles:
+		error("%s: дыра %d тайл., а бегущий герой (с кофе) точно падает только в дыру от %d тайл." \
+				% [label, width, min_tiles])
 	var col_f: float = (pos.x - origin.x) / tile
 	var row_f: float = (pos.y - origin.y) / tile
 	if col_f != roundf(col_f) or row_f != roundf(row_f):
@@ -460,6 +471,22 @@ func check_transport(transport: Node, ground: TileMapLayer, origin: Vector2, til
 					% [transport.name, pos.x, pos.y, swept.position.x - 0.5, swept.end.x + 0.5,
 					cell_rect.position.x, cell_rect.position.y, size.x])
 			return
+
+
+## Самая узкая дыра люка (в тайлах), в которую бегущий без прыжка герой точно падает:
+## у дальнего края он ниже дороги хотя бы на MANHOLE_DROP. Худший случай — бег с кофе
+## и потерянный кадр: герой сначала проходит шаг над дырой и только потом начинает падать
+func manhole_min_tiles(player: Node, width: float, tile: float) -> int:
+	var step: float = player.speed * player.coffee_speed_multiplier * dt
+	var tiles: int = 1
+	while tiles < 10:
+		# Сколько целых кадров герой падает, пока передний край не дошёл до дальнего края
+		var frames: int = maxi(0, floori((tiles * tile - width - step) / step))
+		var drop: float = player.gravity * dt * dt * frames * (frames + 1) / 2.0
+		if drop >= MANHOLE_DROP:
+			return tiles
+		tiles += 1
+	return tiles
 
 
 ## Турист — ступенька: комфортно до 2 тайлов, выше прыжка — не запрыгнуть
