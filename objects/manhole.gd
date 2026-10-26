@@ -12,9 +12,9 @@ const TILE: float = 16.0
 ## Меньше 3 тайлов бегущий герой может проскочить, не провалившись
 @export_range(3, 4) var width_tiles: int = 4
 ## Сколько секунд Степаныч высунут (люк закрыт)
-@export var up_time: float = 2.0
+@export var up_time: float = 1.6
 ## Сколько секунд он прячется (яма)
-@export var down_time: float = 1.5
+@export var down_time: float = 1.0
 ## За сколько секунд до того, как спрятаться, он трясётся (входит в up_time)
 @export var warn_time: float = 0.5
 ## Сдвиг цикла в секундах, чтобы соседние люки не работали одновременно

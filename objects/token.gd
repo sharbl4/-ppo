@@ -7,7 +7,7 @@ extends Area2D
 ## На сколько пикселей жетон парит вверх-вниз
 @export var bob_height: float = 5.0
 ## Скорость парения (чем больше, тем чаще)
-@export var bob_speed: float = 2.5
+@export var bob_speed: float = 3.5
 ## Наибольший наклон монетки, в градусах
 @export var sway_angle: float = 10.0
 
