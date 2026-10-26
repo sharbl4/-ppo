@@ -18,6 +18,8 @@ signal game_paused
 signal game_resumed
 ## Изменилась настройка (громкость, яркость, кнопки…) — экраны подстраиваются
 signal settings_changed
+## Игрок впервые выполнил действие из обучения (прыжок, жетон…) — подсказка закрывается
+signal hint_done(action: StringName)
 
 ## Сколько жизней даётся на уровень
 const MAX_LIVES: int = 3
@@ -47,6 +49,7 @@ const SETTINGS: Dictionary = {
 	"vibration": ["vibration", true],
 	"show_timer": ["show_timer", true],
 	"reduce_flashes": ["reduce_flashes", false],
+	"show_hints": ["show_hints", true],
 }
 ## Слой яркости и контраста поверх всего экрана
 const SCREEN_FILTER: PackedScene = preload("res://ui/screen_filter.tscn")
@@ -124,6 +127,11 @@ var vibration: bool = true
 var show_timer: bool = true
 # «Меньше вспышек»: без вспышки туриста, без мигания героя и крыльев
 var reduce_flashes: bool = false
+# Обучающие подсказки (зоны hint_zone): показывать, пока действие не выполнено
+var show_hints: bool = true
+# Какие действия обучения игрок уже выполнил хотя бы раз: имя -> true.
+# Хранится в save.json; подсказка по выполненному действию больше не показывается
+var hints_done: Dictionary = {}
 # Слой яркости и контраста (создаём сами в _ready)
 var screen_filter: CanvasLayer
 ## Множитель скорости бега героя (только бег, не темп игры). Только для отладки:
@@ -137,6 +145,7 @@ func _ready() -> void:
 	load_wallet()
 	load_records()
 	load_purchases()
+	load_hints()
 	load_settings()
 
 
@@ -520,12 +529,46 @@ func can_vibrate() -> bool:
 	return OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("web")
 
 
-## Сбросить прогресс: рекорды, кошелёк и покупки. Настройки остаются
+## Сбросить прогресс: рекорды, кошелёк, покупки и выполненные подсказки.
+## Настройки остаются
 func reset_progress() -> void:
 	records = {}
 	wallet_tokens = 0
 	purchases = {}
+	hints_done = {}
 	save_game()
+
+
+## Действие из обучения выполнено (впервые — запоминаем на диске и сообщаем).
+## Зовут герой, враги, жетоны и т.п.: jump, short_jump, long_jump, run, stomp,
+## token, coffee, glide, checkpoint, ride; manhole — зона подсказки сама
+func mark_done(action: StringName) -> void:
+	if hints_done.has(action):
+		return
+	hints_done[action] = true
+	save_game()
+	hint_done.emit(action)
+
+
+func is_done(action: StringName) -> bool:
+	return hints_done.has(action)
+
+
+## «Показать подсказки заново»: забыть выполненные действия (остальное не трогаем)
+func reset_hints() -> void:
+	hints_done = {}
+	save_game()
+
+
+## Прочитать выполненные подсказки. Испорченные записи пропускаем
+func load_hints() -> void:
+	hints_done = {}
+	var data: Variant = read_save().get("hints_done", {})
+	if not data is Dictionary:
+		return
+	for action in data:
+		if action is String and data[action] == true:
+			hints_done[StringName(action)] = true
 
 
 ## Записать кошелёк, рекорды, покупки и настройки на диск
@@ -535,6 +578,7 @@ func save_game() -> void:
 	data["wallet_tokens"] = wallet_tokens
 	data["records"] = records
 	data["purchases"] = purchases
+	data["hints_done"] = hints_done
 	# Настройки — поверх старых: незнакомые ключи не теряем
 	var settings: Variant = data.get("settings", {})
 	if not settings is Dictionary:

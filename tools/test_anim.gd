@@ -22,6 +22,8 @@ func _initialize() -> void:
 
 func run() -> void:
 	game_state = root.get_node("GameState")
+	# Своё сохранение: герой отмечает подсказки (save.json), настоящее не трогаем
+	game_state.save_path = "user://test_anim_save.json"
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	if not args.is_empty():
 		game_state.game_speed = float(args[0])
@@ -45,6 +47,7 @@ func run() -> void:
 	await test_stepanych()
 
 	print("Итого провалов: ", failed)
+	DirAccess.remove_absolute("user://test_anim_save.json")
 	quit(1 if failed > 0 else 0)
 
 

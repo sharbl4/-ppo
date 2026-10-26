@@ -17,6 +17,8 @@ func _initialize() -> void:
 
 func run() -> void:
 	var game_state_node: Node = root.get_node("GameState")
+	# Своё сохранение: герой отмечает подсказки (save.json), настоящее не трогаем
+	game_state_node.save_path = "user://test_scooter_save.json"
 	# Скорость игры из командной строки (-- 1.4), иначе по умолчанию из GameState
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	if not args.is_empty():
@@ -38,6 +40,7 @@ func run() -> void:
 	await test_stand_on_tourist()
 
 	print("Итого провалов: ", failed)
+	DirAccess.remove_absolute("user://test_scooter_save.json")
 	quit(1 if failed > 0 else 0)
 
 
