@@ -284,8 +284,8 @@ func test_magpie() -> void:
 		await process_frame
 		flapped = flapped or wing.scale.y < -0.8
 	check(flapped, "пока висит — машет")
-	# Герой внизу справа — сорока пикирует
-	var player: CharacterBody2D = add_player(Vector2(60, 300))
+	# Герой внизу справа, ближе радиуса обнаружения (90) — сорока пикирует
+	var player: CharacterBody2D = add_player(Vector2(30, 300))
 	var dived: bool = false
 	var folded: bool = true
 	var max_tilt: float = 0.0

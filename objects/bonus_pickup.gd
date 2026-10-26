@@ -12,7 +12,7 @@ extends Area2D
 ## На сколько пикселей картинка парит вверх-вниз
 @export var bob_height: float = 4.0
 ## Скорость парения (чем больше, тем чаще)
-@export var bob_speed: float = 2.0
+@export var bob_speed: float = 3.0
 
 # Бонус уже подобрали, и он спрятан
 var collected: bool = false
