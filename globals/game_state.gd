@@ -65,6 +65,9 @@ var debug_tuned: bool = false
 # Рекорды уровней: путь сцены уровня -> {"time": секунды, "score": очки}.
 # Хранятся в save.json рядом с кошельком
 var records: Dictionary = {}
+# Покупки в магазине: что куплено (например, путь бонусного уровня) -> true.
+# Хранятся в save.json. Магазина пока нет — задел
+var purchases: Dictionary = {}
 # Активные бонусы: имя бонуса -> сколько секунд ещё осталось (игровых)
 var bonuses: Dictionary[StringName, float] = {}
 ## Скорость игры: 1.0 — по часам, 1.2 — на 20% быстрее. Уровень (level.gd) ставит её
@@ -82,6 +85,7 @@ var run_speed_multiplier: float = 1.0
 func _ready() -> void:
 	load_wallet()
 	load_records()
+	load_purchases()
 	load_settings()
 
 
@@ -345,6 +349,17 @@ func load_records() -> void:
 			records[level_path] = record
 
 
+## Прочитать покупки с диска. Испорченные записи пропускаем
+func load_purchases() -> void:
+	purchases = {}
+	var data: Variant = read_save().get("purchases", {})
+	if not data is Dictionary:
+		return
+	for item in data:
+		if item is String and data[item] == true:
+			purchases[item] = true
+
+
 ## Прочитать громкость с диска. Нет настроек или они испорчены — по умолчанию
 func load_settings() -> void:
 	var data: Variant = read_save().get("settings", {})
@@ -386,12 +401,13 @@ func set_bus_volume(bus: StringName, value: float) -> void:
 	AudioServer.set_bus_volume_db(index, linear_to_db(maxf(value, 0.0001)))
 
 
-## Записать кошелёк, рекорды и громкость на диск
+## Записать кошелёк, рекорды, покупки и настройки на диск
 func save_game() -> void:
 	# Берём старые данные, чтобы не потерять другие поля (скины и т.п.)
 	var data: Dictionary = read_save()
 	data["wallet_tokens"] = wallet_tokens
 	data["records"] = records
+	data["purchases"] = purchases
 	data["settings"] = {"music": music_volume, "sfx": sfx_volume}
 	var file: FileAccess = FileAccess.open(save_path, FileAccess.WRITE)
 	if file != null:
