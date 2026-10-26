@@ -4,6 +4,8 @@ extends SceneTree
 # (16 бит, моно, 22050 Гц). Одноразовый: запускается, когда меняешь список ниже,
 # файлы коммитятся. Настоящие звуки потом просто кладутся поверх с тем же именем.
 #   timeout 90 <godot> --headless --path . -s tools/make_sfx.gd
+# Только некоторые звуки (остальные файлы не трогаются — например, уже настоящие):
+#   timeout 90 <godot> --headless --path . -s tools/make_sfx.gd -- tally new_record
 # Потом открыть проект в редакторе (или --editor --quit), чтобы появились .import.
 # Каждый звук — словарь параметров (см. synth). Случайность с постоянным seed:
 # повторный запуск даёт те же файлы.
@@ -46,18 +48,33 @@ const SOUNDS: Dictionary = {
 			"attack": 0.0, "decay": 0.025, "duty": 0.5, "volume": 0.3},
 	"stepanych": {"wave": "saw", "freq": 180.0, "freq_end": 330.0, "length": 0.16,
 			"attack": 0.01, "decay": 0.08, "lowpass": 0.45, "volume": 0.5},
+	"tally": {"wave": "square", "freq": 880.0, "freq_end": 990.0, "length": 0.07,
+			"attack": 0.0, "decay": 0.05, "duty": 0.25, "volume": 0.35},
+	"new_record": {"wave": "square", "notes": [784.0, 988.0, 1175.0, 1568.0, 1568.0, 1568.0], "length": 0.6,
+			"attack": 0.0, "decay": 0.25, "duty": 0.25, "vibrato": 0.015, "vibrato_speed": 10.0, "volume": 0.45},
 }
 
 
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
+	# Имена после «--» — делаем только их, иначе все
+	var only: PackedStringArray = OS.get_cmdline_user_args()
+	for sound_name in only:
+		if not SOUNDS.has(sound_name):
+			print("Нет такого звука: ", sound_name)
+			quit(1)
+			return
+	var made: int = 0
+	# seed — номер звука в списке: один и тот же звук всегда получается одинаковым
 	var seed_value: int = 1
 	for sound_name in SOUNDS:
-		var data: PackedByteArray = synth(SOUNDS[sound_name], seed_value)
-		save_wav(OUT_DIR + sound_name + ".wav", data)
-		print("  %s.wav — %.2f с" % [sound_name, SOUNDS[sound_name]["length"]])
+		if only.is_empty() or sound_name in only:
+			var data: PackedByteArray = synth(SOUNDS[sound_name], seed_value)
+			save_wav(OUT_DIR + sound_name + ".wav", data)
+			print("  %s.wav — %.2f с" % [sound_name, SOUNDS[sound_name]["length"]])
+			made += 1
 		seed_value += 1
-	print("Готово: ", SOUNDS.size(), " звуков в ", OUT_DIR)
+	print("Готово: ", made, " звуков в ", OUT_DIR)
 	quit(0)
 
 

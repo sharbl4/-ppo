@@ -13,7 +13,7 @@ extends SceneTree
 const SAVE: String = "user://test_sfx_save.json"
 const SOUNDS: Array[StringName] = [&"jump", &"land", &"step", &"token", &"bonus_bird",
 		&"bonus_coffee", &"stomp", &"scooter_bounce", &"hurt", &"fall", &"checkpoint",
-		&"finish", &"click", &"stepanych"]
+		&"finish", &"click", &"stepanych", &"tally", &"new_record"]
 
 var failed: int = 0
 var world: Node2D
