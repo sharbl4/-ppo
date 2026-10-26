@@ -19,7 +19,14 @@ func _ready() -> void:
 	menu_button.pressed.connect(_on_menu_pressed)
 
 
+## Рамка фокуса — только после клавиатуры (общая логика в MenuScreen)
+func _input(event: InputEvent) -> void:
+	if visible and MenuScreen.note_input(event):
+		MenuScreen.apply_focus_frame($Root)
+
+
 func _on_game_over() -> void:
+	MenuScreen.apply_focus_frame($Root)
 	# Счёт ещё не откачен: показываем, сколько набрано за попытку
 	score_label.text = "Счёт: %d" % GameState.score
 	# Жетоны за попытку сгорят при перезапуске. Нет жетонов — строку прячем

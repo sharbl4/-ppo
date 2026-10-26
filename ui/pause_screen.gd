@@ -44,6 +44,12 @@ func _exit_tree() -> void:
 
 
 ## Escape: открыть паузу или закрыть, если открыта (открытые настройки закрываются сами)
+## Рамка фокуса — только после клавиатуры (общая логика в MenuScreen)
+func _input(event: InputEvent) -> void:
+	if MenuScreen.note_input(event):
+		MenuScreen.apply_focus_frame($Root)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and settings == null:
 		toggle()
@@ -71,6 +77,7 @@ func toggle() -> void:
 
 
 func _on_game_paused() -> void:
+	MenuScreen.apply_focus_frame($Root)
 	visible = true
 	continue_button.grab_focus()
 

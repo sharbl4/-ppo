@@ -4,8 +4,9 @@ extends SceneTree
 # и все экраны из него, «Назад» — кнопкой, Escape и кнопкой «назад» телефона,
 # карточки выбора уровня (рекорд / «не пройден» / «в разработке») и запуск уровня,
 # настройки поверх паузы (Escape и «назад» закрывают их, а пауза остаётся),
-# экран победы. Последней проверкой Escape в главном меню закрывает игру:
-# тест завершается кодом 0 сам. Запуск:
+# экран победы, рамка фокуса только после клавиатуры, Escape в главном меню
+# спрашивает «Выйти из игры?». Последней проверкой «назад» телефона в главном меню
+# закрывает игру: тест завершается кодом 0 сам. Запуск:
 #   timeout 90 <godot> --headless --path . -s tools/test_menu.gd
 # Код выхода 0 — всё хорошо, 1 — что-то сломалось (смотри строки «ПРОВАЛ»).
 # class_name проекта здесь не используем (см. CLAUDE.md), только сцены и get().
@@ -49,13 +50,15 @@ func run() -> void:
 	await test_settings_from_menu()
 	await test_settings_over_pause()
 	await test_win_screen()
+	await test_focus_frame()
+	await test_quit_dialog()
 
 	DirAccess.remove_absolute(SAVE)
 	print("Итого провалов: ", failed)
 	if failed > 0:
 		quit(1)
 		return
-	await test_main_menu_quits()
+	await test_go_back_quits()
 
 
 func check(ok: bool, text: String) -> void:
@@ -105,6 +108,26 @@ func press_key(keycode: Key) -> void:
 func go_back_request() -> void:
 	root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	await frames(1)
+
+
+## Касание (мышь) в точке экрана
+func click(pos: Vector2) -> void:
+	var event: InputEventMouseButton = InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.position = pos
+	event.global_position = pos
+	event.pressed = true
+	Input.parse_input_event(event)
+	await frames(1)
+	event = event.duplicate()
+	event.pressed = false
+	Input.parse_input_event(event)
+	await frames(1)
+
+
+## Видна ли рамка фокуса у кнопок на экране root
+func focus_frame_shown(root: Control) -> bool:
+	return not root.theme.get_stylebox(&"focus", &"Button") is StyleBoxEmpty
 
 
 func button(path: String) -> Button:
@@ -267,10 +290,75 @@ func test_win_screen() -> void:
 	check(await wait_scene("MainMenu"), "«назад» телефона → главное меню")
 
 
-func test_main_menu_quits() -> void:
-	print("Escape в главном меню закрывает игру (тест должен завершиться сам с кодом 0)")
+func test_focus_frame() -> void:
+	print("Рамка фокуса — только после клавиатуры")
+	await open(MAIN_MENU, "MainMenu")
+	await click(Vector2(4, 4))
+	check(not focus_frame_shown(current_scene), "после касания рамки нет")
+	await press_key(KEY_DOWN)
+	check(focus_frame_shown(current_scene), "после стрелки рамка видна")
+	await click(Vector2(4, 4))
+	check(not focus_frame_shown(current_scene), "касание снова прячет")
+	await press_key(KEY_TAB)
+	check(focus_frame_shown(current_scene), "Tab показывает")
+	button("Center/VBox/Buttons/CreditsButton").pressed.emit()
+	await wait_scene("Credits")
+	check(focus_frame_shown(current_scene), "режим клавиатуры держится на другом экране")
+	await click(Vector2(4, 4))
+	check(not focus_frame_shown(current_scene), "и прячется там касанием")
+
+	game_state.reset_game()
+	await open(SANDBOX, "LevelSandbox")
+	for i in 30:
+		await physics_frame
+		if game_state.timer_running:
+			break
+	await frames(3)
+	var pause_root: Control = current_scene.get_node("PauseScreen/Root")
+	game_state.pause_game()
+	await frames(1)
+	check(not focus_frame_shown(pause_root), "пауза после касаний — без рамки")
+	await press_key(KEY_DOWN)
+	check(focus_frame_shown(pause_root), "пауза: стрелка показывает рамку")
+	await click(Vector2(4, 4))
+	check(not focus_frame_shown(pause_root), "пауза: касание прячет")
+	game_state.resume_game()
+	await frames(1)
+
+
+func test_quit_dialog() -> void:
+	print("Escape в главном меню — «Выйти из игры?»")
 	await open(MAIN_MENU, "MainMenu")
 	await press_key(KEY_ESCAPE)
+	await frames(2)
+	var dialog: ConfirmationDialog = current_scene.get_node_or_null("QuitDialog")
+	check(dialog != null and dialog.visible, "окно «Выйти из игры?» открылось, игра идёт")
+	if dialog == null:
+		return
+	check(dialog.get_cancel_button().has_focus(), "фокус на «Отмена»")
+	var quits: bool = false
+	for connection in dialog.confirmed.get_connections():
+		if connection["callable"].get_method() == &"quit":
+			quits = true
+	check(quits, "«Выйти» закрывает игру")
+	await press_key(KEY_ESCAPE)
+	await frames(2)
+	check(not is_instance_valid(dialog) and current_scene.name == "MainMenu",
+			"Escape ещё раз — окно закрылось, остались в меню")
+	await press_key(KEY_ESCAPE)
+	await frames(2)
+	dialog = current_scene.get_node_or_null("QuitDialog")
+	check(dialog != null, "окно открывается снова")
+	if dialog != null:
+		dialog.get_cancel_button().pressed.emit()
+		await frames(2)
+		check(not is_instance_valid(dialog), "«Отмена» закрывает окно")
+
+
+func test_go_back_quits() -> void:
+	print("«назад» телефона в главном меню закрывает игру (тест должен завершиться сам с кодом 0)")
+	await open(MAIN_MENU, "MainMenu")
+	await go_back_request()
 	await frames(30)
 	print("  ПРОВАЛ: игра не закрылась")
 	quit(1)
