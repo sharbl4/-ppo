@@ -42,6 +42,7 @@ func run() -> void:
 	await test_magpie()
 	await test_scooter()
 	await test_tourist()
+	await test_stepanych()
 
 	print("Итого провалов: ", failed)
 	quit(1 if failed > 0 else 0)
@@ -346,4 +347,49 @@ func test_tourist() -> void:
 	check(leg_up, "приподнимает ногу")
 	check(shape_untouched(tourist, Vector2(14, 28)), "хитбокс туриста не тронут")
 	tourist.queue_free()
+	await frames(1)
+
+
+func test_stepanych() -> void:
+	print("Степаныч: руки, голова, дрожь, нырок")
+	var manhole: Node2D = load("res://objects/manhole.tscn").instantiate()
+	manhole.position = Vector2(2000, 320)
+	world.add_child(manhole)
+	await frames(1)
+	var stepanych: Node2D = manhole.get_node("Stepanych")
+	var hand: Node2D = manhole.get_node("Stepanych/LeftHand")
+	var head: Node2D = manhole.get_node("Stepanych/Pose/Placeholder/Head")
+	var lid: CollisionShape2D = manhole.get_node("Lid/CollisionShape2D")
+	var up_time: float = manhole.get("up_time")
+	var warn_time: float = manhole.get("warn_time")
+	var center_x: float = manhole.get("width") / 2.0
+	var hand_moved: bool = false
+	var head_moved: bool = false
+	var shake_early: float = 0.0
+	var shake_late: float = 0.0
+	var hidden_in_time: bool = false
+	var opened_at: int = -1
+	for i in frames_for(up_time + 0.5):
+		await physics_frame
+		await process_frame
+		var t: float = manhole.get("time")
+		hand_moved = hand_moved or hand.position.y < -0.5
+		head_moved = head_moved or absf(head.position.x) > 0.5
+		var shake: float = absf(stepanych.position.x - center_x)
+		if manhole.get("closed") and t > up_time - warn_time:
+			if t < up_time - warn_time * 0.6:
+				shake_early = maxf(shake_early, shake)
+			elif t > up_time - warn_time * 0.3:
+				shake_late = maxf(shake_late, shake)
+		if not manhole.get("closed") and opened_at < 0:
+			opened_at = i
+		if opened_at >= 0 and i - opened_at > frames_for(manhole.get("pop_time")) + 1:
+			hidden_in_time = not stepanych.visible
+	check(hand_moved, "руки двигаются")
+	check(head_moved, "голова оглядывается")
+	check(shake_early > 0.5 and shake_late > shake_early,
+			"дрожь к концу сильнее (%.1f → %.1f px)" % [shake_early, shake_late])
+	check(hidden_in_time, "нырнул в люк за pop_time")
+	check(lid.position == Vector2(center_x, 8.0) and lid.disabled, "крышка открыта и на месте")
+	manhole.queue_free()
 	await frames(1)
