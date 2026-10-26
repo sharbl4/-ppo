@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://ui/game_over_screen.gd" id="1_game_over"]
+[ext_resource type="Theme" path="res://ui/theme/menu_theme.tres" id="9_theme"]
 
 [node name="GameOverScreen" type="CanvasLayer"]
 process_mode = 2
@@ -15,6 +16,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme = ExtResource("9_theme")
 
 [node name="Background" type="ColorRect" parent="Root"]
 layout_mode = 1
