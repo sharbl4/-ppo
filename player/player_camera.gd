@@ -3,30 +3,91 @@ extends Camera2D
 # Камера с упреждением: смотрит вперёд по ходу бега, чтобы на большой скорости
 # было видно, что впереди. Когда герой стоит, камера остаётся смотреть туда,
 # куда он бежал последним, — так она не дёргается при каждой остановке.
-# Двигаем position камеры (а не offset), чтобы границы уровня (limit_*) работали.
+# С бонусом (кофе) герой бежит быстрее — камера смотрит дальше и догоняет быстрее.
+# Сглаживание своё (встроенное выключено), чтобы герой никогда не уходил
+# за безопасную зону. Обновляется в физическом шаге — вместе с героем, без дрожи.
+# Границы уровня (limit_*) работают как обычно: их задаёт level.gd.
 # Ставится на Camera2D — ребёнка героя.
 
-## Насколько вперёд от героя смотрит камера, пикселей
+## Насколько вперёд от героя смотрит камера при обычном беге, пикселей.
+## С кофе — больше во столько же раз, во сколько быстрее бег
 @export var look_ahead: float = 160.0
-## Как быстро камера переезжает на другую сторону при развороте, пикселей в секунду
+## Больше этого упреждение не бывает, пикселей. Не больше safe_zone × 640:
+## иначе на развороте с кофе герой сразу упирается в безопасную зону
+@export var max_look_ahead: float = 192.0
+## Наименьшая скорость переезда упреждения на другую сторону при развороте, пикселей в секунду
 @export var turn_speed: float = 230.0
+## При развороте упреждение едет не медленнее скорости бега × это число
+@export var turn_speed_factor: float = 2.0
+## Плавность догона: больше — камера резче. При беге быстрее обычного растёт вместе со скоростью
+@export var smoothing_speed: float = 5.0
+## Герой не дальше этой доли ширины экрана от центра в сторону бега
+@export_range(0.1, 0.5) var safe_zone: float = 0.3
+## Герой перенёсся дальше этого (возврат к чекпоинту) — камера сразу встаёт на место
+@export var snap_distance: float = 640.0
 
 # Куда смотрим: 1 — вправо, -1 — влево
 var facing: float = 1.0
+# Текущее упреждение (со знаком), пикселей от героя
+var ahead: float = 0.0
+# Куда смотрит камера (центр экрана), глобальные координаты
+var center: Vector2 = Vector2.ZERO
+# Первый кадр — ставим камеру сразу на место, без проезда
+var started: bool = false
 
 @onready var player: Player = get_parent()
 
 
-## На старте уровня сразу смотрим вперёд, без проезда камеры
 func _ready() -> void:
-	position.x = facing * look_ahead
+	position_smoothing_enabled = false
+	process_callback = CAMERA2D_PROCESS_PHYSICS
 
 
-func _process(delta: float) -> void:
+# Камера — ребёнок героя, поэтому этот код идёт после того, как герой сдвинулся в этом шаге
+func _physics_process(delta: float) -> void:
 	# Во время отброса от врага герой летит назад — разворотом это не считаем
 	if player.knockback_timer <= 0.0:
 		if player.velocity.x > 0.0:
 			facing = 1.0
 		elif player.velocity.x < 0.0:
 			facing = -1.0
-	position.x = move_toward(position.x, facing * look_ahead, turn_speed * delta)
+
+	# Упреждение растёт со скоростью бега (с кофе — дальше)
+	var run_speed: float = player.get_run_speed()
+	var target_ahead: float = facing * minf(look_ahead * run_speed / player.speed, max_look_ahead)
+	var shift_speed: float = maxf(turn_speed, run_speed * turn_speed_factor)
+	ahead = move_toward(ahead, target_ahead, shift_speed * delta)
+
+	var target: Vector2 = clamp_to_limits(player.global_position + Vector2(ahead, 0.0))
+	if not started or center.distance_to(target) > snap_distance:
+		started = true
+		ahead = target_ahead
+		center = clamp_to_limits(player.global_position + Vector2(ahead, 0.0))
+	else:
+		# Догоняем цель; чем быстрее бежит герой, тем быстрее догоняем
+		var hero_speed: float = absf(player.velocity.x)
+		var speed_x: float = smoothing_speed * maxf(1.0, hero_speed / player.speed)
+		center.x += (target.x - center.x) * minf(speed_x * delta, 1.0)
+		center.y += (target.y - center.y) * minf(smoothing_speed * delta, 1.0)
+
+	# Безопасная зона: в сторону бега герой не дальше safe_zone ширины экрана от центра
+	var zone: float = get_viewport_rect().size.x / zoom.x * safe_zone
+	if facing > 0.0:
+		center.x = maxf(center.x, player.global_position.x - zone)
+	else:
+		center.x = minf(center.x, player.global_position.x + zone)
+	# У самого края уровня граница важнее зоны: дальше края камера не едет
+	center = clamp_to_limits(center)
+
+	global_position = center
+
+
+## Центр экрана не ближе половины экрана к границам уровня — как и сама Camera2D.
+## Иначе у края уровня камера «копила» бы сдвиг и потом отъезжала с опозданием
+func clamp_to_limits(point: Vector2) -> Vector2:
+	var half: Vector2 = get_viewport_rect().size / zoom / 2.0
+	if limit_right - limit_left > half.x * 2.0:
+		point.x = clampf(point.x, limit_left + half.x, limit_right - half.x)
+	if limit_bottom - limit_top > half.y * 2.0:
+		point.y = clampf(point.y, limit_top + half.y, limit_bottom - half.y)
+	return point
