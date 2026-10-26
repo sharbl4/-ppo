@@ -14,6 +14,18 @@ extends Enemy
 ## На сколько пикселей покачивается, пока висит
 @export var hover_height: float = 3.0
 
+@export_group("Анимация")
+## Скорость взмахов крыльями
+@export var flap_speed: float = 12.0
+## В пике крыло прижато: его высота (1 — раскрыто полностью)
+@export var dive_wing_scale: float = 0.35
+## В пике крыло отведено назад, градусов
+@export var dive_wing_angle: float = 30.0
+## Наибольший наклон клювом вниз в пике, градусов
+@export var dive_tilt_max: float = 50.0
+## Как быстро меняется наклон (больше — резче)
+@export var tilt_speed: float = 10.0
+
 enum State { HOVER, DIVE, RETURN }
 
 var state: State = State.HOVER
@@ -24,8 +36,12 @@ var target: Vector2
 # Сколько ещё отдыхать до следующего пике
 var rest_timer: float = 0.0
 var time: float = 0.0
+# Время для взмахов (идёт всегда, а не только пока висит)
+var flap_time: float = 0.0
 
 @onready var body: Node2D = $Body
+@onready var pose: Pose = $Body/Pose
+@onready var wing: Node2D = $Body/Pose/Placeholder/Wing
 
 
 func _ready() -> void:
@@ -51,6 +67,26 @@ func move(delta: float) -> void:
 			if fly_to(home, return_speed, delta):
 				rest_timer = rest_time
 				state = State.HOVER
+
+
+## Висит и возвращается — машет крыльями; в пике — крылья прижаты, клюв вниз
+func _process(delta: float) -> void:
+	if dead:
+		return
+	flap_time += delta
+	var tilt: float = 0.0
+	if state == State.DIVE:
+		pose.play(&"dive")
+		wing.scale.y = dive_wing_scale
+		wing.rotation = -deg_to_rad(dive_wing_angle)
+		# Наклон по направлению пике (картинка уже отражена в сторону полёта)
+		var dir: Vector2 = target - position
+		tilt = clampf(atan2(dir.y, absf(dir.x)), 0.0, deg_to_rad(dive_tilt_max))
+	else:
+		pose.play(&"fly")
+		wing.scale.y = cos(flap_time * flap_speed)
+		wing.rotation = 0.0
+	pose.tilt = lerp_angle(pose.tilt, tilt, 1.0 - exp(-tilt_speed * delta))
 
 
 ## Куда пикировать: туда, где окажется герой, пока сорока летит,
