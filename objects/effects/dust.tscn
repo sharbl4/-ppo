@@ -1,0 +1,24 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://objects/effects/dust.gd" id="1_dust"]
+
+[sub_resource type="Gradient" id="Gradient_dust"]
+colors = PackedColorArray(0.78, 0.75, 0.7, 0.9, 0.78, 0.75, 0.7, 0)
+
+[node name="Dust" type="CPUParticles2D"]
+emitting = false
+amount = 8
+lifetime = 0.35
+one_shot = true
+explosiveness = 1.0
+emission_shape = 3
+emission_rect_extents = Vector2(6, 1)
+direction = Vector2(0, -1)
+spread = 80.0
+gravity = Vector2(0, 60)
+initial_velocity_min = 15.0
+initial_velocity_max = 35.0
+scale_amount_min = 2.0
+scale_amount_max = 3.0
+color_ramp = SubResource("Gradient_dust")
+script = ExtResource("1_dust")
