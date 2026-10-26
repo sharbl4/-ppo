@@ -7,6 +7,8 @@ extends Area2D
 
 ## Какой бонус даёт (имя бонуса в GameState)
 @export var bonus_id: StringName = &""
+## Звук подбора (файл assets/sounds/sfx/<имя>.wav, см. Sfx)
+@export var pickup_sound: StringName = &""
 ## Сколько секунд действует бонус
 @export var duration: float = 5.0
 ## На сколько пикселей картинка парит вверх-вниз
@@ -39,6 +41,8 @@ func _on_body_entered(body_in: Node2D) -> void:
 		return
 	if body_in is Player:
 		GameState.add_bonus(bonus_id, duration)
+		if pickup_sound != &"":
+			Sfx.play(pickup_sound)
 		set_collected(true)
 
 

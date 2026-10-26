@@ -89,6 +89,7 @@ func check_player_touch() -> void:
 ## Сверху: только отскок, самокат цел
 func on_stomp(player: Player) -> void:
 	player.bounce()
+	Sfx.play(&"scooter_bounce")
 	bounced = true
 
 
