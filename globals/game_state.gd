@@ -12,6 +12,10 @@ signal game_over
 signal bonus_started(id: StringName, duration: float)
 ## Бонус закончился или сгорел
 signal bonus_ended(id: StringName)
+## Игра встала на паузу (кнопка, Escape или приложение ушло в фон)
+signal game_paused
+## Пауза снята («Продолжить»)
+signal game_resumed
 
 ## Сколько жизней даётся на уровень
 const MAX_LIVES: int = 3
@@ -51,6 +55,8 @@ var last_level_path: String = ""
 # Идёт в _physics_process, поэтому на паузе и на экране проигрыша стоит сам
 var level_time: float = 0.0
 var timer_running: bool = false
+# Стоим на паузе (экран паузы открыт). Проигрыш — это не пауза
+var paused_by_player: bool = false
 # За эту попытку крутили отладочную скорость (game_speed или бег не по умолчанию)
 var debug_tuned: bool = false
 # Рекорды уровней: путь сцены уровня -> {"time": секунды, "score": очки}.
@@ -181,17 +187,47 @@ func lose_life() -> void:
 	clear_bonuses()
 	life_lost.emit()
 	if lives <= 0:
-		# Отпускаем кнопки: на паузе отпускание не дойдёт, и движение залипнет
-		for action in ["move_left", "move_right", "jump"]:
-			Input.action_release(action)
+		release_actions()
 		get_tree().paused = true
 		# Счёт пока не откатываем — его покажет экран проигрыша
 		game_over.emit()
 
 
-## Перезапустить текущий уровень после проигрыша
+## Отпустить кнопки движения: на паузе отпускание не дойдёт, и движение залипнет
+func release_actions() -> void:
+	for action in ["move_left", "move_right", "jump"]:
+		Input.action_release(action)
+
+
+## Можно ли сейчас поставить паузу: идёт уровень (таймер запущен), жизни есть
+## и игра не стоит. На экранах проигрыша и победы, в меню — нельзя
+func can_pause() -> bool:
+	return timer_running and lives > 0 and not get_tree().paused
+
+
+## Пауза: игра и таймер стоят, кнопки отпускаются
+func pause_game() -> void:
+	if not can_pause():
+		return
+	release_actions()
+	get_tree().paused = true
+	paused_by_player = true
+	game_paused.emit()
+
+
+## Продолжить после паузы
+func resume_game() -> void:
+	if not paused_by_player:
+		return
+	paused_by_player = false
+	get_tree().paused = false
+	game_resumed.emit()
+
+
+## Перезапустить текущий уровень (после проигрыша или с паузы)
 func restart_level() -> void:
 	get_tree().paused = false
+	paused_by_player = false
 	# Жетоны появятся снова, поэтому счёт откатываем
 	score = level_start_score
 	score_changed.emit(score)
@@ -207,6 +243,7 @@ func restart_level() -> void:
 ## Перейти на другую сцену (меню, уровень). Пауза снимается
 func go_to_scene(path: String) -> void:
 	get_tree().paused = false
+	paused_by_player = false
 	# Незачисленные жетоны и чекпоинт не уносим с собой (например, в меню)
 	set_level_tokens(0)
 	clear_checkpoint()
