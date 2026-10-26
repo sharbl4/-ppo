@@ -7,6 +7,8 @@ extends CanvasLayer
 @onready var tokens_label: Label = $Margin/VBox/Tokens/CountLabel
 # Таймер прохождения уровня, сверху по центру
 @onready var level_time_label: Label = $LevelTime
+# Кнопка паузы в правом верхнем углу: видно 32×32, касание ловится в 48×48
+@onready var pause_button: Button = $PauseButton
 # Строки бонусов (значок + обратный отсчёт): имя бонуса -> строка.
 # Новый бонус: добавь строку в сцену и запись сюда
 @onready var bonus_rows: Dictionary[StringName, Control] = {
@@ -21,6 +23,7 @@ func _ready() -> void:
 	GameState.tokens_changed.connect(_on_tokens_changed)
 	GameState.bonus_started.connect(_on_bonus_started)
 	GameState.bonus_ended.connect(_on_bonus_ended)
+	pause_button.pressed.connect(GameState.pause_game)
 	# Сразу показываем текущие значения
 	_on_lives_changed(GameState.lives)
 	_on_score_changed(GameState.score)
