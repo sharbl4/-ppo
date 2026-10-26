@@ -10,8 +10,8 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-script = ExtResource("1_win")
 theme = ExtResource("9_theme")
+script = ExtResource("1_win")
 
 [node name="Background" type="ColorRect" parent="."]
 layout_mode = 1
@@ -20,8 +20,8 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.12, 0.14, 0.2, 1)
 mouse_filter = 2
+color = Color(0.12, 0.14, 0.2, 1)
 
 [node name="Center" type="CenterContainer" parent="."]
 layout_mode = 1
@@ -33,60 +33,35 @@ grow_vertical = 2
 
 [node name="VBox" type="VBoxContainer" parent="Center"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 18
 
 [node name="TitleLabel" type="Label" parent="Center/VBox"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 32
-text = "Уровень пройден!"
+theme_override_colors/font_color = Color(0.91, 0.46, 0.17, 1)
+theme_override_font_sizes/font_size = 28
+text = "Ты выбрался из Омска… или нет?"
 horizontal_alignment = 1
 
 [node name="Stats" type="VBoxContainer" parent="Center/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 6
 
 [node name="ScoreLabel" type="Label" parent="Center/VBox/Stats"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
-text = "Счёт: 0"
+text = "Общий счёт: 0"
 horizontal_alignment = 1
 
 [node name="TimeLabel" type="Label" parent="Center/VBox/Stats"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "Время: 00:00.0"
-horizontal_alignment = 1
-
-[node name="LevelScoreLabel" type="Label" parent="Center/VBox/Stats"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "Очки за уровень: 0"
-horizontal_alignment = 1
-
-[node name="DebugLabel" type="Label" parent="Center/VBox/Stats"]
-visible = false
-modulate = Color(1, 1, 1, 0.6)
-layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "отладка: рекорд не засчитан"
-horizontal_alignment = 1
-
-[node name="LifeBonusLabel" type="Label" parent="Center/VBox/Stats"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "Бонус за жизни: +0"
-horizontal_alignment = 1
-
-[node name="LevelTokensLabel" type="Label" parent="Center/VBox/Stats"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "Жетоны за уровень: 0"
+theme_override_font_sizes/font_size = 18
+text = "Общее время: 00:00.0"
 horizontal_alignment = 1
 
 [node name="WalletLabel" type="Label" parent="Center/VBox/Stats"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "Всего жетонов: 0"
+theme_override_font_sizes/font_size = 18
+text = "Жетонов метро: 0"
 horizontal_alignment = 1
 
 [node name="Buttons" type="HBoxContainer" parent="Center/VBox"]
@@ -95,15 +70,11 @@ size_flags_horizontal = 4
 theme_override_constants/separation = 16
 
 [node name="RestartButton" type="Button" parent="Center/VBox/Buttons"]
-custom_minimum_size = Vector2(200, 64)
+custom_minimum_size = Vector2(200, 44)
 layout_mode = 2
-size_flags_horizontal = 4
-theme_override_font_sizes/font_size = 24
-text = "Заново"
+text = "Играть заново"
 
 [node name="MenuButton" type="Button" parent="Center/VBox/Buttons"]
-custom_minimum_size = Vector2(200, 64)
+custom_minimum_size = Vector2(200, 44)
 layout_mode = 2
-size_flags_horizontal = 4
-theme_override_font_sizes/font_size = 24
 text = "В меню"

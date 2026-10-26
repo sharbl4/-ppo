@@ -35,6 +35,14 @@ static func find(path: String) -> int:
 	return -1
 
 
+## Первый основной уровень, который уже есть, — с него начинается игра
+static func first_main() -> String:
+	for i in LIST.size():
+		if LIST[i]["kind"] == "main" and exists(i):
+			return LIST[i]["path"]
+	return LIST[0]["path"]
+
+
 ## Сцена уровня уже есть (иначе — «в разработке»)
 static func exists(index: int) -> bool:
 	return ResourceLoader.exists(LIST[index]["path"])
