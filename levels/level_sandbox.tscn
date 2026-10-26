@@ -36,9 +36,9 @@ position = Vector2(440, 320)
 position = Vector2(464, 320)
 
 [node name="Gazelle1" parent="Platforms" index="0" instance=ExtResource("16_gazelle")]
-position = Vector2(2744, 320)
-offset = Vector2(304, 0)
-travel_time = 3.0
+position = Vector2(2760, 320)
+offset = Vector2(272, 0)
+travel_time = 2.7
 
 [node name="Manhole1" parent="Hazards" index="0" instance=ExtResource("15_manhole")]
 position = Vector2(2272, 320)
