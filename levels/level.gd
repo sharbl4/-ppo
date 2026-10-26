@@ -8,6 +8,12 @@ extends Node2D
 @export var sky_height: float = 128.0
 ## На сколько ниже земли герой должен упасть, чтобы потерять жизнь
 @export var fall_margin: float = 64.0
+## Фоновая музыка уровня (.ogg с включённым Loop, см. assets/sounds/README.md).
+## Пусто — тишина
+@export var music: AudioStream
+
+# Плеер музыки на шине Music. Стоит на паузе вместе с уровнем, при «Заново» — сначала
+var music_player: AudioStreamPlayer
 
 @onready var ground: TileMapLayer = $Ground
 @onready var player: Player = $Player
@@ -19,6 +25,13 @@ func _ready() -> void:
 	Engine.time_scale = GameState.game_speed
 	# Таймер прохождения — с нуля (и при «Заново»: сцена загружается снова)
 	GameState.start_timer()
+	if music != null:
+		music_player = AudioStreamPlayer.new()
+		music_player.name = "Music"
+		music_player.bus = &"Music"
+		music_player.stream = music
+		add_child(music_player)
+		music_player.play()
 	# Тайлы получают коллизии с задержкой, и в первом физическом кадре
 	# голубь, самокат и турист не нашли бы землю под собой. Строим сразу
 	ground.update_internals()
