@@ -277,6 +277,8 @@ func check_level() -> void:
 	var side_tiles: int = ceili((speed * rise_time + tile) / tile)
 	for scooter in scooters:
 		check_scooter(scooter, cells, used, origin, tile, bounce, side_tiles)
+	for t in transports:
+		check_transport(t, ground, origin, tile)
 
 	for gap in gaps:
 		var gap_left: float = origin.x + gap.x * tile
@@ -438,6 +440,26 @@ func check_manhole(manhole: Node, gaps: Array[Vector2i], top_of: Dictionary,
 		return
 	for c in range(col, col + width):
 		cells[Vector2i(c, row)] = true
+
+
+## Транспорт на всём пути (от старта до старт + offset) не должен въезжать в землю:
+## крыша над провалом — на уровне дороги, а сам он целиком внутри провала.
+## Пересечение меньше полпикселя не считаем (касание краёв)
+func check_transport(transport: Node, ground: TileMapLayer, origin: Vector2, tile: float) -> void:
+	var pos: Vector2 = level_pos(transport)
+	var offset: Vector2 = transport.offset
+	var shape_node: CollisionShape2D = transport.get_node("CollisionShape2D")
+	var size: Vector2 = shape_node.shape.size
+	var top_left: Vector2 = pos + shape_node.position - size / 2.0
+	var swept: Rect2 = Rect2(top_left + Vector2(minf(0.0, offset.x), minf(0.0, offset.y)),
+			size + offset.abs()).grow(-0.5)
+	for cell in ground.get_used_cells():
+		var cell_rect: Rect2 = Rect2(origin + Vector2(cell) * tile, Vector2(tile, tile))
+		if swept.intersects(cell_rect):
+			error("%s (%.0f, %.0f): на пути x %.0f..%.0f въезжает в землю (клетка x %.0f, y %.0f). Длина %.0f px — сдвинь старт или уменьши offset" \
+					% [transport.name, pos.x, pos.y, swept.position.x - 0.5, swept.end.x + 0.5,
+					cell_rect.position.x, cell_rect.position.y, size.x])
+			return
 
 
 ## Турист — ступенька: комфортно до 2 тайлов, выше прыжка — не запрыгнуть

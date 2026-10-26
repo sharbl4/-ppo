@@ -35,7 +35,7 @@ size = Vector2(200, 32)
 size = Vector2(200, 32)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_floor_showcase"]
-size = Vector2(400, 32)
+size = Vector2(640, 32)
 
 [node name="TestLevel" type="Node2D"]
 
@@ -150,9 +150,9 @@ position = Vector2(996, 400)
 size = Vector2(384, 32)
 
 [node name="Gazelle" parent="." instance=ExtResource("8_gazelle")]
-position = Vector2(844, 320)
-offset = Vector2(304, 0)
-travel_time = 3.0
+position = Vector2(860, 320)
+offset = Vector2(272, 0)
+travel_time = 2.7
 
 [node name="Crow1" parent="." instance=ExtResource("9_crow")]
 position = Vector2(996, 285)
@@ -186,29 +186,29 @@ color = Color(0.4, 0.4, 0.45, 1)
 position = Vector2(1770, 296)
 
 [node name="FloorShowcase" type="StaticBody2D" parent="."]
-position = Vector2(2028, 336)
+position = Vector2(2148, 336)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="FloorShowcase"]
 shape = SubResource("RectangleShape2D_floor_showcase")
 
 [node name="ColorRect" type="ColorRect" parent="FloorShowcase"]
-offset_left = -200.0
+offset_left = -320.0
 offset_top = -16.0
-offset_right = 200.0
+offset_right = 320.0
 offset_bottom = 16.0
 mouse_filter = 2
 color = Color(0.4, 0.4, 0.45, 1)
 
 [node name="ShowPaz" parent="." instance=ExtResource("11_paz")]
-position = Vector2(1873, 296)
+position = Vector2(1900, 288)
 offset = Vector2(0, 0)
 
 [node name="ShowIkarus" parent="." instance=ExtResource("12_ikarus")]
-position = Vector2(1978, 294)
+position = Vector2(2088, 288)
 offset = Vector2(0, 0)
 
 [node name="ShowTrolleybus" parent="." instance=ExtResource("13_trolleybus")]
-position = Vector2(2098, 296)
+position = Vector2(2312, 288)
 offset = Vector2(0, 0)
 
 [node name="CoffeeShop" parent="." instance=ExtResource("16_coffee_shop")]
