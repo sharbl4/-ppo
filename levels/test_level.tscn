@@ -121,7 +121,7 @@ position = Vector2(800, 298)
 
 [node name="Pigeon1" parent="." instance=ExtResource("7_pigeon")]
 position = Vector2(380, 311)
-speed = 80.0
+speed_ratio = 0.5
 patrol_distance = 60.0
 
 [node name="Pigeon2" parent="." instance=ExtResource("7_pigeon")]
