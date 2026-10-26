@@ -1,0 +1,276 @@
+extends SceneTree
+
+# Тест клиента игры: заставка (сама через 1.5 с и пропуск клавишей), главное меню
+# и все экраны из него, «Назад» — кнопкой, Escape и кнопкой «назад» телефона,
+# карточки выбора уровня (рекорд / «не пройден» / «в разработке») и запуск уровня,
+# настройки поверх паузы (Escape и «назад» закрывают их, а пауза остаётся),
+# экран победы. Последней проверкой Escape в главном меню закрывает игру:
+# тест завершается кодом 0 сам. Запуск:
+#   timeout 90 <godot> --headless --path . -s tools/test_menu.gd
+# Код выхода 0 — всё хорошо, 1 — что-то сломалось (смотри строки «ПРОВАЛ»).
+# class_name проекта здесь не используем (см. CLAUDE.md), только сцены и get().
+# Сохранение пишется в отдельный файл, настоящее не трогаем.
+
+const SPLASH: String = "res://ui/splash.tscn"
+const MAIN_MENU: String = "res://ui/main_menu.tscn"
+const WIN_SCREEN: String = "res://ui/win_screen.tscn"
+const SANDBOX: String = "res://levels/level_sandbox.tscn"
+const SAVE: String = "user://test_menu_save.json"
+
+# Кнопка главного меню -> корень экрана, который она открывает
+const SCREENS: Dictionary = {
+	"PlayButton": "LevelSelect",
+	"ShopButton": "Shop",
+	"MyLevelsButton": "MyLevels",
+	"SettingsButton": "SettingsScreen",
+	"CreditsButton": "Credits",
+}
+
+var failed: int = 0
+var game_state: Node
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func run() -> void:
+	game_state = root.get_node("GameState")
+	game_state.save_path = SAVE
+	DirAccess.remove_absolute(SAVE)
+	game_state.load_wallet()
+	game_state.load_records()
+	game_state.load_purchases()
+	game_state.load_settings()
+
+	await test_splash()
+	await test_main_menu_screens()
+	await test_level_select()
+	await test_settings_from_menu()
+	await test_settings_over_pause()
+	await test_win_screen()
+
+	DirAccess.remove_absolute(SAVE)
+	print("Итого провалов: ", failed)
+	if failed > 0:
+		quit(1)
+		return
+	await test_main_menu_quits()
+
+
+func check(ok: bool, text: String) -> void:
+	if ok:
+		print("  ок: ", text)
+	else:
+		failed += 1
+		print("  ПРОВАЛ: ", text)
+
+
+func frames(count: int) -> void:
+	for i in count:
+		await physics_frame
+	await process_frame
+
+
+## Ждём сцену с таким корнем не дольше max_sec настоящих секунд. true — дождались
+func wait_scene(scene_name: String, max_sec: float = 1.0) -> bool:
+	var end: int = Time.get_ticks_msec() + int(max_sec * 1000.0)
+	while Time.get_ticks_msec() < end:
+		await process_frame
+		if current_scene != null and current_scene.name == scene_name:
+			await frames(2)
+			return true
+	return false
+
+
+func open(path: String, scene_name: String) -> void:
+	change_scene_to_file(path)
+	await wait_scene(scene_name)
+
+
+func press_key(keycode: Key) -> void:
+	var key: InputEventKey = InputEventKey.new()
+	key.keycode = keycode
+	key.physical_keycode = keycode
+	key.pressed = true
+	Input.parse_input_event(key)
+	await frames(1)
+	key = key.duplicate()
+	key.pressed = false
+	Input.parse_input_event(key)
+	await frames(1)
+
+
+## Кнопка «назад» на телефоне — движок рассылает её всем узлам от корня
+func go_back_request() -> void:
+	root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await frames(1)
+
+
+func button(path: String) -> Button:
+	return current_scene.get_node(path)
+
+
+func test_splash() -> void:
+	print("Заставка")
+	var start: int = Time.get_ticks_msec()
+	change_scene_to_file(SPLASH)
+	check(await wait_scene("Splash"), "заставка открылась")
+	check(await wait_scene("MainMenu", 3.0), "сама ушла в главное меню")
+	var shown: float = (Time.get_ticks_msec() - start) / 1000.0
+	check(shown >= 1.4, "показывалась %.1f с (≥ 1.5)" % shown)
+	check(ProjectSettings.get_setting("application/run/main_scene") == SPLASH, "заставка — главная сцена")
+
+	change_scene_to_file(SPLASH)
+	await wait_scene("Splash")
+	start = Time.get_ticks_msec()
+	await press_key(KEY_SPACE)
+	check(await wait_scene("MainMenu", 0.5), "клавиша пропускает заставку (%d мс)" % (Time.get_ticks_msec() - start))
+
+
+func test_main_menu_screens() -> void:
+	print("Главное меню и экраны из него")
+	await open(MAIN_MENU, "MainMenu")
+	check(button("Center/VBox/Buttons/ExitButton").visible == not OS.has_feature("mobile"),
+			"«Выход» на ПК виден")
+	check(not is_quit_on_go_back(), "в меню «назад» решает игра, а не система")
+	for button_name in SCREENS:
+		var screen: String = SCREENS[button_name]
+		# Три способа вернуться: кнопка «Назад», Escape, «назад» телефона
+		for way in ["кнопка «Назад»", "Escape", "«назад» телефона"]:
+			button("Center/VBox/Buttons/" + button_name).pressed.emit()
+			if not await wait_scene(screen):
+				check(false, "%s открывает %s" % [button_name, screen])
+				await open(MAIN_MENU, "MainMenu")
+				continue
+			match way:
+				"кнопка «Назад»":
+					button("Margin/VBox/Header/BackButton").pressed.emit()
+				"Escape":
+					await press_key(KEY_ESCAPE)
+				_:
+					await go_back_request()
+			check(await wait_scene("MainMenu"), "%s: %s → главное меню" % [screen, way])
+
+
+func card_text(card: Node) -> String:
+	var texts: PackedStringArray = []
+	for label in card.find_children("*", "Label", true, false):
+		texts.append(label.text)
+	return " | ".join(texts)
+
+
+func test_level_select() -> void:
+	print("Выбор уровня")
+	game_state.records = {}
+	await open("res://ui/level_select.tscn", "LevelSelect")
+	var cards: Node = current_scene.get_node("Margin/VBox/Scroll/Cards")
+	var list: Array = load("res://globals/levels.gd").LIST
+	check(cards.get_child_count() == list.size(), "карточек столько же, сколько уровней (%d)" % list.size())
+	var has_test_level: bool = false
+	for level in list:
+		if level["path"] == "res://levels/test_level.tscn":
+			has_test_level = true
+	check(not has_test_level, "испытательного стенда в списке нет")
+	var first: Button = cards.get_child(0)
+	check(not first.disabled and "не пройден" in card_text(first), "песочница открыта, «не пройден»")
+	var future_ok: bool = true
+	for i in range(1, cards.get_child_count()):
+		var card: Button = cards.get_child(i)
+		var exists: bool = ResourceLoader.exists(list[i]["path"])
+		if not exists and (not card.disabled or not "в разработке" in card_text(card)):
+			future_ok = false
+	check(future_ok, "несделанные уровни — серые, «в разработке»")
+	check("Бонусный" in card_text(cards.get_child(cards.get_child_count() - 1)), "метро помечено бонусным")
+
+	game_state.records = {SANDBOX: {"time": 83.4, "score": 120}}
+	await open(MAIN_MENU, "MainMenu")
+	await open("res://ui/level_select.tscn", "LevelSelect")
+	first = current_scene.get_node("Margin/VBox/Scroll/Cards").get_child(0)
+	var text: String = card_text(first)
+	check("01:23.4" in text and "120" in text, "на карточке рекорд: " + text)
+
+	first.pressed.emit()
+	check(await wait_scene("LevelSandbox", 2.0), "карточка запускает уровень")
+	for i in 30:
+		await physics_frame
+		if game_state.timer_running:
+			break
+	check(game_state.timer_running, "уровень пошёл")
+	game_state.records = {}
+
+
+func test_settings_from_menu() -> void:
+	print("Настройки из меню")
+	await open(MAIN_MENU, "MainMenu")
+	button("Center/VBox/Buttons/SettingsButton").pressed.emit()
+	await wait_scene("SettingsScreen")
+	var tabs: TabContainer = current_scene.get_node("Margin/VBox/Tabs")
+	var names: PackedStringArray = []
+	for i in tabs.get_tab_count():
+		names.append(tabs.get_tab_title(i))
+	check(names == PackedStringArray(["Звук", "Экран", "Управление", "Игра", "Доступность", "Данные"]),
+			"вкладки: " + ", ".join(names))
+	var controls: Dictionary = current_scene.get("controls")
+	controls["music"].value = 35.0
+	check(is_equal_approx(game_state.music_volume, 0.35), "ползунок музыки применился сразу")
+	controls["show_timer"].button_pressed = false
+	check(not game_state.show_timer, "флажок таймера применился сразу")
+	await press_key(KEY_ESCAPE)
+	await wait_scene("MainMenu")
+	var file: FileAccess = FileAccess.open(SAVE, FileAccess.READ)
+	var data: Dictionary = JSON.parse_string(file.get_as_text())
+	check(is_equal_approx(data["settings"]["music"], 0.35) and data["settings"]["show_timer"] == false,
+			"настройки записаны в save.json")
+	game_state.set_setting("music", game_state.DEFAULT_MUSIC_VOLUME)
+	game_state.set_setting("show_timer", true)
+
+
+func test_settings_over_pause() -> void:
+	print("Настройки поверх паузы")
+	game_state.reset_game()
+	await open(SANDBOX, "LevelSandbox")
+	for i in 30:
+		await physics_frame
+		if game_state.timer_running:
+			break
+	await frames(3)
+	var pause: CanvasLayer = current_scene.get_node("PauseScreen")
+	game_state.pause_game()
+	await frames(1)
+	check(pause.visible and paused, "пауза открыта")
+	for way in ["Escape", "«назад» телефона"]:
+		pause.get_node("Root/Center/VBox/Buttons/SettingsButton").pressed.emit()
+		await frames(1)
+		var settings: Node = pause.get("settings")
+		check(settings != null and settings.is_inside_tree(), "«Настройки» открылись поверх паузы")
+		if way == "Escape":
+			await press_key(KEY_ESCAPE)
+		else:
+			await go_back_request()
+		await frames(1)
+		check(pause.get("settings") == null and not is_instance_valid(settings),
+				way + " закрывает настройки")
+		check(pause.visible and paused and game_state.paused_by_player, way + ": пауза осталась")
+	await press_key(KEY_ESCAPE)
+	check(not paused and not pause.visible, "Escape ещё раз — игра продолжается")
+	game_state.pause_game()
+	await frames(1)
+	pause.get_node("Root/Center/VBox/Buttons/MenuButton").pressed.emit()
+	check(await wait_scene("MainMenu"), "из паузы — в меню")
+
+
+func test_win_screen() -> void:
+	print("Экран победы")
+	await open(WIN_SCREEN, "WinScreen")
+	await go_back_request()
+	check(await wait_scene("MainMenu"), "«назад» телефона → главное меню")
+
+
+func test_main_menu_quits() -> void:
+	print("Escape в главном меню закрывает игру (тест должен завершиться сам с кодом 0)")
+	await open(MAIN_MENU, "MainMenu")
+	await press_key(KEY_ESCAPE)
+	await frames(30)
+	print("  ПРОВАЛ: игра не закрылась")
+	quit(1)
