@@ -252,6 +252,7 @@ func check_level() -> void:
 	var transports: Array[Node] = []
 	var scooters: Array[Node] = []
 	var manholes: Array[Node] = []
+	var tourists: Array[Node] = []
 	for node in objects:
 		if has_scene(node, CUP_SCENE):
 			cups.append(node)
@@ -262,7 +263,7 @@ func check_level() -> void:
 		elif has_scene(node, SCOOTER_SCENE):
 			scooters.append(node)
 		elif has_scene(node, TOURIST_SCENE):
-			check_tourist(node, climb)
+			tourists.append(node)
 		elif has_scene(node, MANHOLE_SCENE):
 			manholes.append(node)
 
@@ -270,6 +271,8 @@ func check_level() -> void:
 	var cells: Dictionary = {}
 	for cell in ground.get_used_cells():
 		cells[cell] = true
+	for tourist in tourists:
+		check_tourist(tourist, climb, cells, used, origin, tile)
 	# Люки: стоят ровно над своей дырой. Закрытый люк для самоката — дорога
 	var manhole_min: int = manhole_min_tiles(player, width, tile)
 	if not manholes.is_empty():
@@ -284,7 +287,7 @@ func check_level() -> void:
 	for scooter in scooters:
 		check_scooter(scooter, cells, used, origin, tile, bounce, side_tiles)
 	for t in transports:
-		check_transport(t, ground, origin, tile)
+		check_transport(t, ground, origin, tile, speed)
 
 	for gap in gaps:
 		var gap_left: float = origin.x + gap.x * tile
@@ -373,13 +376,7 @@ func check_scooter(scooter: Node, cells: Dictionary, used: Rect2i, origin: Vecto
 		tile: float, bounce: float, side_tiles: int) -> void:
 	var pos: Vector2 = level_pos(scooter)
 	var col: int = floori((pos.x - origin.x) / tile)
-	var row: int = floori((pos.y - origin.y) / tile)
-	# Земля под самокатом
-	var floor_row: int = -1
-	for r in range(row, used.end.y):
-		if cells.has(Vector2i(col, r)):
-			floor_row = r
-			break
+	var floor_row: int = find_floor_row(cells, used, origin, tile, pos)
 	var floor_y: float = origin.y + floor_row * tile
 	if floor_row == -1 or floor_y - pos.y > scooter.floor_snap_distance:
 		error("%s (%.0f, %.0f) не над землёй" % [scooter.name, pos.x, pos.y])
@@ -456,9 +453,15 @@ func check_manhole(manhole: Node, gaps: Array[Vector2i], top_of: Dictionary,
 ## Транспорт на всём пути (от старта до старт + offset) не должен въезжать в землю:
 ## крыша над провалом — на уровне дороги, а сам он целиком внутри провала.
 ## Пересечение меньше полпикселя не считаем (касание краёв)
-func check_transport(transport: Node, ground: TileMapLayer, origin: Vector2, tile: float) -> void:
+func check_transport(transport: Node, ground: TileMapLayer, origin: Vector2, tile: float,
+		hero_speed: float) -> void:
 	var pos: Vector2 = level_pos(transport)
 	var offset: Vector2 = transport.offset
+	# Едет по синусу: в середине пути в π/2 раза быстрее средней. Быстрее героя —
+	# прыжок с крыши (герой забирает скорость платформы) летит дальше обычного
+	var peak: float = transport.speed_ratio * hero_speed * PI / 2.0
+	if offset != Vector2.ZERO and peak > hero_speed + 0.5:
+		warning("%s (%.0f, %.0f): в середине пути %.0f px/с — быстрее героя (%.0f). Прыжок с крыши улетит дальше таблицы провалов; speed_ratio не больше %.2f" 				% [transport.name, pos.x, pos.y, peak, hero_speed, 2.0 / PI])
 	var shape_node: CollisionShape2D = transport.get_node("CollisionShape2D")
 	var size: Vector2 = shape_node.shape.size
 	var top_left: Vector2 = pos + shape_node.position - size / 2.0
@@ -489,13 +492,38 @@ func manhole_min_tiles(player: Node, width: float, tile: float) -> int:
 	return tiles
 
 
-## Турист — ступенька: комфортно до 2 тайлов, выше прыжка — не запрыгнуть
-func check_tourist(tourist: Node, climb: float) -> void:
-	var height: float = tourist.get_node("CollisionShape2D").shape.size.y
+## Турист — ступенька: комфортно до 2 тайлов, выше прыжка — не запрыгнуть.
+## Края и стены он не замечает, поэтому весь его путь (±patrol_distance) — по ровной земле
+func check_tourist(tourist: Node, climb: float, cells: Dictionary, used: Rect2i,
+		origin: Vector2, tile: float) -> void:
+	var shape: Vector2 = tourist.get_node("CollisionShape2D").shape.size
+	var height: float = shape.y
 	if height > climb:
 		error("%s: высота %.0f px, а прыжок только %.1f — на него не запрыгнуть" % [tourist.name, height, climb])
 	elif height > 2.0 * MARGIN:
 		warning("%s: высота %.0f px — выше 2 тайлов, запрыгнуть на пределе" % [tourist.name, height])
+
+	var pos: Vector2 = level_pos(tourist)
+	var floor_row: int = find_floor_row(cells, used, origin, tile, pos)
+	if floor_row == -1 or origin.y + floor_row * tile - pos.y > tourist.floor_snap_distance:
+		error("%s (%.0f, %.0f) не над землёй" % [tourist.name, pos.x, pos.y])
+		return
+	var from_x: float = pos.x - tourist.patrol_distance - shape.x / 2.0
+	var to_x: float = pos.x + tourist.patrol_distance + shape.x / 2.0
+	for col in range(floori((from_x - origin.x) / tile), ceili((to_x - origin.x) / tile)):
+		if not is_road(cells, col, floor_row):
+			error("%s (%.0f, %.0f): ходит x %.0f..%.0f, а у x %.0f нет ровной земли (край или стена). Сдвинь его или уменьши patrol_distance" 					% [tourist.name, pos.x, pos.y, from_x, to_x, origin.x + col * tile])
+			return
+
+
+## Ряд тайлов земли под точкой pos (первая клетка вниз от неё), -1 — земли нет
+func find_floor_row(cells: Dictionary, used: Rect2i, origin: Vector2, tile: float, pos: Vector2) -> int:
+	var col: int = floori((pos.x - origin.x) / tile)
+	var row: int = floori((pos.y - origin.y) / tile)
+	for r in range(row, used.end.y):
+		if cells.has(Vector2i(col, r)):
+			return r
+	return -1
 
 
 ## По клетке (x, row) самокат проедет: там земля, а над ней не стена
