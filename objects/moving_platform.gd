@@ -6,10 +6,16 @@ extends AnimatableBody2D
 
 ## Куда едет от точки старта. Ноль — стоит на месте
 @export var offset: Vector2 = Vector2(96.0, 0.0)
-## Сколько секунд едет в одну сторону
-@export var travel_time: float = 1.3
+## Средняя скорость — доля от скорости героя (Tempo.HERO_SPEED). Едет по синусу:
+## в середине пути в π/2 раза быстрее средней. Не больше 0.63 — иначе в середине
+## быстрее героя, и прыжок с крыши (герой забирает скорость платформы) летит
+## дальше обычного. check_level предупредит
+@export var speed_ratio: float = 0.6
 ## Сколько секунд стоит на каждом конце
 @export var pause_time: float = 0.15
+
+# Сколько секунд едет в одну сторону (считается по длине пути и скорости)
+var travel_time: float = 0.0
 
 @onready var visual: Node2D = $Visual
 
@@ -18,6 +24,7 @@ func _ready() -> void:
 	if offset == Vector2.ZERO:
 		return
 	var start: Vector2 = position
+	travel_time = offset.length() / maxf(speed_ratio * Tempo.HERO_SPEED, 1.0)
 	var tween: Tween = create_tween().set_loops()
 	# Двигаем в физическом кадре, чтобы герой ехал вместе с платформой
 	tween.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)

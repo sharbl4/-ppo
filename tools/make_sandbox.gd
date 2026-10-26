@@ -72,7 +72,7 @@ func _initialize() -> void:
 	add("Hazards", "res://objects/manhole.tscn", "Manhole1", Vector2(2272, 320), {})
 	# ГАЗель (80 px) ездит через весь провал 2720..3072: от края до края
 	add("Platforms", "res://objects/gazelle.tscn", "Gazelle1", Vector2(2760, 320),
-			{"offset": "Vector2(272, 0)", "travel_time": "2.7"})
+			{"offset": "Vector2(272, 0)"})
 	add(".", "res://objects/finish_gates.tscn", "FinishGates", Vector2(3440, 296), {})
 
 	# uid читаем до перезаписи файла, иначе он потеряется
