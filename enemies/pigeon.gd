@@ -12,15 +12,25 @@ extends Enemy
 ## Сам встаёт на землю под собой, если она не дальше этого (0 — не искать)
 @export var floor_snap_distance: float = 200.0
 
+@export_group("Анимация")
+## На сколько пикселей голова уходит вперёд при кивке
+@export var nod_distance: float = 2.0
+## Длина шага, пикселей: на каждый шаг — один кивок
+@export var step_length: float = 6.0
+
 # 1 — идём вправо, -1 — влево
 var direction: float = 1.0
 # Середина патруля — там, где голубя поставили в уровне
 var start_x: float
 # Уже встал на землю (это делается один раз, в первом физическом кадре)
 var snapped_to_floor: bool = false
+# Фаза шага для кивков
+var step_phase: float = 0.0
 
 @onready var body: Node2D = $Body
 @onready var wall_ray: RayCast2D = $Body/WallRay
+@onready var pose: Pose = $Body/Pose
+@onready var head: Node2D = $Body/Pose/Placeholder/Head
 
 
 func _ready() -> void:
@@ -49,6 +59,16 @@ func move(delta: float) -> void:
 	# Упёрлись в стену (героя не считаем)
 	elif wall_ray.is_colliding() and not wall_ray.get_collider() is Player:
 		turn_around()
+
+
+## Кивает головой в такт шагам: вперёд-вниз и обратно
+func _process(delta: float) -> void:
+	if dead:
+		return
+	pose.play(&"walk")
+	step_phase += speed * delta / step_length * TAU
+	var nod: float = (1.0 - cos(step_phase)) / 2.0
+	head.position = Vector2(nod * nod_distance, nod * nod_distance / 2.0)
 
 
 ## Развернуться: меняем направление и отражаем картинку вместе с лучом

@@ -11,6 +11,12 @@ extends Enemy
 ## Сам встаёт на землю под собой, если она не дальше этого (0 — не искать)
 @export var floor_snap_distance: float = 200.0
 
+@export_group("Анимация")
+## Радиус колёс, пикселей: по нему колёса крутятся точно под скорость
+@export var wheel_radius: float = 3.0
+## Наклон при развороте (задирает нос), градусов
+@export var turn_tilt_degrees: float = 12.0
+
 # 1 — едем вправо, -1 — влево
 var direction: float = -1.0
 # Уже встал на землю (это делается один раз, в первом физическом кадре)
@@ -22,6 +28,9 @@ var bounced: bool = false
 @onready var body: Node2D = $Body
 @onready var wall_ray: RayCast2D = $Body/WallRay
 @onready var floor_ray: RayCast2D = $Body/FloorRay
+@onready var pose: Pose = $Body/Pose
+@onready var back_wheel: Node2D = $Body/Pose/Placeholder/BackWheel
+@onready var front_wheel: Node2D = $Body/Pose/Placeholder/FrontWheel
 
 
 func _ready() -> void:
@@ -47,10 +56,19 @@ func move(delta: float) -> void:
 		turn_around()
 
 
+## Колёса крутятся: за оборот самокат проезжает длину колеса
+func _process(delta: float) -> void:
+	pose.play(&"ride")
+	var angle: float = speed * delta / wheel_radius
+	back_wheel.rotation += angle
+	front_wheel.rotation += angle
+
+
 ## Развернуться: меняем направление и отражаем картинку вместе с лучами
 func turn_around() -> void:
 	direction = -direction
 	body.scale.x = direction
+	pose.kick(-deg_to_rad(turn_tilt_degrees))
 
 
 ## Как у всех врагов, но запоминаем, что героя больше нет рядом

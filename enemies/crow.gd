@@ -12,6 +12,10 @@ extends Enemy
 ## Частота волны (чем больше, тем чаще)
 @export var wave_speed: float = 3.0
 
+@export_group("Анимация")
+## Скорость взмахов крыльями
+@export var flap_speed: float = 12.0
+
 # 1 — летим вправо, -1 — влево
 var direction: float = 1.0
 var start_position: Vector2
@@ -19,6 +23,8 @@ var start_position: Vector2
 var time: float = 0.0
 
 @onready var body: Node2D = $Body
+@onready var pose: Pose = $Body/Pose
+@onready var wing: Node2D = $Body/Pose/Placeholder/Wing
 
 
 func _ready() -> void:
@@ -38,6 +44,14 @@ func move(delta: float) -> void:
 	elif position.x < start_position.x - patrol_distance:
 		position.x = start_position.x - patrol_distance
 		turn_around()
+
+
+## Машет крыльями: крыло «складывается» вниз и раскрывается вверх
+func _process(_delta: float) -> void:
+	if dead:
+		return
+	pose.play(&"fly")
+	wing.scale.y = cos(time * flap_speed)
 
 
 ## Развернуться и отразить картинку

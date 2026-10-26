@@ -18,6 +18,16 @@ extends AnimatableBody2D
 ## Сам встаёт на землю под собой, если она не дальше этого (0 — не искать)
 @export var floor_snap_distance: float = 200.0
 
+@export_group("Анимация")
+## Покачивание с ноги на ногу, градусов
+@export var sway_degrees: float = 3.0
+## Скорость переминания на месте
+@export var idle_sway_speed: float = 2.5
+## Скорость переминания на ходу
+@export var walk_sway_speed: float = 6.0
+## На сколько пикселей поднимается нога
+@export var step_height: float = 1.0
+
 # 1 — идём вправо, -1 — влево
 var direction: float = 1.0
 # Середина топтания — там, где туриста поставили в уровне
@@ -27,9 +37,14 @@ var snapped_to_floor: bool = false
 # Сколько секунд до следующего фото и сколько ещё горит вспышка
 var photo_timer: float = 0.0
 var flash_timer: float = 0.0
+# Фаза переминания с ноги на ногу
+var sway_phase: float = 0.0
 
 @onready var body: Node2D = $Body
 @onready var flash: Node2D = $Body/Pose/Flash
+@onready var pose: Pose = $Body/Pose
+@onready var left_leg: Node2D = $Body/Pose/Placeholder/LeftLeg
+@onready var right_leg: Node2D = $Body/Pose/Placeholder/RightLeg
 
 
 func _ready() -> void:
@@ -61,6 +76,22 @@ func _physics_process(delta: float) -> void:
 		walk(delta)
 
 
+## Переминается с ноги на ногу: качается и по очереди приподнимает ноги
+func _process(delta: float) -> void:
+	var walking: bool = patrol_distance > 0.0 and flash_timer <= 0.0
+	if flash_timer > 0.0:
+		pose.play(&"photo")
+	elif walking:
+		pose.play(&"walk")
+	else:
+		pose.play(&"idle")
+	sway_phase += delta * (walk_sway_speed if walking else idle_sway_speed)
+	var sway: float = sin(sway_phase)
+	pose.tilt = deg_to_rad(sway_degrees) * sway
+	left_leg.position.y = -maxf(sway, 0.0) * step_height
+	right_leg.position.y = -maxf(-sway, 0.0) * step_height
+
+
 ## Шаг туда-обратно в пределах patrol_distance
 func walk(delta: float) -> void:
 	position.x += direction * speed * delta
@@ -81,4 +112,5 @@ func turn_around() -> void:
 func take_photo() -> void:
 	flash.visible = true
 	flash_timer = flash_time
+	pose.squash(Vector2(1.08, 0.92))
 	photo_timer = randf_range(photo_interval_min, photo_interval_max)

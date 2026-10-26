@@ -37,6 +37,11 @@ func run() -> void:
 	await test_hero_jump_and_land()
 	await test_hero_knockback()
 	await test_hero_glide()
+	await test_pigeon()
+	await test_crow()
+	await test_magpie()
+	await test_scooter()
+	await test_tourist()
 
 	print("Итого провалов: ", failed)
 	quit(1 if failed > 0 else 0)
@@ -208,4 +213,137 @@ func test_hero_glide() -> void:
 	check(shape_untouched(player, Vector2(16, 24)), "хитбокс героя не тронут")
 	game_state.clear_bonuses()
 	player.queue_free()
+	await frames(1)
+
+
+## Поставить врага (или туриста) на землю и дать ему освоиться
+func add_enemy(path: String, pos: Vector2) -> Node2D:
+	var enemy: Node2D = load(path).instantiate()
+	enemy.position = pos
+	world.add_child(enemy)
+	await frames(2)
+	return enemy
+
+
+## Лучи лежат в Body и не тронуты анимацией: те же, что в сцене
+func rays_untouched(enemy: Node2D) -> bool:
+	var fresh: Node = load(enemy.scene_file_path).instantiate()
+	var ok: bool = true
+	for ray in enemy.get_node("Body").get_children():
+		if ray is RayCast2D:
+			var original: RayCast2D = fresh.get_node("Body/" + ray.name)
+			ok = ok and ray.transform == original.transform 					and ray.target_position == original.target_position
+	fresh.free()
+	return ok
+
+
+func test_pigeon() -> void:
+	print("Голубь: кивает головой")
+	var pigeon: Node2D = await add_enemy("res://enemies/pigeon.tscn", Vector2(0, 300))
+	var head: Node2D = pigeon.get_node("Body/Pose/Placeholder/Head")
+	var head_min: float = 99.0
+	var head_max: float = -99.0
+	for i in frames_for(1.0):
+		await physics_frame
+		await process_frame
+		head_min = minf(head_min, head.position.x)
+		head_max = maxf(head_max, head.position.x)
+	check(head_max - head_min >= 1.0, "голова ходит вперёд-назад (%.1f px)" % (head_max - head_min))
+	check(shape_untouched(pigeon, Vector2(24, 18)), "хитбокс голубя не тронут")
+	check(rays_untouched(pigeon), "луч голубя не тронут")
+	pigeon.queue_free()
+	await frames(1)
+
+
+func test_crow() -> void:
+	print("Ворона: машет крыльями")
+	var crow: Node2D = await add_enemy("res://enemies/crow.tscn", Vector2(0, 200))
+	var wing: Node2D = crow.get_node("Body/Pose/Placeholder/Wing")
+	var up: bool = false
+	var down: bool = false
+	for i in frames_for(1.0):
+		await physics_frame
+		await process_frame
+		up = up or wing.scale.y > 0.8
+		down = down or wing.scale.y < -0.8
+	check(up and down, "крыло поднимается и опускается")
+	check(shape_untouched(crow, Vector2(22, 12)), "хитбокс вороны не тронут")
+	crow.queue_free()
+	await frames(1)
+
+
+func test_magpie() -> void:
+	print("Сорока: в пике крылья прижаты")
+	var magpie: Node2D = await add_enemy("res://enemies/magpie.tscn", Vector2(0, 230))
+	var wing: Node2D = magpie.get_node("Body/Pose/Placeholder/Wing")
+	var pose: Node2D = magpie.get_node("Body/Pose")
+	var flapped: bool = false
+	for i in frames_for(0.5):
+		await physics_frame
+		await process_frame
+		flapped = flapped or wing.scale.y < -0.8
+	check(flapped, "пока висит — машет")
+	# Герой внизу справа — сорока пикирует
+	var player: CharacterBody2D = add_player(Vector2(60, 300))
+	var dived: bool = false
+	var folded: bool = true
+	var max_tilt: float = 0.0
+	for i in frames_for(1.0):
+		await physics_frame
+		await process_frame
+		if magpie.get("state") == 1:
+			dived = true
+			# Первый кадр пике крыло ещё может быть раскрыто
+			if pose.rotation > deg_to_rad(5.0):
+				folded = folded and absf(wing.scale.y - magpie.get("dive_wing_scale")) < 0.01
+			max_tilt = maxf(max_tilt, pose.rotation)
+	check(dived, "пикировала")
+	check(folded, "в пике крыло прижато")
+	check(max_tilt > deg_to_rad(10.0), "в пике клювом вниз (%.0f°)" % rad_to_deg(max_tilt))
+	check(shape_untouched(magpie, Vector2(22, 12)), "хитбокс сороки не тронут")
+	player.queue_free()
+	magpie.queue_free()
+	game_state.reset_game()
+	await frames(1)
+
+
+func test_scooter() -> void:
+	print("Самокат: колёса и наклон на развороте")
+	# Короткая площадка: самокат доедет до края и развернётся
+	add_static(Vector2(1000, 290), Vector2(96, 16))
+	var scooter: Node2D = await add_enemy("res://enemies/scooter.tscn", Vector2(1000, 260))
+	var wheel: Node2D = scooter.get_node("Body/Pose/Placeholder/FrontWheel")
+	var pose: Node2D = scooter.get_node("Body/Pose")
+	var start_angle: float = wheel.rotation
+	var kicked: bool = false
+	for i in frames_for(2.0):
+		await physics_frame
+		await process_frame
+		kicked = kicked or pose.rotation < -deg_to_rad(5.0)
+	check(absf(wheel.rotation - start_angle) > 1.0, "колёса крутятся")
+	check(kicked, "на развороте задирает нос")
+	check(shape_untouched(scooter, Vector2(24, 20)), "хитбокс самоката не тронут")
+	check(rays_untouched(scooter), "лучи самоката не тронуты")
+	scooter.queue_free()
+	await frames(1)
+
+
+func test_tourist() -> void:
+	print("Турист: переминается")
+	var tourist: Node2D = await add_enemy("res://enemies/tourist.tscn", Vector2(-400, 290))
+	var pose: Node2D = tourist.get_node("Body/Pose")
+	var leg: Node2D = tourist.get_node("Body/Pose/Placeholder/LeftLeg")
+	var tilt_min: float = 9.0
+	var tilt_max: float = -9.0
+	var leg_up: bool = false
+	for i in frames_for(3.0):
+		await physics_frame
+		await process_frame
+		tilt_min = minf(tilt_min, pose.rotation)
+		tilt_max = maxf(tilt_max, pose.rotation)
+		leg_up = leg_up or leg.position.y < -0.5
+	check(tilt_max > 0.01 and tilt_min < -0.01, "качается с ноги на ногу")
+	check(leg_up, "приподнимает ногу")
+	check(shape_untouched(tourist, Vector2(14, 28)), "хитбокс туриста не тронут")
+	tourist.queue_free()
 	await frames(1)
