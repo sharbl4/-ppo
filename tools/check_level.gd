@@ -24,10 +24,13 @@ const TRANSPORT_SCRIPT: String = "res://objects/moving_platform.gd"
 const SCOOTER_SCENE: String = "res://enemies/scooter.tscn"
 const TOURIST_SCENE: String = "res://enemies/tourist.tscn"
 const MANHOLE_SCENE: String = "res://objects/manhole.tscn"
+const LEVELS_SCRIPT: String = "res://globals/levels.gd"
 
 var errors: int = 0
 var warnings: int = 0
 var level: Node
+# Путь проверяемого уровня (для порядка уровней в Levels.LIST)
+var level_path: String = ""
 # Длина физического шага в игровых секундах: при game_speed 1.4 шаг в 1.4 раза длиннее
 var dt: float = 1.0 / 60.0
 
@@ -39,6 +42,7 @@ func _initialize() -> void:
 		quit(2)
 		return
 	var path: String = args[0]
+	level_path = path
 	# Скорость игры: из командной строки или значение по умолчанию из GameState
 	var game_state: Node = load("res://globals/game_state.gd").new()
 	var game_speed: float = game_state.game_speed
@@ -173,6 +177,8 @@ func check_level() -> void:
 		error("нет героя (старта)")
 	if finishes.is_empty():
 		error("нет финиша")
+	for finish in finishes:
+		check_next_level(finish)
 
 	var ground: TileMapLayer = level.get_node_or_null("Ground")
 	if ground == null:
@@ -372,6 +378,35 @@ func check_level() -> void:
 ## Самокат едет по земле, пока впереди нет стены или края. Находим этот путь
 ## и ищем рядом уступы выше 2 тайлов: с отскока от самоката (его высота + отскок)
 ## на них можно запрыгнуть, хотя обычным прыжком нельзя
+## Следующий уровень: по умолчанию — из Levels.LIST, next_level финиша — переопределение.
+## Указан — файл должен быть, а с порядком в списке — лучше совпадать
+func check_next_level(finish: Node) -> void:
+	# Не по class_name (см. CLAUDE.md): скрипт -s компилируется раньше autoload
+	var levels: GDScript = load(LEVELS_SCRIPT)
+	var next: String = finish.get("next_level")
+	var by_list: String = levels.next_in_list(level_path)
+	if next == "":
+		var target: String = levels.next_main(level_path)
+		if levels.find(level_path) < 0:
+			print("  Следующий уровень: уровня нет в Levels.LIST — после итогов финал")
+		elif target == "":
+			print("  Следующий уровень: дальше финал (по Levels.LIST)")
+		else:
+			print("  Следующий уровень: %s (по Levels.LIST)" % target)
+		return
+	if not ResourceLoader.exists(next):
+		error("%s: next_level — нет такого файла: %s" % [finish.name, next])
+		return
+	if levels.find(level_path) < 0:
+		warning("%s: next_level указан, а уровня нет в Levels.LIST — порядок не сверить" % finish.name)
+	elif next != by_list:
+		var expected: String = by_list if by_list != "" else "ничего (дальше финал)"
+		warning("%s: next_level %s расходится с порядком в Levels.LIST (там дальше %s). Если не нарочно — оставь пустым"
+				% [finish.name, next, expected])
+	else:
+		print("  Следующий уровень: %s (next_level совпадает с Levels.LIST — можно не указывать)" % next)
+
+
 func check_scooter(scooter: Node, cells: Dictionary, used: Rect2i, origin: Vector2,
 		tile: float, bounce: float, side_tiles: int) -> void:
 	var pos: Vector2 = level_pos(scooter)
