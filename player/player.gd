@@ -34,6 +34,34 @@ extends CharacterBody2D
 ## Во сколько раз быстрее бег с бонусом «Кофе»
 @export var coffee_speed_multiplier: float = 1.4
 
+@export_group("Анимация")
+## На сколько пикселей подпрыгивает картинка на бегу
+@export var run_bob_height: float = 1.5
+## Длина шага на бегу, пикселей (одно подпрыгивание)
+@export var run_step_length: float = 16.0
+## Наклон вперёд на бегу, градусов (при обычной скорости бега)
+@export var run_tilt_degrees: float = 3.0
+## Наклон вперёд в полёте, градусов (при обычной скорости бега). 0 — без наклона
+@export var air_tilt_degrees: float = 8.0
+## Наклон вперёд при планировании, градусов
+@export var glide_tilt_degrees: float = 14.0
+## Растяжка при планировании (x — вширь, y — в высоту)
+@export var glide_stretch: Vector2 = Vector2(1.1, 0.9)
+## Наклон назад при отбросе от врага, градусов
+@export var hurt_tilt_degrees: float = 20.0
+## Как быстро меняется наклон (больше — резче)
+@export var tilt_speed: float = 12.0
+## Растяжка в момент прыжка (x, y)
+@export var jump_stretch: Vector2 = Vector2(0.8, 1.2)
+## Наибольшее сжатие при приземлении: 0.3 — на 30% ниже и шире
+@export var land_squash: float = 0.3
+## С такой скорости падения сжатие при приземлении наибольшее
+@export var land_full_speed: float = 450.0
+## Пыль при приземлении, если падал быстрее этого
+@export var dust_fall_speed: float = 250.0
+## Пыль при развороте на бегу не чаще, чем раз в столько секунд
+@export var turn_dust_interval: float = 0.25
+
 # Точка старта, куда герой возвращается, если нет чекпоинта
 var start_position: Vector2
 # Неуязвим после удара врага или возврата после ямы
@@ -54,6 +82,19 @@ var coyote_timer: float = 0.0
 var jump_buffer_timer: float = 0.0
 # Летим вверх от прыжка с земли: отпустил кнопку — прыжок ниже (отскок от врага не срезается)
 var jump_rising: bool = false
+# Куда смотрит герой: 1 — вправо, -1 — влево (Body.scale.x)
+var facing: float = 1.0
+# Стоял ли на земле в прошлом кадре — чтобы заметить приземление
+var was_on_floor: bool = true
+# Фаза шага на бегу (для подпрыгивания картинки)
+var run_phase: float = 0.0
+# Сколько ещё ждать до следующей пыли от разворота
+var turn_dust_timer: float = 0.0
+
+const DUST_SCENE: PackedScene = preload("res://objects/effects/dust.tscn")
+
+@onready var body: Node2D = $Body
+@onready var pose: Pose = $Body/Pose
 
 @onready var wings: Node2D = $Body/Pose/Wings
 @onready var left_wing: Node2D = $Body/Pose/Wings/LeftWing
@@ -102,6 +143,7 @@ func _physics_process(delta: float) -> void:
 		jump_buffer_timer = 0.0
 		coyote_timer = 0.0
 		jump_rising = true
+		pose.squash(jump_stretch)
 	jump_buffer_timer -= delta
 	if not is_on_floor():
 		coyote_timer -= delta
@@ -123,7 +165,71 @@ func _physics_process(delta: float) -> void:
 		var direction: float = Input.get_axis("move_left", "move_right")
 		velocity.x = direction * get_run_speed()
 
+	# Скорость падения до касания земли — для силы приземления
+	var fall_speed: float = velocity.y
 	move_and_slide()
+	animate(delta, fall_speed)
+
+
+## Картинка героя: разворот, анимация, покачивание, наклон, сжатие, пыль.
+## На физику не влияет — двигается только Body/Pose
+func animate(delta: float, fall_speed: float) -> void:
+	var on_floor: bool = is_on_floor()
+
+	# Разворот по направлению бега. При отбросе не разворачиваемся:
+	# герой летит назад, но смотрит на врага
+	turn_dust_timer -= delta
+	if knockback_timer <= 0.0 and velocity.x != 0.0:
+		var new_facing: float = signf(velocity.x)
+		if new_facing != facing:
+			facing = new_facing
+			if on_floor and turn_dust_timer <= 0.0:
+				spawn_dust()
+				turn_dust_timer = turn_dust_interval
+	body.scale.x = facing
+
+	# Приземление: сжимаемся тем сильнее, чем быстрее падали
+	if on_floor and not was_on_floor:
+		var strength: float = clampf(fall_speed / land_full_speed, 0.0, 1.0)
+		pose.squash(Vector2(1.0 + land_squash * strength, 1.0 - land_squash * strength))
+		if fall_speed >= dust_fall_speed:
+			spawn_dust()
+	was_on_floor = on_floor
+
+	# Насколько быстро бежим по сравнению с обычным бегом
+	var run_amount: float = absf(velocity.x) / speed
+	var tilt_degrees: float = 0.0
+	pose.stretch = Vector2.ONE
+	pose.bob = 0.0
+	if knockback_timer > 0.0:
+		pose.play(&"hurt")
+		tilt_degrees = -hurt_tilt_degrees
+	elif not on_floor:
+		if gliding:
+			pose.play(&"glide")
+			tilt_degrees = glide_tilt_degrees
+			pose.stretch = glide_stretch
+		else:
+			pose.play(&"jump" if velocity.y < 0.0 else &"fall")
+			tilt_degrees = air_tilt_degrees * minf(run_amount, 1.5)
+	elif run_amount > 0.0:
+		pose.play(&"run", run_amount)
+		tilt_degrees = run_tilt_degrees * run_amount
+		# Подпрыгиваем раз за шаг
+		run_phase += absf(velocity.x) * delta / run_step_length * PI
+		pose.bob = absf(sin(run_phase)) * run_bob_height
+	else:
+		pose.play(&"idle")
+		run_phase = 0.0
+	# Наклон меняем плавно
+	pose.tilt = lerp_angle(pose.tilt, deg_to_rad(tilt_degrees), 1.0 - exp(-tilt_speed * delta))
+
+
+## Облачко пыли у ног. Кладём в уровень, чтобы осталось на месте
+func spawn_dust() -> void:
+	var dust: Node2D = DUST_SCENE.instantiate()
+	get_parent().add_child(dust)
+	dust.global_position = Vector2(global_position.x, bottom_y())
 
 
 ## Крылья: видны только с бонусом, машут при планировании, мигают в конце
@@ -175,6 +281,9 @@ func hit_by_enemy(enemy_x: float) -> void:
 		side = -1.0
 	velocity = Vector2(knockback_velocity.x * side, knockback_velocity.y)
 	jump_rising = false
+	# Смотрим на врага, хоть и летим от него
+	facing = -side
+	body.scale.x = facing
 	knockback_timer = knockback_time
 	start_invulnerability()
 
@@ -201,6 +310,7 @@ func _end_invulnerability() -> void:
 ## Отскок вверх после прыжка на врага; с зажатым прыжком — выше
 func bounce() -> void:
 	jump_rising = false
+	pose.squash(jump_stretch)
 	if Input.is_action_pressed("jump"):
 		velocity.y = stomp_bounce_high
 	else:
@@ -225,4 +335,5 @@ func respawn() -> void:
 	coyote_timer = 0.0
 	jump_buffer_timer = 0.0
 	jump_rising = false
+	pose.reset()
 	start_invulnerability()
