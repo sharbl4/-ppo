@@ -59,7 +59,12 @@ func frames(count: int) -> void:
 func test_timer() -> void:
 	print("Таймер")
 	change_scene_to_file(LEVEL)
-	await frames(3)
+	# Уровень меняется в конце кадра, иногда на кадр позже — ждём запуска таймера
+	for i in 30:
+		await physics_frame
+		if game_state.timer_running:
+			break
+	await frames(1)
 	check(game_state.timer_running, "уровень запустил таймер")
 
 	# 60 физических кадров — это секунда настоящего времени при любой скорости игры

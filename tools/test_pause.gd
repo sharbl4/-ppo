@@ -59,7 +59,12 @@ func frames(count: int) -> void:
 
 func load_level() -> void:
 	change_scene_to_file(LEVEL)
-	await frames(5)
+	# Уровень меняется в конце кадра, иногда на кадр позже — ждём запуска таймера
+	for i in 30:
+		await physics_frame
+		if game_state.timer_running and current_scene.has_node("PauseScreen"):
+			break
+	await frames(3)
 
 
 func pause_screen() -> CanvasLayer:
