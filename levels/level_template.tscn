@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://levels/level.gd" id="1_level"]
 [ext_resource type="TileSet" path="res://levels/tiles/tileset.tres" id="2_tileset"]
@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://ui/hud.tscn" id="5_hud"]
 [ext_resource type="PackedScene" path="res://ui/touch_controls.tscn" id="6_touch"]
 [ext_resource type="PackedScene" path="res://ui/game_over_screen.tscn" id="7_game_over"]
+[ext_resource type="PackedScene" path="res://ui/pause_screen.tscn" id="10_pause"]
 [ext_resource type="Script" path="res://levels/background_layer.gd" id="8_background"]
 [ext_resource type="Script" path="res://player/player_camera.gd" id="9_camera"]
 
@@ -97,3 +98,5 @@ script = ExtResource("9_camera")
 [node name="HUD" parent="." instance=ExtResource("5_hud")]
 
 [node name="GameOverScreen" parent="." instance=ExtResource("7_game_over")]
+
+[node name="PauseScreen" parent="." instance=ExtResource("10_pause")]
