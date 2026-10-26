@@ -268,7 +268,7 @@ func test_stomps(path: String) -> void:
 			game_state.reset_lives()
 			var enemy: Node2D = load(path).instantiate()
 			# Враг стоит на месте, чтобы мерить только топот
-			for key in ["speed", "patrol_distance", "wave_amplitude", "hover_height",
+			for key in ["speed_ratio", "patrol_distance", "wave_amplitude", "hover_height",
 					"detect_radius", "speed_spread", "floor_snap_distance"]:
 				if key in enemy:
 					enemy.set(key, 0.0)

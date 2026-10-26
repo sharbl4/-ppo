@@ -5,10 +5,10 @@ extends AnimatableBody2D
 # Иногда фотографирует: вспышка на долю секунды, просто для жизни.
 # Слой физики 2 («люди»): герой и самокат в него упираются, голуби проходят насквозь.
 
-## Скорость топтания, пикселей в секунду
-@export var speed: float = 10.0
+## Скорость ходьбы — доля от скорости героя (Tempo.HERO_SPEED)
+@export var speed_ratio: float = 0.2
 ## На сколько пикселей уходит в каждую сторону от точки старта (0 — стоит на месте)
-@export var patrol_distance: float = 12.0
+@export var patrol_distance: float = 32.0
 ## Фото не чаще, чем раз в столько секунд
 @export var photo_interval_min: float = 3.0
 ## И не реже, чем раз в столько секунд
@@ -28,6 +28,8 @@ extends AnimatableBody2D
 ## На сколько пикселей поднимается нога
 @export var step_height: float = 1.0
 
+# Скорость ходьбы, пикселей в секунду (считается в _ready из speed_ratio)
+var speed: float = 0.0
 # 1 — идём вправо, -1 — влево
 var direction: float = 1.0
 # Середина топтания — там, где туриста поставили в уровне
@@ -49,6 +51,7 @@ var sway_phase: float = 0.0
 
 func _ready() -> void:
 	start_x = position.x
+	speed = speed_ratio * Tempo.HERO_SPEED
 	direction = [-1.0, 1.0].pick_random()
 	body.scale.x = direction
 	photo_timer = randf_range(photo_interval_min, photo_interval_max)

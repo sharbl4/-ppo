@@ -109,7 +109,7 @@ func test_turns_at_edges() -> void:
 func test_stomp_bounces() -> void:
 	print("Прыжок на самокат")
 	game_state.reset_lives()
-	var scooter: Node2D = add_scene("res://enemies/scooter.tscn", Vector2(160, 310), {"speed": 0.0})
+	var scooter: Node2D = add_scene("res://enemies/scooter.tscn", Vector2(160, 310), {"speed_ratio": 0.0})
 	var player: CharacterBody2D = add_scene("res://player/player.tscn", Vector2(160, 270))
 	player.velocity = Vector2(0, 100)
 	var bounced: bool = false
@@ -131,7 +131,7 @@ func test_side_hurts() -> void:
 	game_state.reset_lives()
 	var player: CharacterBody2D = add_scene("res://player/player.tscn", Vector2(120, 308))
 	var scooter: Node2D = add_scene("res://enemies/scooter.tscn", Vector2(200, 310),
-			{"start_direction": -1, "speed": 60.0})
+			{"start_direction": -1, "speed_ratio": 60.0 / 192.0})
 	for i in frames_for(1.5):
 		await physics_frame
 	check(game_state.lives == 2, "снята одна жизнь: осталось %d" % game_state.lives)
@@ -167,7 +167,7 @@ func test_pigeon_passes_tourist() -> void:
 	print("Голубь и турист")
 	var tourist: Node2D = add_still_tourist(200)
 	var pigeon: Node2D = add_scene("res://enemies/pigeon.tscn", Vector2(200, 311),
-			{"patrol_distance": 60.0, "speed": 60.0, "speed_spread": 0.0})
+			{"patrol_distance": 60.0, "speed_ratio": 60.0 / 192.0, "speed_spread": 0.0})
 	var min_x: float = 1000.0
 	var max_x: float = -1000.0
 	for i in frames_for(4.0):

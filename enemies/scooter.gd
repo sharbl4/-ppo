@@ -4,8 +4,9 @@ extends Enemy
 # Железный, поэтому прыжком сверху не убивается: герой отскакивает, как от птицы,
 # но без очков и без урона. Сбоку — урон, как от любого врага.
 
-## Скорость, пикселей в секунду (у героя 120)
-@export var speed: float = 90.0
+## Скорость — доля от скорости героя (Tempo.HERO_SPEED).
+## Меньше 1: героя не догоняет, его можно обогнать и перепрыгнуть
+@export var speed_ratio: float = 0.6
 ## Куда едет в начале
 @export_enum("Влево:-1", "Вправо:1") var start_direction: int = -1
 ## Сам встаёт на землю под собой, если она не дальше этого (0 — не искать)
@@ -17,6 +18,8 @@ extends Enemy
 ## Наклон при развороте (задирает нос), градусов
 @export var turn_tilt_degrees: float = 12.0
 
+# Скорость, пикселей в секунду (считается в _ready из speed_ratio)
+var speed: float = 0.0
 # 1 — едем вправо, -1 — влево
 var direction: float = -1.0
 # Уже встал на землю (это делается один раз, в первом физическом кадре)
@@ -36,6 +39,7 @@ var bounced: bool = false
 func _ready() -> void:
 	direction = start_direction
 	body.scale.x = direction
+	speed = speed_ratio * Tempo.HERO_SPEED
 
 
 func move(delta: float) -> void:
