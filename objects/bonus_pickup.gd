@@ -9,6 +9,9 @@ extends Area2D
 @export var bonus_id: StringName = &""
 ## Звук подбора (файл assets/sounds/sfx/<имя>.wav, см. Sfx)
 @export var pickup_sound: StringName = &""
+## Действие обучающей подсказки, которое засчитывает подбор (пусто — никакое).
+## У кофе — coffee; у птицы пусто: её подсказка засчитывается планированием
+@export var hint_action: StringName = &""
 ## Сколько секунд действует бонус
 @export var duration: float = 5.0
 ## На сколько пикселей картинка парит вверх-вниз
@@ -43,6 +46,8 @@ func _on_body_entered(body_in: Node2D) -> void:
 		GameState.add_bonus(bonus_id, duration)
 		if pickup_sound != &"":
 			Sfx.play(pickup_sound)
+		if hint_action != &"":
+			GameState.mark_done(hint_action)
 		set_collected(true)
 
 

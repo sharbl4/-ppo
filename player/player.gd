@@ -1,6 +1,9 @@
 class_name Player
 extends CharacterBody2D
 
+## Сколько секунд пробежать, чтобы подсказка «бег» засчиталась
+const RUN_HINT_SECONDS: float = 0.5
+
 ## Скорость бега, пикселей в секунду. Темп всего мира — Tempo.HERO_SPEED:
 ## меняй там, тогда мобы и транспорт ускорятся вместе с героем
 @export var speed: float = Tempo.HERO_SPEED
@@ -79,6 +82,8 @@ var gliding: bool = false
 var wing_time: float = 0.0
 # Сколько ещё секунд можно прыгнуть после схода с края
 var coyote_timer: float = 0.0
+# Сколько секунд уже пробежал (для подсказки «бег»)
+var run_hint_time: float = 0.0
 # Сколько ещё секунд ждёт нажатый заранее прыжок
 var jump_buffer_timer: float = 0.0
 # Летим вверх от прыжка с земли: отпустил кнопку — прыжок ниже (отскок от врага не срезается)
@@ -146,6 +151,7 @@ func _physics_process(delta: float) -> void:
 		jump_rising = true
 		pose.squash(jump_stretch)
 		Sfx.play(&"jump")
+		GameState.mark_done(&"jump")
 	jump_buffer_timer -= delta
 	if not is_on_floor():
 		coyote_timer -= delta
@@ -154,10 +160,13 @@ func _physics_process(delta: float) -> void:
 	# С зажатой кнопкой прыжок полный (по нему считаются провалы)
 	if jump_rising:
 		if velocity.y >= 0.0:
+			# Долетел до вершины с зажатой кнопкой — длинный прыжок
 			jump_rising = false
+			GameState.mark_done(&"long_jump")
 		elif not Input.is_action_pressed("jump"):
 			velocity.y *= jump_cut_multiplier
 			jump_rising = false
+			GameState.mark_done(&"short_jump")
 
 	if knockback_timer > 0.0:
 		# Пока летим от удара, управление не работает
@@ -170,7 +179,21 @@ func _physics_process(delta: float) -> void:
 	# Скорость падения до касания земли — для силы приземления
 	var fall_speed: float = velocity.y
 	move_and_slide()
+	note_hint_actions(delta)
 	animate(delta, fall_speed)
+
+
+## Действия для обучающих подсказок: побегал, планирует, едет на транспорте
+func note_hint_actions(delta: float) -> void:
+	if is_on_floor() and velocity.x != 0.0:
+		run_hint_time += delta
+		if run_hint_time >= RUN_HINT_SECONDS:
+			GameState.mark_done(&"run")
+	if gliding:
+		GameState.mark_done(&"glide")
+	# Стоим на чём-то движущемся — это транспорт
+	if is_on_floor() and get_platform_velocity().length() > 1.0:
+		GameState.mark_done(&"ride")
 
 
 ## Картинка героя: разворот, анимация, покачивание, наклон, сжатие, пыль.

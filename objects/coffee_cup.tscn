@@ -10,6 +10,7 @@ size = Vector2(16, 20)
 script = ExtResource("1_cup")
 bonus_id = &"coffee"
 pickup_sound = &"bonus_coffee"
+hint_action = &"coffee"
 duration = 5.0
 bob_height = 3.0
 

@@ -96,6 +96,7 @@ func die(player: Player) -> void:
 
 	GameState.add_score(stomp_score)
 	Sfx.play(&"stomp")
+	GameState.mark_done(&"stomp")
 	player.bounce()
 
 	# Переворачиваемся вверх ногами (scale.x не трогаем — это направление)
