@@ -183,7 +183,9 @@ func test_menu_from_pause() -> void:
 	await frames(5)
 	check(not paused and not game_state.paused_by_player, "в меню игра не на паузе")
 	check(not game_state.timer_running, "таймер остановлен")
-	check(is_quit_on_go_back(), "в меню «назад» снова закрывает игру")
+	# «Назад» в меню закрывает игру само меню (проверяет test_menu), а не система
+	check(current_scene.name == "MainMenu" and not is_quit_on_go_back(),
+			"в меню «назад» решает главное меню")
 
 
 func test_no_pause_on_game_over() -> void:
@@ -219,9 +221,17 @@ func test_no_pause_on_win() -> void:
 	await frames(5)
 	await system(Node.NOTIFICATION_APPLICATION_PAUSED)
 	await system(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
-	await press_escape()
-	await system(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	game_state.pause_game()
 	await frames(1)
 	check(not paused and not game_state.paused_by_player,
-			"на экране победы ни автопауза, ни Escape, ни «назад», ни pause_game")
+			"на экране победы ни автопауза, ни pause_game")
+	# Escape и «назад» на экране победы — как «В меню» (каждый раз с экрана победы:
+	# в главном меню они закрывают игру)
+	await press_escape()
+	await frames(3)
+	check(current_scene.name == "MainMenu" and not paused, "Escape на экране победы — в меню, без паузы")
+	change_scene_to_file(WIN_SCREEN)
+	await frames(5)
+	await system(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await frames(3)
+	check(current_scene.name == "MainMenu" and not paused, "«назад» на экране победы — в меню, без паузы")
