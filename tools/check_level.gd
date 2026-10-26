@@ -104,19 +104,42 @@ func has_scene(node: Node, scene_path: String) -> bool:
 	return node.scene_file_path == scene_path
 
 
-## Время в воздухе прыжка с места до той же высоты (покадрово, как в игре).
-## В кадре отрыва герой ещё на земле: гравитации нет, он сразу летит со скоростью прыжка
-func air_time(player: Node, glide: bool) -> float:
-	var vy: float = player.jump_velocity
-	var y: float = vy * dt
-	var t: float = dt
-	while y < 0.0 and t < 10.0:
+## Время в воздухе прыжка до той же высоты (покадрово, как в игре), считая от кадра,
+## когда герой ещё на краю. coyote — сколько кадров после схода с края он ещё бежит
+## и падает, прежде чем прыгнуть (0 — прыжок прямо с края).
+## В кадре прыжка гравитации нет: герой сразу летит со скоростью прыжка
+func air_time(player: Node, glide: bool, coyote: int) -> float:
+	var vy: float = 0.0
+	var y: float = 0.0
+	var t: float = 0.0
+	if coyote > 0:
+		# Кадр, в котором герой сходит с края, потом падение без прыжка
+		t = dt
+		for i in coyote - 1:
+			vy += player.gravity * dt
+			y += vy * dt
+			t += dt
+	vy = player.jump_velocity
+	y += vy * dt
+	t += dt
+	# Летим, пока не вернёмся на высоту края (на подъёме герой может быть и ниже её)
+	while (y < 0.0 or vy < 0.0) and t < 10.0:
 		vy += player.gravity * dt
 		if glide and vy > 0.0:
 			vy = minf(vy, player.glide_fall_speed)
 		y += vy * dt
 		t += dt
 	return t
+
+
+## Сколько кадров после схода с края ещё можно прыгнуть (как coyote_timer у героя).
+## Сложение времени неточное, поэтому считаем с запасом в кадр — для наибольшей
+## дальности лишний кадр безопасен
+func coyote_frames(player: Node) -> int:
+	var frames: int = 0
+	while frames * dt < player.coyote_time + 0.000001:
+		frames += 1
+	return frames
 
 
 ## Высота прыжка с начальной скоростью velocity. from_floor — прыжок с земли
@@ -183,17 +206,25 @@ func check_level() -> void:
 	if player == null:
 		return
 
-	# Дальности прыжков по параметрам героя этого уровня
+	# Дальности прыжков по параметрам героя этого уровня. Полный прыжок (кнопка зажата).
+	# *_max — прыжок точно с края: на эту дальность можно рассчитывать.
+	# *_far — прыжок с опозданием на coyote_time: дальше этого не перелететь никак
 	var width: float = player.get_node("CollisionShape2D").shape.size.x
 	var speed: float = player.speed
 	var fast: float = speed * player.coffee_speed_multiplier
-	var normal_max: float = speed * air_time(player, false) + width
-	var coffee_max: float = fast * air_time(player, false) + width
-	var glide_max: float = speed * air_time(player, true) + width
-	var both_max: float = fast * air_time(player, true) + width
+	var coyote: int = coyote_frames(player)
+	var normal_max: float = speed * air_time(player, false, 0) + width
+	var coffee_max: float = fast * air_time(player, false, 0) + width
+	var glide_max: float = speed * air_time(player, true, 0) + width
+	var both_max: float = fast * air_time(player, true, 0) + width
+	var normal_far: float = speed * air_time(player, false, coyote) + width
+	var coffee_far: float = fast * air_time(player, false, coyote) + width
+	var glide_far: float = speed * air_time(player, true, coyote) + width
+	var both_far: float = fast * air_time(player, true, coyote) + width
 	var climb: float = jump_height(player, player.jump_velocity, true)
-	print("  Прыжок: обычный %.0f, с кофе %.0f, с птицей %.0f, кофе+птица %.0f px, высота %.1f px" \
-			% [normal_max, coffee_max, glide_max, both_max, climb])
+	print("  Прыжок с края / с опозданием (coyote): обычный %.0f / %.0f, с кофе %.0f / %.0f, с птицей %.0f / %.0f, кофе+птица %.0f / %.0f px, высота %.1f px" \
+			% [normal_max, normal_far, coffee_max, coffee_far, glide_max, glide_far,
+			both_max, both_far, climb])
 
 	# Верхний тайл в каждом столбце
 	var top_of: Dictionary = {}
@@ -274,16 +305,21 @@ func check_level() -> void:
 			var bird_speed: float = fast if coffee_near else speed
 			if d >= 0.0 and d <= bird_speed * bird.duration:
 				bird_near = true
+		# can — докуда точно долетит, can_far — дальше не долетит никак
 		var can: float = normal_max
+		var can_far: float = normal_far
 		var with: String = "без бонусов"
 		if coffee_near and bird_near:
 			can = both_max
+			can_far = both_far
 			with = "с кофе и птицей"
 		elif bird_near:
 			can = glide_max
+			can_far = glide_far
 			with = "с птицей"
 		elif coffee_near:
 			can = coffee_max
+			can_far = coffee_far
 			with = "с кофе"
 
 		# Транспорт над провалом: его путь закрывает провал (остаток — обычный прыжок)
@@ -299,9 +335,9 @@ func check_level() -> void:
 				bridged = true
 
 		if bridged:
-			if w > normal_max + MARGIN and w <= can:
-				error("%s: задуман для транспорта, но перелетается %s (до %.0f px)" % [label, with, can])
-			elif w > normal_max + MARGIN and w <= can + MARGIN:
+			if w > normal_far + MARGIN and w <= can_far:
+				error("%s: задуман для транспорта, но перелетается %s (до %.0f px)" % [label, with, can_far])
+			elif w > normal_far + MARGIN and w <= can_far + MARGIN:
 				warning("%s: для транспорта, но %s до перелёта не хватает меньше тайла" % [label, with])
 			continue
 
@@ -310,12 +346,13 @@ func check_level() -> void:
 		elif w > can - MARGIN:
 			warning("%s: %s на пределе, запас меньше тайла (максимум %.0f px)" % [label, with, can])
 
-		# Ширина между категориями (нет запаса в тайл ни к одной)
+		# Ширина между категориями (нет запаса в тайл ни к одной).
+		# Снизу категории запас считаем от прыжка с опозданием: без бонуса никак не перелететь
 		var in_category: bool = w <= normal_max - MARGIN \
-				or (w >= normal_max + COFFEE_LOW_MARGIN and w <= coffee_max - MARGIN) \
-				or (w >= coffee_max + MARGIN and w <= glide_max - MARGIN)
-		if not in_category and w <= glide_max:
-			if coffee_near and w > normal_max and w <= coffee_max:
+				or (w >= normal_far + COFFEE_LOW_MARGIN and w <= coffee_max - MARGIN) \
+				or (w >= coffee_far + MARGIN and w <= glide_max - MARGIN)
+		if not in_category and w <= glide_far:
+			if coffee_near and w > normal_max - MARGIN and w <= coffee_far:
 				error("%s: ширина между категориями, и кофе рядом его открывает. См. таблицу провалов" % label)
 			else:
 				warning("%s: ширина между категориями (нет запаса в тайл). См. таблицу провалов" % label)

@@ -1,4 +1,4 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [sub_resource type="Gradient" id="Gradient_normal"]
 offsets = PackedFloat32Array(0, 0.9, 1)
@@ -26,6 +26,9 @@ fill_to = Vector2(1, 0.5)
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_button"]
 radius = 28.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_jump"]
+radius = 40.0
 
 [node name="TouchControls" type="CanvasLayer"]
 layer = 10
@@ -83,7 +86,8 @@ mouse_filter = 2
 [node name="JumpButton" type="TouchScreenButton" parent="RightCorner"]
 texture_normal = SubResource("GradientTexture2D_normal")
 texture_pressed = SubResource("GradientTexture2D_pressed")
-shape = SubResource("CircleShape2D_button")
+shape = SubResource("CircleShape2D_jump")
+passby_press = true
 action = "jump"
 
 [node name="Arrow" type="Polygon2D" parent="RightCorner/JumpButton"]

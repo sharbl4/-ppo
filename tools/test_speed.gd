@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Тест темпа игры: при ускорении (game_speed) прыжок такой, как считает
-# проверка уровня, топот и касания врагов не проскакивают, платформы держат. Запуск:
+# проверка уровня, работают «койот», буфер и срез прыжка, планирование, топот и касания врагов не проскакивают, платформы держат. Запуск:
 #   timeout 90 <godot> --headless --path . -s tools/test_speed.gd [-- 1.4]
 # Число после «--» — скорость игры (game_speed), по умолчанию — как в GameState.
 # Код выхода 0 — всё хорошо, 1 — что-то сломалось (смотри строки «ПРОВАЛ»).
@@ -31,6 +31,10 @@ func run() -> void:
 	add_static(Vector2(2000, 336), Vector2(4000, 32), false)
 
 	await test_jump()
+	await test_short_jump()
+	await test_jump_buffer()
+	await test_coyote()
+	await test_glide()
 	for path in ["res://enemies/pigeon.tscn", "res://enemies/crow.tscn", "res://enemies/magpie.tscn"]:
 		await test_stomps(path)
 	await test_magpie_dive()
@@ -97,14 +101,14 @@ func test_jump() -> void:
 		vy += gravity * dt
 		y += vy * dt
 		top = minf(top, y)
+	# Полный прыжок: кнопка зажата
 	var start_y: float = player.position.y
 	var highest: float = start_y
 	Input.action_press("jump")
-	await physics_frame
-	Input.action_release("jump")
 	for i in frames_for(2.0):
 		await physics_frame
 		highest = minf(highest, player.position.y)
+	Input.action_release("jump")
 	check(absf((start_y - highest) + top) < 1.0,
 			"высота %.1f px, проверка уровня считает %.1f" % [start_y - highest, -top])
 
@@ -121,8 +125,6 @@ func test_jump() -> void:
 	await frames(frames_for(0.5))
 	var start_x: float = player.position.x
 	Input.action_press("jump")
-	await physics_frame
-	Input.action_release("jump")
 	var left_floor: bool = false
 	for i in frames_for(3.0):
 		await physics_frame
@@ -130,11 +132,127 @@ func test_jump() -> void:
 			left_floor = true
 		elif left_floor:
 			break
+	Input.action_release("jump")
 	Input.action_release("move_right")
 	var distance: float = player.position.x - start_x
 	# Приземление ловится с точностью до кадра: допускаем один шаг бега
 	check(absf(distance - expected) <= player.speed * dt + 0.5,
 			"дальность %.1f px, проверка уровня считает %.1f" % [distance, expected])
+	player.queue_free()
+	await frames(1)
+
+
+## Высота прыжка с места при зажатой кнопке (или отпущенной через release_after кадров)
+func jump_height_now(release_after: int) -> float:
+	var player: CharacterBody2D = add_player(Vector2(100, 308))
+	await frames(10)
+	var start_y: float = player.position.y
+	var highest: float = start_y
+	Input.action_press("jump")
+	for i in frames_for(2.0):
+		await physics_frame
+		if i == release_after:
+			Input.action_release("jump")
+		highest = minf(highest, player.position.y)
+	Input.action_release("jump")
+	player.queue_free()
+	await frames(1)
+	return start_y - highest
+
+
+## Отпустил кнопку сразу — прыжок заметно ниже полного
+func test_short_jump() -> void:
+	print("Короткий прыжок")
+	var full: float = await jump_height_now(100000)
+	var short: float = await jump_height_now(0)
+	check(short < full * 0.6 and short > 4.0,
+			"отпустил сразу: %.1f px, зажал: %.1f px" % [short, full])
+
+
+## Нажал прыжок чуть раньше приземления — прыжок срабатывает; слишком рано — нет
+func test_jump_buffer() -> void:
+	print("Буфер прыжка")
+	# Падаем с 40 px, жмём, когда до земли ~8 px (меньше jump_buffer_time полёта)
+	var player: CharacterBody2D = add_player(Vector2(100, 268))
+	while player.position.y < 300.0:
+		await physics_frame
+	Input.action_press("jump")
+	var landed: bool = false
+	var jumped: bool = false
+	for i in frames_for(0.5):
+		await physics_frame
+		if player.is_on_floor():
+			landed = true
+		elif landed and player.position.y < 300.0:
+			jumped = true
+	Input.action_release("jump")
+	check(jumped, "нажал за ~8 px до земли — прыгнул после приземления")
+	player.queue_free()
+	await frames(1)
+
+	# Нажали на высоте 200 px — к приземлению нажатие уже забыто
+	player = add_player(Vector2(100, 108))
+	await physics_frame
+	Input.action_press("jump")
+	for i in frames_for(1.0):
+		await physics_frame
+	var rest_y: float = player.position.y
+	await frames(frames_for(0.3))
+	Input.action_release("jump")
+	check(player.is_on_floor() and absf(player.position.y - rest_y) < 0.5 and absf(rest_y - 308.0) < 0.5,
+			"нажал за 200 px до земли — после приземления стоит: y %.1f" % player.position.y)
+	player.queue_free()
+	await frames(1)
+
+
+## Сбежал с края: в течение coyote_time ещё можно прыгнуть, позже — нет
+func test_coyote() -> void:
+	print("Прыжок после схода с края")
+	# Уступ x 2500..2700, верх на y 220
+	add_static(Vector2(2600, 236), Vector2(200, 32), false)
+	for late in [false, true]:
+		var player: CharacterBody2D = add_player(Vector2(2660, 208))
+		await frames(10)
+		Input.action_press("move_right")
+		while player.is_on_floor():
+			await physics_frame
+		# В воздухе: ждём 1 кадр (успел) или дольше coyote_time (опоздал)
+		var wait: int = 1
+		if late:
+			wait = frames_for(player.coyote_time) + 2
+		await frames(wait)
+		var before_y: float = player.position.y
+		Input.action_press("jump")
+		await frames(5)
+		Input.action_release("jump")
+		Input.action_release("move_right")
+		var rose: bool = player.position.y < before_y - 5.0
+		if late:
+			check(not rose, "опоздал на %d кадр. — прыжка нет" % wait)
+		else:
+			check(rose, "через кадр после края — прыгнул")
+		player.queue_free()
+		await frames(1)
+
+
+## С птицей и зажатой кнопкой падение не быстрее glide_fall_speed, как раньше
+func test_glide() -> void:
+	print("Планирование")
+	game_state.add_bonus(&"glide", 10.0)
+	var player: CharacterBody2D = add_player(Vector2(100, 308))
+	await frames(10)
+	Input.action_press("jump")
+	var fastest: float = 0.0
+	var air_frames: int = 0
+	for i in frames_for(1.5):
+		await physics_frame
+		if not player.is_on_floor():
+			air_frames += 1
+			fastest = maxf(fastest, player.velocity.y)
+	Input.action_release("jump")
+	game_state.clear_bonuses()
+	check(fastest <= player.glide_fall_speed + 0.01 and air_frames > frames_for(1.0),
+			"падает не быстрее %.0f px/с (было %.1f), в воздухе %d кадр." 			% [player.glide_fall_speed, fastest, air_frames])
 	player.queue_free()
 	await frames(1)
 
