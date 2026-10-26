@@ -16,6 +16,8 @@ signal bonus_ended(id: StringName)
 signal game_paused
 ## Пауза снята («Продолжить»)
 signal game_resumed
+## Изменилась настройка (громкость, яркость, кнопки…) — экраны подстраиваются
+signal settings_changed
 
 ## Сколько жизней даётся на уровень
 const MAX_LIVES: int = 3
@@ -26,6 +28,28 @@ const DEFAULT_GAME_SPEED: float = 1.2
 ## Громкость музыки и звуков по умолчанию (0..1)
 const DEFAULT_MUSIC_VOLUME: float = 0.8
 const DEFAULT_SFX_VOLUME: float = 1.0
+## Сколько миллисекунд вибрировать при потере жизни
+const VIBRATION_MS: int = 200
+## Настройки в save.json → "settings": ключ -> [переменная, по умолчанию, минимум, максимум].
+## У флажков (вкл/выкл) минимума и максимума нет. Новая настройка — строка сюда
+## и переменная ниже; читается, пишется и проверяется она сама
+const SETTINGS: Dictionary = {
+	"master": ["master_volume", 1.0, 0.0, 1.0],
+	"music": ["music_volume", DEFAULT_MUSIC_VOLUME, 0.0, 1.0],
+	"sfx": ["sfx_volume", DEFAULT_SFX_VOLUME, 0.0, 1.0],
+	"mute": ["muted", false],
+	"brightness": ["brightness", 1.0, 0.8, 1.2],
+	"contrast": ["contrast", 1.0, 0.8, 1.2],
+	"fullscreen": ["fullscreen", false],
+	"touch_scale": ["touch_scale", 1.0, 0.8, 1.4],
+	"touch_opacity": ["touch_opacity", 1.0, 0.3, 1.0],
+	"left_handed": ["left_handed", false],
+	"vibration": ["vibration", true],
+	"show_timer": ["show_timer", true],
+	"reduce_flashes": ["reduce_flashes", false],
+}
+## Слой яркости и контраста поверх всего экрана
+const SCREEN_FILTER: PackedScene = preload("res://ui/screen_filter.tscn")
 
 ## Файл сохранения (тесты подставляют свой)
 var save_path: String = "user://save.json"
@@ -74,15 +98,37 @@ var bonuses: Dictionary[StringName, float] = {}
 ## в Engine.time_scale при старте. Всё время в игре (бонусы, неуязвимость) — игровое:
 ## при 1.2 бонус короче в реальности, но герой с ним пробегает то же расстояние
 var game_speed: float = DEFAULT_GAME_SPEED
-## Громкость музыки и звуков, 0..1. Крутится ползунками на паузе, хранится в save.json
+# Настройки (см. SETTINGS). Меняются на экране настроек, хранятся в save.json.
+# Громкость 0..1: общая, музыка, звуки; «без звука» глушит всё
+var master_volume: float = 1.0
 var music_volume: float = DEFAULT_MUSIC_VOLUME
 var sfx_volume: float = DEFAULT_SFX_VOLUME
+var muted: bool = false
+# Яркость и контраст картинки, 1.0 — как есть
+var brightness: float = 1.0
+var contrast: float = 1.0
+# Полный экран (только на ПК)
+var fullscreen: bool = false
+# Сенсорные кнопки: размер (1.0 — обычный), непрозрачность, кнопки зеркально для левши
+var touch_scale: float = 1.0
+var touch_opacity: float = 1.0
+var left_handed: bool = false
+# Вибрация при потере жизни (если телефон умеет)
+var vibration: bool = true
+# Таймер прохождения в HUD
+var show_timer: bool = true
+# «Меньше вспышек»: без вспышки туриста, без мигания героя и крыльев
+var reduce_flashes: bool = false
+# Слой яркости и контраста (создаём сами в _ready)
+var screen_filter: CanvasLayer
 ## Множитель скорости бега героя (только бег, не темп игры). Только для отладки:
 ## крутится клавишами (ui/debug_speed.gd), в игре всегда 1.0 — скорость задаёт player.speed
 var run_speed_multiplier: float = 1.0
 
 
 func _ready() -> void:
+	screen_filter = SCREEN_FILTER.instantiate()
+	add_child(screen_filter)
 	load_wallet()
 	load_records()
 	load_purchases()
@@ -196,6 +242,8 @@ func lose_life() -> void:
 	lives_changed.emit(lives)
 	# Бонусы сгорают при любой потере жизни
 	clear_bonuses()
+	if vibration and can_vibrate():
+		Input.vibrate_handheld(VIBRATION_MS)
 	life_lost.emit()
 	if lives <= 0:
 		release_actions()
@@ -360,35 +408,60 @@ func load_purchases() -> void:
 			purchases[item] = true
 
 
-## Прочитать громкость с диска. Нет настроек или они испорчены — по умолчанию
+## Прочитать настройки с диска. Чего нет или что испорчено — по умолчанию
 func load_settings() -> void:
 	var data: Variant = read_save().get("settings", {})
 	if not data is Dictionary:
 		data = {}
-	music_volume = read_volume(data.get("music"), DEFAULT_MUSIC_VOLUME)
-	sfx_volume = read_volume(data.get("sfx"), DEFAULT_SFX_VOLUME)
-	apply_volumes()
+	for key in SETTINGS:
+		set(SETTINGS[key][0], read_setting(key, data.get(key)))
+	apply_settings()
 
 
-## Громкость из сохранения: число 0..1, иначе значение по умолчанию
-func read_volume(value: Variant, default_value: float) -> float:
+## Значение настройки: подходящего типа и в своих пределах, иначе — по умолчанию
+func read_setting(key: String, value: Variant) -> Variant:
+	var info: Array = SETTINGS[key]
+	var default_value: Variant = info[1]
+	if default_value is bool:
+		return value if value is bool else default_value
+	if value is int:
+		value = float(value)
 	if value is float and not is_nan(value):
-		return clampf(value, 0.0, 1.0)
+		return clampf(value, info[2], info[3])
 	return default_value
 
 
+## Поменять настройку (ключ — как в SETTINGS) и сразу применить.
+## На диск не пишет — для этого save_game()
+func set_setting(key: String, value: Variant) -> void:
+	set(SETTINGS[key][0], read_setting(key, value))
+	apply_settings()
+
+
+## Текущее значение настройки по ключу из SETTINGS
+func get_setting(key: String) -> Variant:
+	return get(SETTINGS[key][0])
+
+
 func set_music_volume(value: float) -> void:
-	music_volume = clampf(value, 0.0, 1.0)
-	apply_volumes()
+	set_setting("music", value)
 
 
 func set_sfx_volume(value: float) -> void:
-	sfx_volume = clampf(value, 0.0, 1.0)
+	set_setting("sfx", value)
+
+
+## Применить все настройки: громкость, полный экран, яркость; экраны узнают по сигналу
+func apply_settings() -> void:
 	apply_volumes()
+	apply_fullscreen()
+	screen_filter.set_levels(brightness, contrast)
+	settings_changed.emit()
 
 
-## Громкость на шины Music и SFX (0 — шина выключена)
+## Громкость на шины Master, Music и SFX (0 — шина выключена)
 func apply_volumes() -> void:
+	set_bus_volume(&"Master", 0.0 if muted else master_volume)
 	set_bus_volume(&"Music", music_volume)
 	set_bus_volume(&"SFX", sfx_volume)
 
@@ -401,6 +474,35 @@ func set_bus_volume(bus: StringName, value: float) -> void:
 	AudioServer.set_bus_volume_db(index, linear_to_db(maxf(value, 0.0001)))
 
 
+## Окно на весь экран или обратно. Трогаем, только если режим другой
+func apply_fullscreen() -> void:
+	if not can_fullscreen():
+		return
+	var mode: DisplayServer.WindowMode = DisplayServer.window_get_mode()
+	var is_full: bool = mode == DisplayServer.WINDOW_MODE_FULLSCREEN 			or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+	if fullscreen != is_full:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen 				else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+## Полный экран бывает только на ПК (на телефоне игра и так на весь экран)
+func can_fullscreen() -> bool:
+	return not OS.has_feature("mobile") and DisplayServer.get_name() != "headless"
+
+
+## Вибрация: Godot умеет её на Android, iOS и в браузере.
+## Про порт для Авроры не знаем — там пункт пока скрыт
+func can_vibrate() -> bool:
+	return OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("web")
+
+
+## Сбросить прогресс: рекорды, кошелёк и покупки. Настройки остаются
+func reset_progress() -> void:
+	records = {}
+	wallet_tokens = 0
+	purchases = {}
+	save_game()
+
+
 ## Записать кошелёк, рекорды, покупки и настройки на диск
 func save_game() -> void:
 	# Берём старые данные, чтобы не потерять другие поля (скины и т.п.)
@@ -408,7 +510,13 @@ func save_game() -> void:
 	data["wallet_tokens"] = wallet_tokens
 	data["records"] = records
 	data["purchases"] = purchases
-	data["settings"] = {"music": music_volume, "sfx": sfx_volume}
+	# Настройки — поверх старых: незнакомые ключи не теряем
+	var settings: Variant = data.get("settings", {})
+	if not settings is Dictionary:
+		settings = {}
+	for key in SETTINGS:
+		settings[key] = get_setting(key)
+	data["settings"] = settings
 	var file: FileAccess = FileAccess.open(save_path, FileAccess.WRITE)
 	if file != null:
 		file.store_string(JSON.stringify(data, "	"))

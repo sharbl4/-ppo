@@ -1,4 +1,6 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://ui/touch_controls.gd" id="1_touch"]
 
 [sub_resource type="Gradient" id="Gradient_normal"]
 offsets = PackedFloat32Array(0, 0.9, 1)
@@ -32,6 +34,7 @@ radius = 40.0
 
 [node name="TouchControls" type="CanvasLayer"]
 layer = 10
+script = ExtResource("1_touch")
 
 [node name="LeftCorner" type="Control" parent="."]
 layout_mode = 3

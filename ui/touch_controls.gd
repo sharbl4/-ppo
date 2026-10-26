@@ -1,0 +1,50 @@
+extends CanvasLayer
+
+# Сенсорные кнопки подстраиваются под настройки: размер (GameState.touch_scale),
+# непрозрачность (touch_opacity) и режим для левши (left_handed): стрелки справа,
+# прыжок слева. Меняются сразу, даже на паузе (сигнал settings_changed).
+# Зона касания TouchScreenButton масштабируется вместе с кнопкой.
+
+## Отступ от края экрана
+const MARGIN: float = 16.0
+## Высота угла с кнопками
+const HEIGHT: float = 56.0
+
+# Стрелки «влево-вправо» и прыжок — каждый в своём углу
+@onready var arrows: Control = $LeftCorner
+@onready var jump: Control = $RightCorner
+# Ширина углов из сцены
+@onready var arrows_width: float = arrows.offset_right - arrows.offset_left
+@onready var jump_width: float = jump.offset_right - jump.offset_left
+
+
+func _ready() -> void:
+	GameState.settings_changed.connect(apply_settings)
+	apply_settings()
+
+
+func apply_settings() -> void:
+	var left_handed: bool = GameState.left_handed
+	place(arrows, arrows_width, not left_handed)
+	place(jump, jump_width, left_handed)
+
+
+## Поставить угол с кнопками в нижний левый или правый угол экрана
+func place(corner: Control, width: float, on_left: bool) -> void:
+	var side: float = 0.0 if on_left else 1.0
+	corner.anchor_left = side
+	corner.anchor_right = side
+	corner.anchor_top = 1.0
+	corner.anchor_bottom = 1.0
+	if on_left:
+		corner.offset_left = MARGIN
+		corner.offset_right = MARGIN + width
+	else:
+		corner.offset_left = -MARGIN - width
+		corner.offset_right = -MARGIN
+	corner.offset_top = -MARGIN - HEIGHT
+	corner.offset_bottom = -MARGIN
+	# Растём от угла экрана, а не от середины
+	corner.pivot_offset = Vector2(0.0 if on_left else width, HEIGHT)
+	corner.scale = Vector2.ONE * GameState.touch_scale
+	corner.modulate.a = GameState.touch_opacity

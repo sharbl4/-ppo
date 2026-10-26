@@ -1,5 +1,9 @@
 extends CanvasLayer
 
+## Бонус скоро кончится: последние столько настоящих секунд отсчёт красный
+const BONUS_WARNING_SECONDS: float = 1.5
+const WARNING_COLOR: Color = Color(1.0, 0.3, 0.25)
+
 # Сердечки по порядку: первое, второе, третье
 @onready var hearts: Array[Node] = $Margin/VBox/Hearts.get_children()
 @onready var score_label: Label = $Margin/VBox/ScoreLabel
@@ -24,6 +28,8 @@ func _ready() -> void:
 	GameState.bonus_started.connect(_on_bonus_started)
 	GameState.bonus_ended.connect(_on_bonus_ended)
 	pause_button.pressed.connect(GameState.pause_game)
+	GameState.settings_changed.connect(_on_settings_changed)
+	_on_settings_changed()
 	# Сразу показываем текущие значения
 	_on_lives_changed(GameState.lives)
 	_on_score_changed(GameState.score)
@@ -41,7 +47,14 @@ func _process(_delta: float) -> void:
 		var row: Control = bonus_rows[id]
 		if row.visible:
 			var time_label: Label = row.get_node("TimeLabel")
-			time_label.text = "%.1f" % (GameState.get_bonus_time(id) / Engine.time_scale)
+			var seconds: float = GameState.get_bonus_time(id) / Engine.time_scale
+			time_label.text = "%.1f" % seconds
+			time_label.modulate = WARNING_COLOR if seconds < BONUS_WARNING_SECONDS else Color.WHITE
+
+
+## Таймер прохождения можно спрятать в настройках (сам он идёт дальше)
+func _on_settings_changed() -> void:
+	level_time_label.visible = GameState.show_timer
 
 
 func _on_lives_changed(lives: int) -> void:

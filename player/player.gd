@@ -256,9 +256,15 @@ func _process(delta: float) -> void:
 	right_wing.rotation = -angle
 
 	wings.visible = true
-	# Бонус скоро кончится: мигаем раз в 0.2 секунды
-	if GameState.get_bonus_time(&"glide") < bonus_warning_time:
-		wings.visible = fmod(wing_time, 0.2) < 0.1
+	wings.modulate.a = 1.0
+	var time_left: float = GameState.get_bonus_time(&"glide")
+	if time_left < bonus_warning_time:
+		if GameState.reduce_flashes:
+			# Без мигания: крылья плавно тускнеют к концу бонуса
+			wings.modulate.a = lerpf(0.25, 1.0, time_left / bonus_warning_time)
+		else:
+			# Бонус скоро кончится: мигаем раз в 0.2 секунды
+			wings.visible = fmod(wing_time, 0.2) < 0.1
 
 
 ## Скорость бега с учётом множителя бега и бонуса «Кофе»
@@ -297,12 +303,16 @@ func hit_by_enemy(enemy_x: float) -> void:
 
 
 ## Неуязвимость с миганием на invulnerable_time секунд.
-## Если уже мигаем — просто продлеваем время
+## Если уже мигаем — просто продлеваем время.
+## С настройкой «меньше вспышек» не мигаем, а просто полупрозрачны
 func start_invulnerability() -> void:
 	invulnerable_timer = invulnerable_time
 	if invulnerable:
 		return
 	invulnerable = true
+	if GameState.reduce_flashes:
+		modulate.a = 0.5
+		return
 	blink_tween = create_tween().set_loops()
 	blink_tween.tween_property(self, "modulate:a", 0.3, 0.1)
 	blink_tween.tween_property(self, "modulate:a", 1.0, 0.1)
@@ -311,7 +321,8 @@ func start_invulnerability() -> void:
 ## Неуязвимость закончилась: перестаём мигать
 func _end_invulnerability() -> void:
 	invulnerable = false
-	blink_tween.kill()
+	if blink_tween != null:
+		blink_tween.kill()
 	modulate.a = 1.0
 
 

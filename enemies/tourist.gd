@@ -111,9 +111,10 @@ func turn_around() -> void:
 	body.scale.x = direction
 
 
-## Щёлк: вспышка и новый случайный срок до следующего фото
+## Щёлк: вспышка и новый случайный срок до следующего фото.
+## С настройкой «меньше вспышек» фотографирует без вспышки
 func take_photo() -> void:
-	flash.visible = true
+	flash.visible = not GameState.reduce_flashes
 	flash_timer = flash_time
 	pose.squash(Vector2(1.08, 0.92))
 	photo_timer = randf_range(photo_interval_min, photo_interval_max)

@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=14 format=3]
+[gd_resource type="Theme" load_steps=16 format=3]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button"]
 content_margin_left = 12.0
@@ -154,8 +154,32 @@ fill_to = Vector2(1, 0.5)
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_none"]
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_window"]
+bg_color = Color(0.15, 0.18, 0.26, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.29, 0.54, 0.94, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+expand_margin_left = 8.0
+expand_margin_top = 32.0
+expand_margin_right = 8.0
+expand_margin_bottom = 8.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dialog"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.15, 0.18, 0.26, 1)
+
 [resource]
 default_font_size = 16
+AcceptDialog/styles/panel = SubResource("StyleBoxFlat_dialog")
 Button/colors/font_color = Color(1, 1, 1, 1)
 Button/colors/font_disabled_color = Color(0.5, 0.53, 0.6, 1)
 Button/colors/font_hover_color = Color(1, 1, 1, 1)
@@ -181,6 +205,9 @@ HSlider/styles/slider = SubResource("StyleBoxFlat_slider")
 Label/colors/font_color = Color(1, 1, 1, 1)
 PanelContainer/styles/panel = SubResource("StyleBoxFlat_panel")
 TabContainer/font_sizes/font_size = 16
+Window/colors/title_color = Color(1, 1, 1, 1)
+Window/styles/embedded_border = SubResource("StyleBoxFlat_window")
+Window/styles/embedded_unfocused_border = SubResource("StyleBoxFlat_window")
 TabContainer/styles/panel = SubResource("StyleBoxFlat_panel")
 TabContainer/styles/tab_hovered = SubResource("StyleBoxFlat_tab_unselected")
 TabContainer/styles/tab_selected = SubResource("StyleBoxFlat_tab_selected")
