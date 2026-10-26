@@ -2,7 +2,8 @@ extends MenuScreen
 
 # Главное меню: «Играть» (выбор уровня), «Магазин», «Мои уровни», «Настройки»,
 # «Авторы», «Выход» (на телефоне кнопки нет). Внизу — жетоны в кошельке.
-# «Назад» (Escape, кнопка телефона) здесь закрывает игру.
+# Escape спрашивает «Выйти из игры?» (фокус на «Отмена»),
+# кнопка «назад» на телефоне закрывает игру сразу, как принято на телефоне.
 
 const LEVEL_SELECT: String = "res://ui/level_select.tscn"
 const SHOP: String = "res://ui/shop.tscn"
@@ -18,6 +19,9 @@ const CREDITS: String = "res://ui/credits.tscn"
 @onready var exit_button: Button = $Center/VBox/Buttons/ExitButton
 @onready var wallet_label: Label = $Center/VBox/WalletLabel
 
+# Открытое окно «Выйти из игры?» (или null)
+var quit_dialog: ConfirmationDialog = null
+
 
 func _ready() -> void:
 	play_button.pressed.connect(GameState.go_to_scene.bind(LEVEL_SELECT))
@@ -32,6 +36,14 @@ func _ready() -> void:
 	play_button.grab_focus()
 
 
-## «Назад» в главном меню — выход из игры
+## «Назад» телефона и кнопка «Выход» — выход из игры
 func go_back() -> void:
 	get_tree().quit()
+
+
+## Escape — сначала спросить
+func cancel_pressed() -> void:
+	if is_instance_valid(quit_dialog):
+		return
+	quit_dialog = confirm("Выйти из игры?", "Прогресс сохранён.", "Выйти", get_tree().quit)
+	quit_dialog.name = "QuitDialog"

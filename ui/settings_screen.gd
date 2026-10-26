@@ -162,26 +162,10 @@ func save_if_changed() -> void:
 
 ## Сброс прогресса — только после подтверждения
 func _on_reset_pressed() -> void:
-	var dialog: ConfirmationDialog = ConfirmationDialog.new()
+	var dialog: ConfirmationDialog = confirm("Сбросить прогресс?",
+			"Рекорды, жетоны и покупки сотрутся.
+Настройки останутся.", "Сбросить", _on_reset_confirmed)
 	dialog.name = "ResetDialog"
-	dialog.title = "Сбросить прогресс?"
-	dialog.dialog_text = "Рекорды, жетоны и покупки сотрутся.\nНастройки останутся."
-	dialog.ok_button_text = "Сбросить"
-	dialog.cancel_button_text = "Отмена"
-	dialog.get_ok_button().custom_minimum_size = Vector2(120, 40)
-	dialog.get_cancel_button().custom_minimum_size = Vector2(120, 40)
-	dialog.confirmed.connect(_on_reset_confirmed)
-	dialog.visibility_changed.connect(_on_dialog_visibility_changed.bind(dialog))
-	add_child(dialog)
-	dialog.popup_centered()
-	# Фокус на «Отмена»: случайный Enter не сотрёт прогресс
-	dialog.get_cancel_button().grab_focus()
-
-
-## Окно закрыли любым способом — убираем его
-func _on_dialog_visibility_changed(dialog: ConfirmationDialog) -> void:
-	if not dialog.visible:
-		dialog.queue_free()
 
 
 func _on_reset_confirmed() -> void:
