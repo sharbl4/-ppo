@@ -5,12 +5,13 @@ extends Enemy
 
 ## Если герой ближе этого расстояния — сорока пикирует
 @export var detect_radius: float = 90.0
-## Скорость пикирования, пикселей в секунду
-@export var dive_speed: float = 200.0
-## Скорость возвращения на место
-@export var return_speed: float = 80.0
+## Скорость пикирования — доля от скорости героя (Tempo.HERO_SPEED).
+## Больше 1: пике быстрее героя и читается как атака
+@export var dive_speed_ratio: float = 1.2
+## Скорость возвращения на место — доля от скорости героя
+@export var return_speed_ratio: float = 0.6
 ## Сколько секунд отдыхает на месте после возвращения
-@export var rest_time: float = 1.0
+@export var rest_time: float = 0.8
 ## На сколько пикселей покачивается, пока висит
 @export var hover_height: float = 3.0
 
@@ -29,6 +30,9 @@ extends Enemy
 enum State { HOVER, DIVE, RETURN }
 
 var state: State = State.HOVER
+# Скорости пике и возврата, пикселей в секунду (считаются в _ready)
+var dive_speed: float = 0.0
+var return_speed: float = 0.0
 # Точка, где сорока висит
 var home: Vector2
 # Куда пикирует: где герой будет к концу пике
@@ -46,6 +50,8 @@ var flap_time: float = 0.0
 
 func _ready() -> void:
 	home = position
+	dive_speed = dive_speed_ratio * Tempo.HERO_SPEED
+	return_speed = return_speed_ratio * Tempo.HERO_SPEED
 
 
 func move(delta: float) -> void:

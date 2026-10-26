@@ -3,19 +3,23 @@ extends Enemy
 # Ворона: летает туда-обратно по волнистой линии (синусоиде).
 # Прыжок сверху её побеждает (это умеет любой Enemy).
 
-## Скорость полёта по горизонтали, пикселей в секунду
-@export var speed: float = 60.0
+## Скорость полёта по горизонтали — доля от скорости героя (Tempo.HERO_SPEED)
+@export var speed_ratio: float = 0.45
 ## На сколько пикселей улетает в каждую сторону от точки старта
 @export var patrol_distance: float = 70.0
 ## Высота волны, пикселей вверх и вниз
 @export var wave_amplitude: float = 14.0
-## Частота волны (чем больше, тем чаще)
-@export var wave_speed: float = 3.0
+## Длина волны, пикселей: за столько пикселей полёта — одна волна вверх-вниз.
+## Не зависит от скорости, поэтому форма полёта всегда такая, как в подсказке
+@export var wave_length: float = 128.0
 
 @export_group("Анимация")
 ## Скорость взмахов крыльями
 @export var flap_speed: float = 12.0
 
+# Скорость полёта, пикселей в секунду, и частота волны (считаются в _ready)
+var speed: float = 0.0
+var wave_speed: float = 0.0
 # 1 — летим вправо, -1 — влево
 var direction: float = 1.0
 var start_position: Vector2
@@ -30,6 +34,8 @@ var time: float = 0.0
 func _ready() -> void:
 	start_position = position
 	time = randf() * TAU
+	speed = speed_ratio * Tempo.HERO_SPEED
+	wave_speed = TAU * speed / maxf(wave_length, 1.0)
 
 
 func move(delta: float) -> void:

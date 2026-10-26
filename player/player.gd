@@ -1,8 +1,9 @@
 class_name Player
 extends CharacterBody2D
 
-## Скорость бега, пикселей в секунду
-@export var speed: float = 192.0
+## Скорость бега, пикселей в секунду. Темп всего мира — Tempo.HERO_SPEED:
+## меняй там, тогда мобы и транспорт ускорятся вместе с героем
+@export var speed: float = Tempo.HERO_SPEED
 ## Начальная скорость прыжка (минус — вверх)
 @export var jump_velocity: float = -320.0
 ## Сколько секунд после схода с края ещё можно прыгнуть («койот»)

@@ -3,12 +3,12 @@ extends Enemy
 # Голубь: ходит туда-обратно и отнимает у героя жизнь при касании.
 # Если прыгнуть ему на голову — погибает (это умеет любой Enemy).
 
-## Скорость ходьбы, пикселей в секунду
-@export var speed: float = 40.0
+## Скорость ходьбы — доля от скорости героя (Tempo.HERO_SPEED)
+@export var speed_ratio: float = 0.35
 ## На сколько пикселей уходит в каждую сторону от точки старта
 @export var patrol_distance: float = 48.0
-## Случайный разброс скорости: 0.3 — это ±30%
-@export var speed_spread: float = 0.3
+## Случайный разброс скорости: 0.25 — это ±25%
+@export var speed_spread: float = 0.25
 ## Сам встаёт на землю под собой, если она не дальше этого (0 — не искать)
 @export var floor_snap_distance: float = 200.0
 
@@ -18,6 +18,8 @@ extends Enemy
 ## Длина шага, пикселей: на каждый шаг — один кивок
 @export var step_length: float = 6.0
 
+# Скорость ходьбы, пикселей в секунду (считается в _ready из speed_ratio)
+var speed: float = 0.0
 # 1 — идём вправо, -1 — влево
 var direction: float = 1.0
 # Середина патруля — там, где голубя поставили в уровне
@@ -36,7 +38,7 @@ var step_phase: float = 0.0
 func _ready() -> void:
 	start_x = position.x
 	# Чтобы голуби ходили по-разному: своя скорость, направление и точка старта
-	speed *= randf_range(1.0 - speed_spread, 1.0 + speed_spread)
+	speed = speed_ratio * Tempo.HERO_SPEED * randf_range(1.0 - speed_spread, 1.0 + speed_spread)
 	direction = [-1.0, 1.0].pick_random()
 	body.scale.x = direction
 	position.x = start_x + randf_range(-patrol_distance, patrol_distance)
