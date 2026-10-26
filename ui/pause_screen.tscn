@@ -43,28 +43,60 @@ theme_override_font_sizes/font_size = 32
 text = "Пауза"
 horizontal_alignment = 1
 
-[node name="Buttons" type="VBoxContainer" parent="Root/Center/VBox"]
+[node name="Columns" type="HBoxContainer" parent="Root/Center/VBox"]
 layout_mode = 2
-size_flags_horizontal = 4
+theme_override_constants/separation = 32
+
+[node name="Buttons" type="VBoxContainer" parent="Root/Center/VBox/Columns"]
+layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="ContinueButton" type="Button" parent="Root/Center/VBox/Buttons"]
+[node name="ContinueButton" type="Button" parent="Root/Center/VBox/Columns/Buttons"]
 custom_minimum_size = Vector2(200, 64)
 layout_mode = 2
-size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 24
 text = "Продолжить"
 
-[node name="RestartButton" type="Button" parent="Root/Center/VBox/Buttons"]
+[node name="RestartButton" type="Button" parent="Root/Center/VBox/Columns/Buttons"]
 custom_minimum_size = Vector2(200, 64)
 layout_mode = 2
-size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 24
 text = "Заново"
 
-[node name="MenuButton" type="Button" parent="Root/Center/VBox/Buttons"]
+[node name="MenuButton" type="Button" parent="Root/Center/VBox/Columns/Buttons"]
 custom_minimum_size = Vector2(200, 64)
 layout_mode = 2
-size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 24
 text = "В меню"
+
+[node name="Volume" type="VBoxContainer" parent="Root/Center/VBox/Columns"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 4
+
+[node name="MusicLabel" type="Label" parent="Root/Center/VBox/Columns/Volume"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Музыка: 80%"
+
+[node name="MusicSlider" type="HSlider" parent="Root/Center/VBox/Columns/Volume"]
+custom_minimum_size = Vector2(200, 40)
+layout_mode = 2
+step = 5.0
+value = 80.0
+
+[node name="Gap" type="Control" parent="Root/Center/VBox/Columns/Volume"]
+custom_minimum_size = Vector2(0, 12)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="SfxLabel" type="Label" parent="Root/Center/VBox/Columns/Volume"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Звуки: 100%"
+
+[node name="SfxSlider" type="HSlider" parent="Root/Center/VBox/Columns/Volume"]
+custom_minimum_size = Vector2(200, 40)
+layout_mode = 2
+step = 5.0
+value = 100.0

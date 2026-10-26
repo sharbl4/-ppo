@@ -23,6 +23,9 @@ const MAX_LIVES: int = 3
 const LIFE_BONUS: int = 10
 ## Скорость игры по умолчанию (см. game_speed)
 const DEFAULT_GAME_SPEED: float = 1.2
+## Громкость музыки и звуков по умолчанию (0..1)
+const DEFAULT_MUSIC_VOLUME: float = 0.8
+const DEFAULT_SFX_VOLUME: float = 1.0
 
 ## Файл сохранения (тесты подставляют свой)
 var save_path: String = "user://save.json"
@@ -68,6 +71,9 @@ var bonuses: Dictionary[StringName, float] = {}
 ## в Engine.time_scale при старте. Всё время в игре (бонусы, неуязвимость) — игровое:
 ## при 1.2 бонус короче в реальности, но герой с ним пробегает то же расстояние
 var game_speed: float = DEFAULT_GAME_SPEED
+## Громкость музыки и звуков, 0..1. Крутится ползунками на паузе, хранится в save.json
+var music_volume: float = DEFAULT_MUSIC_VOLUME
+var sfx_volume: float = DEFAULT_SFX_VOLUME
 ## Множитель скорости бега героя (только бег, не темп игры). Только для отладки:
 ## крутится клавишами (ui/debug_speed.gd), в игре всегда 1.0 — скорость задаёт player.speed
 var run_speed_multiplier: float = 1.0
@@ -76,6 +82,7 @@ var run_speed_multiplier: float = 1.0
 func _ready() -> void:
 	load_wallet()
 	load_records()
+	load_settings()
 
 
 ## Отсчитываем время бонусов и таймер прохождения
@@ -338,12 +345,54 @@ func load_records() -> void:
 			records[level_path] = record
 
 
-## Записать кошелёк и рекорды на диск
+## Прочитать громкость с диска. Нет настроек или они испорчены — по умолчанию
+func load_settings() -> void:
+	var data: Variant = read_save().get("settings", {})
+	if not data is Dictionary:
+		data = {}
+	music_volume = read_volume(data.get("music"), DEFAULT_MUSIC_VOLUME)
+	sfx_volume = read_volume(data.get("sfx"), DEFAULT_SFX_VOLUME)
+	apply_volumes()
+
+
+## Громкость из сохранения: число 0..1, иначе значение по умолчанию
+func read_volume(value: Variant, default_value: float) -> float:
+	if value is float and not is_nan(value):
+		return clampf(value, 0.0, 1.0)
+	return default_value
+
+
+func set_music_volume(value: float) -> void:
+	music_volume = clampf(value, 0.0, 1.0)
+	apply_volumes()
+
+
+func set_sfx_volume(value: float) -> void:
+	sfx_volume = clampf(value, 0.0, 1.0)
+	apply_volumes()
+
+
+## Громкость на шины Music и SFX (0 — шина выключена)
+func apply_volumes() -> void:
+	set_bus_volume(&"Music", music_volume)
+	set_bus_volume(&"SFX", sfx_volume)
+
+
+func set_bus_volume(bus: StringName, value: float) -> void:
+	var index: int = AudioServer.get_bus_index(bus)
+	if index < 0:
+		return
+	AudioServer.set_bus_mute(index, value <= 0.0)
+	AudioServer.set_bus_volume_db(index, linear_to_db(maxf(value, 0.0001)))
+
+
+## Записать кошелёк, рекорды и громкость на диск
 func save_game() -> void:
 	# Берём старые данные, чтобы не потерять другие поля (скины и т.п.)
 	var data: Dictionary = read_save()
 	data["wallet_tokens"] = wallet_tokens
 	data["records"] = records
+	data["settings"] = {"music": music_volume, "sfx": sfx_volume}
 	var file: FileAccess = FileAccess.open(save_path, FileAccess.WRITE)
 	if file != null:
 		file.store_string(JSON.stringify(data, "	"))
