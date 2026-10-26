@@ -55,9 +55,9 @@ var jump_buffer_timer: float = 0.0
 # Летим вверх от прыжка с земли: отпустил кнопку — прыжок ниже (отскок от врага не срезается)
 var jump_rising: bool = false
 
-@onready var wings: Node2D = $Wings
-@onready var left_wing: Node2D = $Wings/LeftWing
-@onready var right_wing: Node2D = $Wings/RightWing
+@onready var wings: Node2D = $Body/Pose/Wings
+@onready var left_wing: Node2D = $Body/Pose/Wings/LeftWing
+@onready var right_wing: Node2D = $Body/Pose/Wings/RightWing
 
 
 func _ready() -> void:

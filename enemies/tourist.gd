@@ -29,7 +29,7 @@ var photo_timer: float = 0.0
 var flash_timer: float = 0.0
 
 @onready var body: Node2D = $Body
-@onready var flash: Node2D = $Body/Flash
+@onready var flash: Node2D = $Body/Pose/Flash
 
 
 func _ready() -> void:

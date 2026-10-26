@@ -1,9 +1,43 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://player/player.gd" id="1_player"]
+[ext_resource type="Script" path="res://objects/pose.gd" id="2_pose"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
 size = Vector2(16, 24)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_player"]
+animations = [{
+"frames": [],
+"loop": true,
+"name": &"idle",
+"speed": 6.0
+}, {
+"frames": [],
+"loop": true,
+"name": &"run",
+"speed": 12.0
+}, {
+"frames": [],
+"loop": false,
+"name": &"jump",
+"speed": 8.0
+}, {
+"frames": [],
+"loop": false,
+"name": &"fall",
+"speed": 8.0
+}, {
+"frames": [],
+"loop": true,
+"name": &"glide",
+"speed": 10.0
+}, {
+"frames": [],
+"loop": false,
+"name": &"hurt",
+"speed": 8.0
+}]
 
 [node name="Player" type="CharacterBody2D"]
 collision_mask = 3
@@ -12,24 +46,42 @@ script = ExtResource("1_player")
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_body")
 
-[node name="Wings" type="Node2D" parent="."]
-visible = false
-position = Vector2(0, -4)
+[node name="Body" type="Node2D" parent="."]
 
-[node name="LeftWing" type="Polygon2D" parent="Wings"]
+[node name="Pose" type="Node2D" parent="Body"]
+position = Vector2(0, 12)
+script = ExtResource("2_pose")
+
+[node name="Wings" type="Node2D" parent="Body/Pose"]
+visible = false
+position = Vector2(0, -16)
+
+[node name="LeftWing" type="Polygon2D" parent="Body/Pose/Wings"]
 position = Vector2(-6, 0)
 color = Color(0.25, 0.45, 0.85, 1)
 polygon = PackedVector2Array(0, -2, -8, -5, -15, -3, -13, 1, -6, 3, 0, 3)
 
-[node name="RightWing" type="Polygon2D" parent="Wings"]
+[node name="RightWing" type="Polygon2D" parent="Body/Pose/Wings"]
 position = Vector2(6, 0)
 color = Color(0.25, 0.45, 0.85, 1)
 polygon = PackedVector2Array(0, -2, 8, -5, 15, -3, 13, 1, 6, 3, 0, 3)
 
-[node name="ColorRect" type="ColorRect" parent="."]
+[node name="Sprite" type="AnimatedSprite2D" parent="Body/Pose"]
+sprite_frames = SubResource("SpriteFrames_player")
+animation = &"idle"
+offset = Vector2(0, -16)
+
+[node name="Placeholder" type="Node2D" parent="Body/Pose"]
+position = Vector2(0, -12)
+
+[node name="ColorRect" type="ColorRect" parent="Body/Pose/Placeholder"]
 offset_left = -8.0
 offset_top = -12.0
 offset_right = 8.0
 offset_bottom = 12.0
 mouse_filter = 2
 color = Color(1, 0.55, 0.1, 1)
+
+[node name="Face" type="Polygon2D" parent="Body/Pose/Placeholder"]
+color = Color(0.25, 0.15, 0.1, 1)
+polygon = PackedVector2Array(3, -7, 5, -7, 5, -5, 3, -5)
