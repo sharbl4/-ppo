@@ -24,7 +24,7 @@
 - Действия ввода: `move_left`, `move_right`, `jump`. В коде проверять только действия (`Input.get_axis`, `is_action_just_pressed`), не конкретные клавиши. Сенсорные кнопки — TouchScreenButton с полем `action`.
 
 ## Структура
-- `assets/sprites`, `assets/sounds`, `assets/fonts` — ресурсы; `assets/sprites/tiles/` — атлас тайлов и его раскладка (README.md); `assets/sounds/sfx/` — звуки, `assets/sounds/music/` — музыка, список и как заменить — `assets/sounds/README.md`
+- `assets/sprites`, `assets/sounds`, `assets/fonts` — ресурсы; `assets/sprites/tiles/` — атлас тайлов и его раскладка (README.md); `assets/sprites/characters/` — кадры персонажей, у героя по скинам: `hero/<скин>/`, стандартный — `hero/student/` (рисует `tools/make_hero_sprites.gd`), требования к кадрам — `assets/sprites/README.md`; `assets/sounds/sfx/` — звуки, `assets/sounds/music/` — музыка, список и как заменить — `assets/sounds/README.md`
 - `player/` — герой
 - `enemies/` — враги: птицы (голубь, ворона, сорока) и самокат из кикшеринга, общий код в `enemy.gd`; турист с картой (не враг, твёрдая «ступенька»); `floor_snap.gd` — «встать на землю» для наземных
 - `objects/` — жетоны, бонусы на `BonusPickup` («Омская птица», «Кофе»), кофейня-чекпоинт, транспорт (ГАЗель, ПАЗ, Икарус, троллейбус), яма, люк со Степанычем `manhole`, финиш: флаг `finish` и Тарские ворота `finish_gates` (наследованная сцена)
