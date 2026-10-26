@@ -21,14 +21,36 @@ const TILE: float = 16.0
 @export var phase_offset: float = 0.0
 ## Глубина тёмной шахты под люком (по толщине земли)
 @export var shaft_depth: float = 48.0
-## Как сильно трясётся Степаныч, пикселей
+## Как сильно трясётся Степаныч в начале дрожи, пикселей
 @export var shake_amount: float = 1.0
+
+@export_group("Анимация")
+## К концу дрожи она во столько раз сильнее
+@export var shake_growth: float = 2.5
+## Скорость дрожи
+@export var shake_speed: float = 50.0
+## На сколько пикселей Степаныч перебирает руками по краю люка
+@export var hand_wave_height: float = 1.5
+## Скорость перебирания руками
+@export var hand_speed: float = 5.0
+## На сколько пикселей голова поворачивается в стороны («оглядывается»)
+@export var head_look_distance: float = 1.0
+## Скорость оглядывания
+@export var head_speed: float = 1.7
+## За сколько секунд Степаныч ныряет в люк или высовывается
+@export var pop_time: float = 0.12
+## На сколько пикселей он уходит вниз, когда ныряет
+@export var hide_depth: float = 20.0
 
 # Время внутри цикла: от 0 до up_time — высунут, дальше — спрятался
 var time: float = 0.0
 # Люк сейчас закрыт (по нему можно бежать)
 var closed: bool = false
 var width: float = TILE
+# 0 — Степаныч высунут, 1 — нырнул целиком (только картинка, крышка закрывается сразу)
+var hide_amount: float = 0.0
+# Время для рук и головы
+var anim_time: float = 0.0
 
 @onready var shaft: Polygon2D = $Shaft
 @onready var lid_shape: CollisionShape2D = $Lid/CollisionShape2D
@@ -37,6 +59,8 @@ var width: float = TILE
 @onready var stepanych: Node2D = $Stepanych
 @onready var left_hand: Node2D = $Stepanych/LeftHand
 @onready var right_hand: Node2D = $Stepanych/RightHand
+@onready var pose: Pose = $Stepanych/Pose
+@onready var head: Node2D = $Stepanych/Pose/Placeholder/Head
 
 
 func _ready() -> void:
@@ -53,6 +77,7 @@ func _ready() -> void:
 	right_hand.position.x = width / 2.0
 	time = phase_offset
 	set_closed(time_says_closed())
+	hide_amount = 0.0 if closed else 1.0
 
 
 func _physics_process(delta: float) -> void:
@@ -65,10 +90,33 @@ func _physics_process(delta: float) -> void:
 	elif not want_closed and closed:
 		set_closed(false)
 
-	# Скоро спрячется — трясётся
-	stepanych.position.x = width / 2.0
-	if closed and time > up_time - warn_time:
-		stepanych.position.x += sin(time * 60.0) * shake_amount
+
+## Степаныч живой: перебирает руками, оглядывается, перед уходом трясётся
+## всё сильнее, ныряет в люк и выныривает. Это только картинка
+func _process(delta: float) -> void:
+	anim_time += delta
+	hide_amount = move_toward(hide_amount, 0.0 if closed else 1.0, delta / pop_time)
+	stepanych.visible = hide_amount < 1.0
+	stepanych.position = Vector2(width / 2.0, hide_amount * hide_depth)
+
+	# Руки по очереди приподнимаются, голова поворачивается то влево, то вправо
+	var hand_wave: float = hand_wave_height
+	var shaking: bool = closed and time > up_time - warn_time
+	if shaking:
+		# Скоро спрячется — трясётся, к концу дрожи сильнее
+		var progress: float = clampf((time - (up_time - warn_time)) / warn_time, 0.0, 1.0)
+		var amount: float = shake_amount * lerpf(1.0, shake_growth, progress)
+		stepanych.position.x += sin(anim_time * shake_speed) * amount
+		stepanych.position.y += cos(anim_time * shake_speed * 1.3) * amount * 0.5
+		hand_wave *= 1.5
+		pose.play(&"shake")
+	elif closed:
+		pose.play(&"out")
+	else:
+		pose.play(&"hide")
+	left_hand.position.y = -absf(sin(anim_time * hand_speed)) * hand_wave
+	right_hand.position.y = -absf(cos(anim_time * hand_speed)) * hand_wave
+	head.position.x = sin(anim_time * head_speed) * head_look_distance
 
 
 ## По времени цикла люк должен быть закрыт
@@ -88,4 +136,3 @@ func player_inside() -> bool:
 func set_closed(value: bool) -> void:
 	closed = value
 	lid_shape.disabled = not value
-	stepanych.visible = value
