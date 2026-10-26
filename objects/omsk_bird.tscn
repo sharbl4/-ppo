@@ -8,6 +8,7 @@ radius = 10.0
 [node name="OmskBird" type="Area2D"]
 script = ExtResource("1_bird")
 bonus_id = &"glide"
+pickup_sound = &"bonus_bird"
 duration = 6.0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]

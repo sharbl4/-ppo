@@ -87,6 +87,9 @@ func _physics_process(delta: float) -> void:
 		# Пока герой внутри дыры, не закрываем: иначе крышка его вытолкнет или зажмёт
 		if not player_inside():
 			set_closed(true)
+			# Вылез — «Хм!». Только если люк на экране, иначе дальние люки шумят
+			if is_on_screen():
+				Sfx.play(&"stepanych")
 	elif not want_closed and closed:
 		set_closed(false)
 
@@ -117,6 +120,12 @@ func _process(delta: float) -> void:
 	left_hand.position.y = -absf(sin(anim_time * hand_speed)) * hand_wave
 	right_hand.position.y = -absf(cos(anim_time * hand_speed)) * hand_wave
 	head.position.x = sin(anim_time * head_speed) * head_look_distance
+
+
+## Люк виден на экране (с камерой)
+func is_on_screen() -> bool:
+	var screen: Rect2 = get_viewport().get_canvas_transform().affine_inverse() * get_viewport().get_visible_rect()
+	return screen.intersects(Rect2(global_position, Vector2(width, TILE * 2.0)))
 
 
 ## По времени цикла люк должен быть закрыт

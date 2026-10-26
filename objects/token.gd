@@ -39,4 +39,5 @@ func _on_body_entered(body: Node2D) -> void:
 	if body is Player:
 		collected = true
 		GameState.add_tokens(value)
+		Sfx.play(&"token")
 		queue_free()

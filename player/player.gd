@@ -145,6 +145,7 @@ func _physics_process(delta: float) -> void:
 		coyote_timer = 0.0
 		jump_rising = true
 		pose.squash(jump_stretch)
+		Sfx.play(&"jump")
 	jump_buffer_timer -= delta
 	if not is_on_floor():
 		coyote_timer -= delta
@@ -195,6 +196,7 @@ func animate(delta: float, fall_speed: float) -> void:
 		pose.squash(Vector2(1.0 + land_squash * strength, 1.0 - land_squash * strength))
 		if fall_speed >= dust_fall_speed:
 			spawn_dust()
+			Sfx.play(&"land")
 	was_on_floor = on_floor
 
 	# Насколько быстро бежим по сравнению с обычным бегом
@@ -216,8 +218,11 @@ func animate(delta: float, fall_speed: float) -> void:
 	elif run_amount > 0.0:
 		pose.play(&"run", run_amount)
 		tilt_degrees = run_tilt_degrees * run_amount
-		# Подпрыгиваем раз за шаг
+		# Подпрыгиваем раз за шаг, и на каждый шаг — звук шага
+		var step_before: int = floori(run_phase / PI)
 		run_phase += absf(velocity.x) * delta / run_step_length * PI
+		if floori(run_phase / PI) > step_before:
+			Sfx.play(&"step")
 		pose.bob = absf(sin(run_phase)) * run_bob_height
 	else:
 		pose.play(&"idle")
@@ -266,6 +271,7 @@ func get_run_speed() -> float:
 
 ## Яма или падение: герой теряет жизнь и возвращается к кофейне или на старт
 func hurt() -> void:
+	Sfx.play(&"fall")
 	GameState.lose_life()
 	respawn()
 
@@ -274,6 +280,7 @@ func hurt() -> void:
 func hit_by_enemy(enemy_x: float) -> void:
 	if invulnerable:
 		return
+	Sfx.play(&"hurt")
 	GameState.lose_life()
 
 	# Отбрасываем в сторону от врага

@@ -45,6 +45,7 @@ func _on_body_entered(body: Node2D) -> void:
 	if body is Player:
 		active = true
 		set_lit(true)
+		Sfx.play(&"checkpoint")
 		GameState.set_checkpoint(spawn_point.global_position)
 
 
