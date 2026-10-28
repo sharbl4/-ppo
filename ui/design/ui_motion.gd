@@ -69,6 +69,17 @@ static func pop_in(tween: Tween, control: Control, delay: float) -> void:
 	spring_property(tween, control, ^"scale", Vector2.ONE, delay)
 
 
+## Появление по очереди (лесенка): видимые элементы items — pop_in с шагом step секунд.
+## Твин — параллельный
+static func pop_in_each(tween: Tween, items: Array, step: float) -> void:
+	var delay: float = 0.0
+	for item: Variant in items:
+		var control: Control = item as Control
+		if control != null and control.visible:
+			pop_in(tween, control, delay)
+			delay += step
+
+
 ## Затухающее колебание от 0 к 1 за время t (секунд): 1 − e^(−ζωt)·(cos ω′t + ζω/ω′·sin ω′t)
 static func spring_curve(t: float) -> float:
 	var omega: float = TAU * UiTokens.SPRING_FREQUENCY

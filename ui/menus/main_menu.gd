@@ -79,11 +79,7 @@ func cancel_pressed() -> void:
 ## Лесенка появления (после раскладки — центры пружин уже на месте), потом «дыхание»
 func _appear() -> void:
 	var tween: Tween = create_tween().set_parallel(true)
-	var parts: Array[Control] = [_logo, _play_pulse]
-	for column: Node in _round_row.get_children():
-		parts.append(column)
-	for i: int in parts.size():
-		UiMotion.pop_in(tween, parts[i], i * UiTokens.STAGGER)
+	UiMotion.pop_in_each(tween, [_logo, _play_pulse] + _round_row.get_children(), UiTokens.STAGGER)
 	tween.chain().tween_callback(_breathe)
 
 
