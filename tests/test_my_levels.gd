@@ -63,7 +63,8 @@ func test_list() -> void:
 	check(not screen.get_node("%EmptyState").visible, "пустое состояние скрыто")
 	check((screen.get_node("%DetailTitle") as Label).text in ["Первый", "Второй"],
 			"выбранный уровень показан справа")
-	check(screen.get_node("%Actions").get_child_count() == 4, "есть правка, переименование, копия и удаление")
+	check(screen.get_node("%Actions").get_child_count() == 5,
+			"есть игра, правка, переименование, копия и удаление")
 	check(not (screen.get_node("%Actions").get_child(0) as GameButton).disabled,
 			"действия доступны для выбранного уровня")
 

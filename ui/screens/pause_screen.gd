@@ -178,7 +178,10 @@ func _hide_blur() -> void:
 
 
 func _on_menu_pressed() -> void:
-	GameState.go_to_scene(main_menu)
+	if LevelEditorRuntime.is_playtest:
+		LevelEditorRuntime.cancel_playtest()
+	else:
+		GameState.go_to_scene(main_menu)
 
 
 ## Настройки поверх паузы. Закрыли — снова пауза

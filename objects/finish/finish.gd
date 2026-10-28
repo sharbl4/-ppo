@@ -23,6 +23,9 @@ func _on_body_entered(body: Node2D) -> void:
 	if body is Player:
 		finished = true
 		Sfx.play(&"finish")
+		if LevelEditorRuntime.is_playtest:
+			LevelEditorRuntime.finish_playtest()
+			return
 		# Ключ рекорда — источник уровня (путь .tscn или .json)
 		GameState.finish_level(GameState.current_level_path)
 		var next: String = next_level
