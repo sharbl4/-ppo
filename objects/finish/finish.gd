@@ -23,11 +23,11 @@ func _on_body_entered(body: Node2D) -> void:
 	if body is Player:
 		finished = true
 		Sfx.play(&"finish")
-		# Ключ рекорда — путь сцены уровня
-		GameState.finish_level(get_tree().current_scene.scene_file_path)
+		# Ключ рекорда — источник уровня (путь .tscn или .json)
+		GameState.finish_level(GameState.current_level_path)
 		var next: String = next_level
 		if next == "":
-			next = Levels.next_main(get_tree().current_scene.scene_file_path)
+			next = Levels.next_main(GameState.current_level_path)
 		GameState.last_next_level = next
 		# Отладочная скорость держится до следующего уровня (change_level откладывает
 		# переход, чтобы не менять сцену посреди физики)

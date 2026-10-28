@@ -57,6 +57,9 @@ var last_new_time_record: bool = false
 var last_new_score_record: bool = false
 ## Попытку проходили с отладочной скоростью — рекорд не засчитан
 var last_debug_tuned: bool = false
+## Источник текущего (последнего запущенного) уровня: путь .tscn или .json.
+## Ставит уровень (level.gd) при входе в дерево; по нему финиш пишет рекорд
+var current_level_path: String = ""
 ## Путь сцены пройденного уровня — по нему экран итогов берёт рекорд и название
 var last_level_path: String = ""
 ## Следующий уровень после пройденного (пусто — дальше финал)
