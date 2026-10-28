@@ -1,0 +1,70 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://ui/screens/pause_screen.gd" id="1_pause"]
+[ext_resource type="Theme" path="res://ui/theme/menu_theme.tres" id="2_theme"]
+
+[node name="PauseScreen" type="CanvasLayer"]
+process_mode = 3
+layer = 20
+visible = false
+script = ExtResource("1_pause")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+
+[node name="Background" type="ColorRect" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.08, 0.06, 0.1, 0.7)
+
+[node name="Center" type="CenterContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="Root/Center"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleLabel" type="Label" parent="Root/Center/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "Пауза"
+horizontal_alignment = 1
+
+[node name="Buttons" type="VBoxContainer" parent="Root/Center/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ContinueButton" type="Button" parent="Root/Center/VBox/Buttons"]
+custom_minimum_size = Vector2(220, 44)
+layout_mode = 2
+text = "Продолжить"
+
+[node name="RestartButton" type="Button" parent="Root/Center/VBox/Buttons"]
+custom_minimum_size = Vector2(220, 44)
+layout_mode = 2
+text = "Заново"
+
+[node name="SettingsButton" type="Button" parent="Root/Center/VBox/Buttons"]
+custom_minimum_size = Vector2(220, 44)
+layout_mode = 2
+text = "Настройки"
+
+[node name="MenuButton" type="Button" parent="Root/Center/VBox/Buttons"]
+custom_minimum_size = Vector2(220, 44)
+layout_mode = 2
+text = "В меню"

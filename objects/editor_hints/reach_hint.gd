@@ -16,7 +16,7 @@ func draw_hint() -> void:
 
 ## Скорость бега с кофе — из параметров героя (player.gd), чтобы не править вручную
 func coffee_run_speed() -> float:
-	var player_script: Script = load("res://player/player.gd")
+	var player_script: Script = load("res://characters/player/player.gd")
 	var speed: float = player_script.get_property_default_value("speed")
 	var multiplier: float = player_script.get_property_default_value("coffee_speed_multiplier")
 	return speed * multiplier

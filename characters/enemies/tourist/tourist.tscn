@@ -1,0 +1,105 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://characters/enemies/tourist/tourist.gd" id="1_tourist"]
+[ext_resource type="Script" path="res://core/pose.gd" id="2_pose"]
+[ext_resource type="Script" path="res://objects/editor_hints/patrol_hint.gd" id="2_hint"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_tourist"]
+size = Vector2(14, 28)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_tourist"]
+animations = [{
+"frames": [],
+"loop": true,
+"name": &"idle",
+"speed": 4.0
+}, {
+"frames": [],
+"loop": true,
+"name": &"walk",
+"speed": 6.0
+}, {
+"frames": [],
+"loop": false,
+"name": &"photo",
+"speed": 8.0
+}]
+
+[node name="Tourist" type="AnimatableBody2D"]
+collision_layer = 2
+collision_mask = 0
+script = ExtResource("1_tourist")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_tourist")
+
+[node name="Body" type="Node2D" parent="."]
+
+[node name="Pose" type="Node2D" parent="Body"]
+position = Vector2(0, 14)
+script = ExtResource("2_pose")
+
+[node name="Sprite" type="AnimatedSprite2D" parent="Body/Pose"]
+sprite_frames = SubResource("SpriteFrames_tourist")
+animation = &"idle"
+offset = Vector2(0, -16)
+
+[node name="Placeholder" type="Node2D" parent="Body/Pose"]
+position = Vector2(0, -14)
+
+[node name="LeftLeg" type="Polygon2D" parent="Body/Pose/Placeholder"]
+color = Color(0.93, 0.76, 0.62, 1)
+polygon = PackedVector2Array(-5, 9, -1, 9, -1, 12, -5, 12)
+
+[node name="LeftShoe" type="Polygon2D" parent="Body/Pose/Placeholder/LeftLeg"]
+color = Color(0.95, 0.95, 0.95, 1)
+polygon = PackedVector2Array(-6, 12, -1, 12, -1, 14, -6, 14)
+
+[node name="RightLeg" type="Polygon2D" parent="Body/Pose/Placeholder"]
+color = Color(0.93, 0.76, 0.62, 1)
+polygon = PackedVector2Array(1, 9, 5, 9, 5, 12, 1, 12)
+
+[node name="RightShoe" type="Polygon2D" parent="Body/Pose/Placeholder/RightLeg"]
+color = Color(0.95, 0.95, 0.95, 1)
+polygon = PackedVector2Array(1, 12, 6, 12, 6, 14, 1, 14)
+
+[node name="Shorts" type="Polygon2D" parent="Body/Pose/Placeholder"]
+color = Color(0.78, 0.7, 0.5, 1)
+polygon = PackedVector2Array(-6, 4, 6, 4, 6, 9, -6, 9)
+
+[node name="Shirt" type="Polygon2D" parent="Body/Pose/Placeholder"]
+color = Color(0.2, 0.65, 0.75, 1)
+polygon = PackedVector2Array(-6, -4, 6, -4, 6, 5, -6, 5)
+
+[node name="ShirtFlowers" type="Polygon2D" parent="Body/Pose/Placeholder"]
+color = Color(1, 0.55, 0.3, 1)
+polygon = PackedVector2Array(-5, -2, -3, -2, -3, 0, -5, 0)
+
+[node name="Head" type="Polygon2D" parent="Body/Pose/Placeholder"]
+color = Color(0.93, 0.76, 0.62, 1)
+polygon = PackedVector2Array(-4, -11, 4, -11, 4, -4, -4, -4)
+
+[node name="Hat" type="Polygon2D" parent="Body/Pose/Placeholder/Head"]
+color = Color(0.95, 0.92, 0.75, 1)
+polygon = PackedVector2Array(-6, -11, 6, -11, 6, -12, 3, -12, 3, -14, -3, -14, -3, -12, -6, -12)
+
+[node name="Camera" type="Polygon2D" parent="Body/Pose/Placeholder"]
+color = Color(0.12, 0.12, 0.14, 1)
+polygon = PackedVector2Array(4, -9, 8, -9, 8, -6, 4, -6)
+
+[node name="Map" type="Polygon2D" parent="Body/Pose/Placeholder"]
+color = Color(0.98, 0.93, 0.7, 1)
+polygon = PackedVector2Array(2, -3, 10, -4, 10, 3, 2, 4)
+
+[node name="MapLines" type="Line2D" parent="Body/Pose/Placeholder"]
+points = PackedVector2Array(3, 0, 5, -2, 7, 1, 9, -1)
+width = 1.0
+default_color = Color(0.85, 0.25, 0.2, 1)
+
+[node name="Flash" type="Polygon2D" parent="Body/Pose"]
+position = Vector2(8, -22)
+color = Color(1, 1, 0.9, 0.95)
+polygon = PackedVector2Array(0, -6, 1.5, -1.5, 6, 0, 1.5, 1.5, 0, 6, -1.5, 1.5, -6, 0, -1.5, -1.5)
+
+[node name="EditorHint" type="Node2D" parent="."]
+script = ExtResource("2_hint")
