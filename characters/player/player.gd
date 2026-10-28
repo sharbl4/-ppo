@@ -111,6 +111,7 @@ var _turn_dust_timer: float = 0.0
 
 func _ready() -> void:
 	start_position = global_position
+	pose.use_sheets(ShopCatalog.skin_dir(Progress.equipped_skin))
 	# По группе героя находят враги (например, сорока)
 	add_to_group("player")
 
