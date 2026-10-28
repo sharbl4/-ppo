@@ -1,8 +1,11 @@
 extends MenuScreen
 
-## Итоги уровня: появляется после каждого финиша. Название уровня, время и очки
-## (с «новый рекорд!»), бонус за жизни, жетоны за уровень и в кошельке.
-## Строки появляются по очереди со звуком tally, рекорд — со звуком new_record.
+## Итоги уровня: появляется после каждого финиша. На живом фоне GD-надпись
+## «Уровень пройден!», под ней карточка: название уровня и строки с иконками — время
+## и очки (с «новый рекорд!»), бонус за жизни, жетоны за уровень и в кошельке.
+## Строки появляются по очереди со звуком tally, рекорд — золотой, с кубком и звуком
+## new_record, мерцает (с «меньше вспышек» — нет) и сыплет конфетти (с «меньше анимаций» — нет).
+## Строки начинают появляться, когда поднялась шторка перехода (UiRouter).
 ## Касание, клик или клавиша во время появления — сразу всё (кнопки при этом
 ## не нажимаются). Escape и «назад» — «В меню».
 ## Кнопки: «Дальше» (следующий уровень; после последнего основного — «Финал»,
@@ -11,44 +14,47 @@ extends MenuScreen
 
 const LEVEL_SELECT: String = "res://ui/menus/level_select.tscn"
 const WIN_SCREEN: String = "res://ui/screens/win_screen.tscn"
-## Цвет строки с новым рекордом
-const RECORD_COLOR: Color = Color(1.0, 0.85, 0.3)
 
 ## Пауза перед первой строкой и между строками, секунд
-@export var first_delay: float = 0.3
-@export var row_delay: float = 0.25
+@export var first_delay: float = UiTokens.TALLY_FIRST_DELAY
+@export var row_delay: float = UiTokens.TALLY_ROW_DELAY
 
 # Строки по порядку появления (только видимые)
-var rows: Array[Label] = []
+var rows: Array[Control] = []
+# Строки с новым рекордом
+var record_rows: Array[Control] = []
 # Строки ещё появляются
 var revealing: bool = false
 
-# Строки с новым рекордом
-var _record_rows: Array[Label] = []
 var _reveal_tween: Tween
 # Звук рекорда уже был (при пропуске играем его один раз)
 var _record_sound_played: bool = false
+# Конфетти уже было
+var _confetti_done: bool = false
 # Куда ведёт первая кнопка
 var _next_target: String = ""
 # После пропуска касанием ещё немного глотаем касания и клики: на телефоне одно
 # касание приходит и как касание, и как клик мыши — второе не должно нажать кнопку
 var _swallow_pointer_until: int = 0
 
-@onready var _level_title: Label = $Center/VBox/LevelTitle
-@onready var time_label: Label = $Center/VBox/Stats/TimeLabel
-@onready var _level_score_label: Label = $Center/VBox/Stats/LevelScoreLabel
-@onready var _life_bonus_label: Label = $Center/VBox/Stats/LifeBonusLabel
-@onready var _level_tokens_label: Label = $Center/VBox/Stats/LevelTokensLabel
-@onready var wallet_label: Label = $Center/VBox/Stats/WalletLabel
-@onready var _debug_label: Label = $Center/VBox/Stats/DebugLabel
-@onready var _buttons: HBoxContainer = $Center/VBox/Buttons
-@onready var _next_button: Button = $Center/VBox/Buttons/NextButton
-@onready var restart_button: Button = $Center/VBox/Buttons/RestartButton
-@onready var menu_button: Button = $Center/VBox/Buttons/MenuButton
+@onready var _level_title: Label = %LevelTitle
+@onready var _stats: VBoxContainer = %Stats
+@onready var _buttons: HBoxContainer = %Buttons
+@onready var _next_button: GameButton = %NextButton
+@onready var restart_button: GameButton = %RestartButton
+@onready var menu_button: GameButton = %MenuButton
+@onready var _confetti: Confetti = %Confetti
+@onready var _margin: MarginContainer = $Margin
 
 
 func _ready() -> void:
-	_fill_labels()
+	for side: StringName in [&"margin_left", &"margin_top", &"margin_right", &"margin_bottom"]:
+		_margin.add_theme_constant_override(side, UiTokens.SPACE_4)
+	(%Layout as VBoxContainer).add_theme_constant_override(&"separation", UiTokens.SPACE_3)
+	(%Lines as VBoxContainer).add_theme_constant_override(&"separation", UiTokens.SPACE_2)
+	_stats.add_theme_constant_override(&"separation", UiTokens.SPACE_1)
+	_buttons.add_theme_constant_override(&"separation", UiTokens.SPACE_3)
+	_fill_rows()
 	_setup_next_button()
 	_next_button.pressed.connect(_on_next_pressed)
 	restart_button.pressed.connect(GameState.replay_last_level)
@@ -76,8 +82,8 @@ func _input(event: InputEvent) -> void:
 		_finish_reveal()
 
 
-## Тексты строк по итогам GameState.last_*
-func _fill_labels() -> void:
+## Строки по итогам GameState.last_*
+func _fill_rows() -> void:
 	var index: int = Levels.find(GameState.last_level_path)
 	if index >= 0:
 		_level_title.text = Levels.LIST[index]["title"]
@@ -85,28 +91,51 @@ func _fill_labels() -> void:
 		_level_title.text = GameState.last_level_path.get_file().get_basename()
 
 	var record: Dictionary = Progress.get_record(GameState.last_level_path)
-	time_label.text = "Время: " + GameState.format_time(GameState.last_level_time)
+	var time_text: String = "Время: " + GameState.format_time(GameState.last_level_time)
 	if GameState.last_new_time_record:
-		time_label.text += " — новый рекорд!"
-		_record_rows.append(time_label)
+		time_text += " — новый рекорд!"
 	elif record.has("time"):
-		time_label.text += " (лучшее %s)" % GameState.format_time(record["time"])
+		time_text += " (лучшее %s)" % GameState.format_time(record["time"])
+	_add_row("TimeLabel", &"timer", time_text, GameState.last_new_time_record)
 
-	_level_score_label.text = "Очки за уровень: %d" % GameState.last_level_score
+	var score_text: String = "Очки за уровень: %d" % GameState.last_level_score
 	if GameState.last_new_score_record:
-		_level_score_label.text += " — новый рекорд!"
-		_record_rows.append(_level_score_label)
+		score_text += " — новый рекорд!"
 	elif record.has("score"):
-		_level_score_label.text += " (лучший %d)" % record["score"]
+		score_text += " (лучший %d)" % record["score"]
+	_add_row("LevelScoreLabel", &"star", score_text, GameState.last_new_score_record)
 
-	_life_bonus_label.text = "Бонус за жизни: +%d" % GameState.last_life_bonus
-	_level_tokens_label.text = "Жетоны за уровень: %d" % GameState.last_level_tokens
-	wallet_label.text = "Всего жетонов: %d" % Progress.wallet_tokens
-	_debug_label.visible = GameState.last_debug_tuned
-	for row: Label in [time_label, _level_score_label, _life_bonus_label, _level_tokens_label,
-			wallet_label, _debug_label]:
-		if row.visible:
-			rows.append(row)
+	_add_row("LifeBonusLabel", &"heart", "Бонус за жизни: +%d" % GameState.last_life_bonus)
+	_add_row("LevelTokensLabel", &"coins", "Жетоны за уровень: %d" % GameState.last_level_tokens)
+	_add_row("WalletLabel", &"coins", "Всего жетонов: %d" % Progress.wallet_tokens)
+	if GameState.last_debug_tuned:
+		_add_row("DebugLabel", &"info", "отладка: рекорд не засчитан")
+
+
+## Строка: иконка и надпись label_name. Рекорд — кубок и золото
+func _add_row(label_name: String, icon: StringName, text: String, is_record: bool = false) -> void:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.name = label_name.trim_suffix("Label") + "Row"
+	row.add_theme_constant_override(&"separation", UiTokens.SPACE_2)
+	var picture: TextureRect = TextureRect.new()
+	picture.texture = load(UiTokens.ICON_DIR + ("trophy" if is_record else String(icon)) + ".svg")
+	picture.custom_minimum_size = Vector2.ONE * UiTokens.ICON_SIZE
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	picture.modulate = UiTokens.GOLD_DARK if is_record else UiTokens.TEXT_MUTED
+	row.add_child(picture)
+	var label: Label = Label.new()
+	label.name = label_name
+	label.text = text
+	label.theme_type_variation = &"LabelBold" if is_record else &""
+	if is_record:
+		label.add_theme_color_override(&"font_color", UiTokens.GOLD_DARK)
+	row.add_child(label)
+	_stats.add_child(row)
+	rows.append(row)
+	if is_record:
+		record_rows.append(row)
 
 
 ## «Дальше», «Финал» или «К уровням» — смотря что за уровень пройден
@@ -120,46 +149,55 @@ func _setup_next_button() -> void:
 		_next_target = GameState.last_next_level
 	else:
 		_next_button.text = "Финал"
+		_next_button.icon_name = &"trophy"
 		_next_target = WIN_SCREEN
 
 
-## Строки по очереди, кнопки — в конце
+## Строки по очереди, кнопки — в конце. Под шторкой — ждём, пока она поднимется
 func _start_reveal() -> void:
 	revealing = true
-	for row: Label in rows:
+	for row: Control in rows:
 		row.modulate.a = 0.0
 	_set_buttons_shown(false)
+	if UiRouter.is_busy():
+		await UiRouter.transition_finished
+		if not revealing:
+			return
 	_reveal_tween = create_tween()
 	_reveal_tween.tween_interval(first_delay)
-	for row: Label in rows:
+	for row: Control in rows:
 		_reveal_tween.tween_callback(_show_row.bind(row))
 		_reveal_tween.tween_interval(row_delay)
 	_reveal_tween.tween_callback(_finish_reveal)
 
 
-func _show_row(row: Label) -> void:
-	if row in _record_rows:
-		row.modulate = RECORD_COLOR
-		_play_record_sound()
-		_pulse(row)
+func _show_row(row: Control) -> void:
+	row.modulate.a = 1.0
+	if row in record_rows:
+		_celebrate()
+		_blink(row)
 	else:
-		row.modulate = Color.WHITE
 		Sfx.play(&"tally")
 
 
-func _play_record_sound() -> void:
+## Рекорд: звук и конфетти — один раз, даже если рекордных строк две
+func _celebrate() -> void:
 	if not _record_sound_played:
 		_record_sound_played = true
 		Sfx.play(&"new_record")
+	if not _confetti_done:
+		_confetti_done = true
+		_confetti.burst()
 
 
 ## Рекорд мерцает пару раз. С «меньше вспышек» — просто золотой
-func _pulse(row: Label) -> void:
+func _blink(row: Control) -> void:
 	if Settings.reduce_flashes:
 		return
-	var tween: Tween = create_tween().set_loops(3)
-	tween.tween_property(row, "modulate", Color.WHITE, 0.15)
-	tween.tween_property(row, "modulate", RECORD_COLOR, 0.15)
+	var half: float = UiTokens.RECORD_BLINK_TIME / 2.0
+	var tween: Tween = create_tween().set_loops(UiTokens.RECORD_BLINKS)
+	tween.tween_property(row, ^"modulate:a", UiTokens.RECORD_BLINK_ALPHA, half)
+	tween.tween_property(row, ^"modulate:a", 1.0, half)
 
 
 ## Показать всё сразу (пропуск касанием или конец появления)
@@ -169,10 +207,10 @@ func _finish_reveal() -> void:
 	revealing = false
 	if _reveal_tween != null:
 		_reveal_tween.kill()
-	for row: Label in rows:
-		row.modulate = RECORD_COLOR if row in _record_rows else Color.WHITE
-	if not _record_rows.is_empty():
-		_play_record_sound()
+	for row: Control in rows:
+		row.modulate.a = 1.0
+	if not record_rows.is_empty():
+		_celebrate()
 	_set_buttons_shown(true)
 	_next_button.grab_focus()
 
