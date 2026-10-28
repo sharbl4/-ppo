@@ -4,8 +4,9 @@ extends Node
 ## Звук — файл assets/sounds/sfx/<имя>.wav (или .ogg): настоящий звук подставляется
 ## заменой файла, код не меняется. Список звуков — в assets/sounds/README.md.
 ## Пул плееров на шине SFX; одинаковых звуков одновременно не больше MAX_SAME.
-## Игровые звуки на паузе замирают вместе с игрой, клик кнопок UI звучит всегда.
-## Клик подключается сам ко всем кнопкам (BaseButton), которые появляются в игре.
+## Игровые звуки на паузе замирают вместе с игрой, звуки интерфейса звучат всегда.
+## Общего щелчка нет: каждая кнопка звучит сама (GameButton и его наследники),
+## test_sfx проверяет, что простых кнопок без звука в проекте не осталось.
 
 ## Звук запущен (для тестов)
 signal played(id: StringName)
@@ -43,7 +44,6 @@ func _ready() -> void:
 	ui_player.bus = &"SFX"
 	ui_player.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(ui_player)
-	get_tree().node_added.connect(_on_node_added)
 
 
 ## Выход из игры: останавливаем звуки и отпускаем загруженные файлы
@@ -130,14 +130,3 @@ func _oldest(list: Array[AudioStreamPlayer]) -> AudioStreamPlayer:
 			result = player
 	return result
 
-
-## Любая кнопка интерфейса щёлкает при нажатии (кроме компонентов со своим звуком)
-func _on_node_added(node: Node) -> void:
-	if node.is_in_group(UiTokens.OWN_SOUND_GROUP):
-		return
-	if node is BaseButton and not node.pressed.is_connected(_on_button_pressed):
-		node.pressed.connect(_on_button_pressed)
-
-
-func _on_button_pressed() -> void:
-	play(&"click")

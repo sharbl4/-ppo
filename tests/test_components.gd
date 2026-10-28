@@ -113,7 +113,7 @@ func test_button_styles() -> void:
 
 
 func test_button_sound() -> void:
-	print("Кнопка: свой звук, без общего щелчка")
+	print("Кнопка: свой звук, общего щелчка нет")
 	var button: Button = add("game_button")
 	var plain: Button = Button.new()
 	stage.add_child(plain)
@@ -123,7 +123,7 @@ func test_button_sound() -> void:
 	check(sounds == [tokens.SOUND_PRESS], "компонент: один звук ui_press (%s)" % [sounds])
 	sounds.clear()
 	plain.pressed.emit()
-	check(sounds == [&"click"], "обычная кнопка — общий щелчок")
+	check(sounds.is_empty(), "простая кнопка сама не звучит — общего щелчка нет (%s)" % [sounds])
 	button.sound = tokens.SOUND_BACK
 	sounds.clear()
 	button.pressed.emit()
