@@ -225,6 +225,23 @@ const RECORD_BLINKS: int = 3
 const RECORD_BLINK_TIME: float = 0.3
 ## Прозрачность рекорда в «тёмной» фазе мерцания
 const RECORD_BLINK_ALPHA: float = 0.35
+## HUD: отступ от краёв экрана, px; размер сердечка и иконки таймера, px
+const HUD_MARGIN: int = 8
+const HUD_HEART_SIZE: int = 18
+const HUD_ICON_SIZE: int = 18
+## Сердечко «лопается»: раздувается до HEART_POP_SCALE и гаснет; вернулось — пружиной
+const HEART_POP_SCALE: float = 1.5
+## Кольцо бонуса в последние BONUS_WARNING_SECONDS: пульс (насколько больше, раз в секунду)
+const BONUS_WARNING_SECONDS: float = 1.5
+const BONUS_PULSE_SCALE: float = 0.12
+const BONUS_PULSE_RATE: float = 3.0
+## Кнопка паузы в HUD: видимый круг и зона касания, px
+const PAUSE_BUTTON_SIZE: int = 32
+const PAUSE_BUTTON_HIT: int = 48
+## Подсказка в HUD: верх плашки, px (под таймером)
+const HINT_TOP: int = 46
+## Сенсорная кнопка в покое полупрозрачна (не закрывает героя), нажатая — целиком
+const TOUCH_IDLE_ALPHA: float = 0.7
 
 # ---------- Движение ----------
 

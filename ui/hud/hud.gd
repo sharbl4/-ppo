@@ -1,20 +1,36 @@
 extends CanvasLayer
 
-## Бонус скоро кончится: последние столько настоящих секунд отсчёт красный
-
-const BONUS_WARNING_SECONDS: float = 1.5
-const WARNING_COLOR: Color = Color(1.0, 0.3, 0.25)
+## HUD уровня в дизайн-системе: белые пилюли поверх уровня.
+## Слева сверху — сердечки (потерянное «лопается»: раздувается и гаснет, вернувшееся —
+## пружиной), счёт (звезда) и жетоны за уровень; числа прокручиваются (CounterChip).
+## Под ними — бонусы: кольцо с иконкой (сколько осталось) и обратный отсчёт; в последние
+## BONUS_WARNING_SECONDS отсчёт красный, кольцо красное и пульсирует.
+## Сверху по центру — таймер уровня (прячется настройкой), справа — кнопка паузы:
+## видно PAUSE_BUTTON_SIZE, касание ловится в PAUSE_BUTTON_HIT, при нажатии сжимается;
+## её звук — ui_open шторки паузы (metadata/sound в сцене, своего нет, чтобы не двоился).
+## «Меньше анимаций» — без прокрутки, пружин и пульса.
 
 # Сердечки по порядку: первое, второе, третье
-@onready var _hearts: Array[Node] = $Margin/VBox/Hearts.get_children()
-@onready var score_label: Label = $Margin/VBox/ScoreLabel
-# Жетоны за уровень (значок «М» и число)
-@onready var _tokens_label: Label = $Margin/VBox/Tokens/CountLabel
+var _hearts: Array[TextureRect] = []
+# Сколько сердечек было (чтобы понять, какое лопнуло)
+var _shown_lives: int = -1
+# Полная длительность бонуса, игровых секунд: для доли кольца
+var _bonus_durations: Dictionary[StringName, float] = {}
+var _pause_tween: Tween
+# Анимации сердечек: сердечко -> его твин
+var _heart_tweens: Dictionary[TextureRect, Tween] = {}
+
+@onready var _margin: MarginContainer = $Margin
+@onready var _hearts_row: HBoxContainer = %HeartsRow
+@onready var _score: CounterChip = %Score
+# Жетоны за уровень
+@onready var _tokens: CounterChip = %Tokens
 # Таймер прохождения уровня, сверху по центру
-@onready var _level_time_label: Label = $LevelTime
-# Кнопка паузы в правом верхнем углу: видно 32×32, касание ловится в 48×48
+@onready var _level_time: PanelContainer = $LevelTime
+@onready var _level_time_label: Label = %TimeText
 @onready var _pause_button: Button = $PauseButton
-# Строки бонусов (значок + обратный отсчёт): имя бонуса -> строка.
+@onready var _pause_icon: Panel = $PauseButton/Icon
+# Строки бонусов (кольцо + обратный отсчёт): имя бонуса -> строка.
 # Новый бонус: добавь строку в сцену и запись сюда
 @onready var _bonus_rows: Dictionary[StringName, Control] = {
 	&"glide": $Margin/VBox/GlideBonus,
@@ -23,20 +39,75 @@ const WARNING_COLOR: Color = Color(1.0, 0.3, 0.25)
 
 
 func _ready() -> void:
+	_layout()
 	GameState.lives_changed.connect(_on_lives_changed)
-	GameState.score_changed.connect(_on_score_changed)
-	GameState.tokens_changed.connect(_on_tokens_changed)
+	GameState.score_changed.connect(_score.set_count.bind(true))
+	GameState.tokens_changed.connect(_tokens.set_count.bind(true))
 	GameState.bonus_started.connect(_on_bonus_started)
 	GameState.bonus_ended.connect(_on_bonus_ended)
 	_pause_button.pressed.connect(GameState.pause_game)
+	_pause_button.button_down.connect(_press_pause_icon.bind(true))
+	_pause_button.button_up.connect(_press_pause_icon.bind(false))
 	Settings.changed.connect(_on_settings_changed)
 	_on_settings_changed()
 	# Сразу показываем текущие значения
 	_on_lives_changed(GameState.lives)
-	_on_score_changed(GameState.score)
-	_on_tokens_changed(GameState.level_tokens)
+	_score.set_count(GameState.score, false)
+	_tokens.set_count(GameState.level_tokens, false)
 	for id: StringName in _bonus_rows:
 		_bonus_rows[id].visible = GameState.has_bonus(id)
+		_bonus_durations[id] = GameState.get_bonus_time(id)
+
+
+## Отступы, размеры и сердечки — из токенов
+func _layout() -> void:
+	for side: StringName in [&"margin_left", &"margin_top"]:
+		_margin.add_theme_constant_override(side, UiTokens.HUD_MARGIN)
+	(_margin.get_node("VBox") as VBoxContainer).add_theme_constant_override(&"separation", UiTokens.SPACE_1)
+	(_margin.get_node("VBox/TopRow") as HBoxContainer).add_theme_constant_override(&"separation",
+			UiTokens.SPACE_1)
+	_hearts_row.add_theme_constant_override(&"separation", UiTokens.SPACE_1)
+	for i: int in GameState.MAX_LIVES:
+		var heart: TextureRect = TextureRect.new()
+		heart.texture = load(UiTokens.ICON_DIR + "heart.svg")
+		heart.custom_minimum_size = Vector2.ONE * UiTokens.HUD_HEART_SIZE
+		heart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		heart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		heart.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		heart.pivot_offset = heart.custom_minimum_size / 2.0
+		heart.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_hearts_row.add_child(heart)
+		_hearts.append(heart)
+	for row: Control in _bonus_rows.values():
+		(row.get_node("Row") as HBoxContainer).add_theme_constant_override(&"separation", UiTokens.SPACE_1)
+		var ring: Control = row.get_node("Row/Ring")
+		ring.resized.connect(UiMotion.center_pivot.bind(ring))
+	var timer_icon: TextureRect = $LevelTime/Row/Icon
+	timer_icon.texture = load(UiTokens.ICON_DIR + "timer.svg")
+	timer_icon.custom_minimum_size = Vector2.ONE * UiTokens.HUD_ICON_SIZE
+	timer_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	timer_icon.modulate = UiTokens.TEXT_MUTED
+	(_level_time.get_node("Row") as HBoxContainer).add_theme_constant_override(&"separation", UiTokens.SPACE_1)
+	_level_time.offset_top = UiTokens.HUD_MARGIN
+	# Кнопка паузы: зона касания в углу, круг — по центру зоны
+	var hit: float = UiTokens.PAUSE_BUTTON_HIT
+	_pause_button.offset_left = -hit
+	_pause_button.offset_right = 0.0
+	_pause_button.offset_top = 0.0
+	_pause_button.offset_bottom = hit
+	_pause_button.custom_minimum_size = Vector2.ONE * hit
+	var inset: float = (hit - UiTokens.PAUSE_BUTTON_SIZE) / 2.0
+	_pause_icon.position = Vector2.ONE * inset
+	_pause_icon.size = Vector2.ONE * UiTokens.PAUSE_BUTTON_SIZE
+	_pause_icon.pivot_offset = _pause_icon.size / 2.0
+	var glyph: TextureRect = _pause_icon.get_node("Glyph")
+	var glyph_inset: float = (UiTokens.PAUSE_BUTTON_SIZE - UiTokens.HUD_ICON_SIZE) / 2.0
+	glyph.offset_left = glyph_inset
+	glyph.offset_top = glyph_inset
+	glyph.offset_right = -glyph_inset
+	glyph.offset_bottom = -glyph_inset
+	glyph.modulate = UiTokens.INK
+	glyph.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 
 ## Обновляем таймер уровня и, пока бонусы идут, их отсчёт.
@@ -47,36 +118,76 @@ func _process(_delta: float) -> void:
 	for id: StringName in _bonus_rows:
 		var row: Control = _bonus_rows[id]
 		if row.visible:
-			var time_label: Label = row.get_node("TimeLabel")
-			var seconds: float = GameState.get_bonus_time(id) / Engine.time_scale
-			time_label.text = "%.1f" % seconds
-			time_label.modulate = WARNING_COLOR if seconds < BONUS_WARNING_SECONDS else Color.WHITE
+			_update_bonus(id, row)
+
+
+func _update_bonus(id: StringName, row: Control) -> void:
+	var time_label: Label = row.get_node("Row/TimeLabel")
+	var ring: ProgressRing = row.get_node("Row/Ring")
+	var left: float = GameState.get_bonus_time(id)
+	var seconds: float = left / Engine.time_scale
+	var warning: bool = seconds < UiTokens.BONUS_WARNING_SECONDS
+	time_label.text = "%.1f" % seconds
+	time_label.add_theme_color_override(&"font_color", UiTokens.DANGER if warning else UiTokens.INK)
+	ring.value = left / _bonus_durations[id] if _bonus_durations.get(id, 0.0) > 0.0 else 0.0
+	ring.tone = ProgressRing.Tone.DANGER if warning else ProgressRing.Tone.PRIMARY
+	var pulse: float = 0.0
+	if warning and not UiMotion.reduced():
+		var phase: float = Time.get_ticks_msec() / 1000.0 * UiTokens.BONUS_PULSE_RATE * TAU
+		pulse = UiTokens.BONUS_PULSE_SCALE * (0.5 + 0.5 * sin(phase))
+	ring.scale = Vector2.ONE * (1.0 + pulse)
 
 
 ## Таймер прохождения можно спрятать в настройках (сам он идёт дальше)
 func _on_settings_changed() -> void:
-	_level_time_label.visible = Settings.show_timer
+	_level_time.visible = Settings.show_timer
 
 
 func _on_lives_changed(lives: int) -> void:
-	for i in _hearts.size():
-		# Потерянные сердечки делаем тусклыми
-		if i < lives:
-			_hearts[i].modulate = Color(1, 1, 1, 1)
+	var animate: bool = _shown_lives >= 0 and not UiMotion.reduced()
+	for i: int in _hearts.size():
+		var heart: TextureRect = _hearts[i]
+		var full: bool = i < lives
+		var was_full: bool = i < _shown_lives
+		var color: Color = UiTokens.DANGER if full else UiTokens.DISABLED
+		if not animate or full == was_full:
+			heart.modulate = color
+			heart.scale = Vector2.ONE
+			continue
+		var tween: Tween = UiMotion.restart(heart, _heart_tweens.get(heart))
+		_heart_tweens[heart] = tween
+		if full:
+			# Вернулось — пружиной из маленького
+			heart.modulate = color
+			heart.scale = Vector2.ONE * UiTokens.PRESS_SCALE * UiTokens.PRESS_SCALE
+			UiMotion.spring_property(tween, heart, ^"scale", Vector2.ONE)
 		else:
-			_hearts[i].modulate = Color(1, 1, 1, 0.25)
+			# Лопнуло — раздувается и гаснет, потом серое на месте
+			tween.set_parallel(true)
+			UiMotion.ease_property(tween, heart, ^"scale", Vector2.ONE * UiTokens.HEART_POP_SCALE,
+					UiTokens.DURATION_FAST, UiTokens.EASE_APPEAR)
+			UiMotion.ease_property(tween, heart, ^"modulate:a", 0.0,
+					UiTokens.DURATION_NORMAL, UiTokens.EASE_LEAVE)
+			tween.chain().tween_callback(func() -> void:
+				heart.modulate = color
+				heart.scale = Vector2.ONE)
+	_shown_lives = lives
 
 
-func _on_score_changed(score: int) -> void:
-	score_label.text = "Счёт: %d" % score
+## Круг паузы сжимается при нажатии и пружинит обратно
+func _press_pause_icon(down: bool) -> void:
+	_pause_tween = UiMotion.restart(self, _pause_tween)
+	var target: Vector2 = Vector2.ONE * (UiTokens.PRESS_SCALE if down else 1.0)
+	if down:
+		UiMotion.ease_property(_pause_tween, _pause_icon, ^"scale", target,
+				UiTokens.DURATION_FAST, UiTokens.EASE_APPEAR)
+	else:
+		UiMotion.spring_property(_pause_tween, _pause_icon, ^"scale", target)
 
 
-func _on_tokens_changed(level_tokens: int) -> void:
-	_tokens_label.text = str(level_tokens)
-
-
-func _on_bonus_started(id: StringName, _duration: float) -> void:
+func _on_bonus_started(id: StringName, duration: float) -> void:
 	if _bonus_rows.has(id):
+		_bonus_durations[id] = maxf(duration, GameState.get_bonus_time(id))
 		_bonus_rows[id].visible = true
 
 

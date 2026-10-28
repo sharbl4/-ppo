@@ -1,166 +1,126 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://ui/hud/hud.gd" id="1_hud"]
 [ext_resource type="Script" path="res://ui/hud/debug_speed.gd" id="2_debug_speed"]
 [ext_resource type="PackedScene" path="res://ui/hud/hint_panel.tscn" id="3_hint_panel"]
+[ext_resource type="Theme" path="res://ui/theme/game_theme.tres" id="4_theme"]
+[ext_resource type="Script" path="res://ui/components/counter_chip.gd" id="5_counter"]
+[ext_resource type="Script" path="res://ui/components/progress_ring.gd" id="6_ring"]
+[ext_resource type="Texture2D" path="res://assets/ui/icons/pause.svg" id="7_pause"]
 
 [node name="HUD" type="CanvasLayer"]
 layer = 10
 script = ExtResource("1_hud")
 
 [node name="Margin" type="MarginContainer" parent="."]
-layout_mode = 3
 anchors_preset = 0
-offset_right = 40.0
-offset_bottom = 40.0
 mouse_filter = 2
-theme_override_constants/margin_left = 8
-theme_override_constants/margin_top = 8
+theme = ExtResource("4_theme")
 
 [node name="VBox" type="VBoxContainer" parent="Margin"]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 4
 
-[node name="Hearts" type="HBoxContainer" parent="Margin/VBox"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 4
-
-[node name="Heart1" type="Control" parent="Margin/VBox/Hearts"]
-custom_minimum_size = Vector2(16, 16)
+[node name="TopRow" type="HBoxContainer" parent="Margin/VBox"]
 layout_mode = 2
 mouse_filter = 2
 
-[node name="Shape" type="Polygon2D" parent="Margin/VBox/Hearts/Heart1"]
-color = Color(0.9, 0.15, 0.2, 1)
-polygon = PackedVector2Array(8, 15, 1, 8, 0, 5, 1, 2, 4, 1, 8, 4, 12, 1, 15, 2, 16, 5, 15, 8)
+[node name="Hearts" type="PanelContainer" parent="Margin/VBox/TopRow"]
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_type_variation = &"PanelChip"
 
-[node name="Heart2" type="Control" parent="Margin/VBox/Hearts"]
-custom_minimum_size = Vector2(16, 16)
+[node name="HeartsRow" type="HBoxContainer" parent="Margin/VBox/TopRow/Hearts"]
+unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
 
-[node name="Shape" type="Polygon2D" parent="Margin/VBox/Hearts/Heart2"]
-color = Color(0.9, 0.15, 0.2, 1)
-polygon = PackedVector2Array(8, 15, 1, 8, 0, 5, 1, 2, 4, 1, 8, 4, 12, 1, 15, 2, 16, 5, 15, 8)
-
-[node name="Heart3" type="Control" parent="Margin/VBox/Hearts"]
-custom_minimum_size = Vector2(16, 16)
+[node name="Score" type="PanelContainer" parent="Margin/VBox/TopRow"]
+unique_name_in_owner = true
 layout_mode = 2
-mouse_filter = 2
+script = ExtResource("5_counter")
 
-[node name="Shape" type="Polygon2D" parent="Margin/VBox/Hearts/Heart3"]
-color = Color(0.9, 0.15, 0.2, 1)
-polygon = PackedVector2Array(8, 15, 1, 8, 0, 5, 1, 2, 4, 1, 8, 4, 12, 1, 15, 2, 16, 5, 15, 8)
-
-[node name="ScoreLabel" type="Label" parent="Margin/VBox"]
+[node name="Tokens" type="PanelContainer" parent="Margin/VBox/TopRow"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 4
-text = "Счёт: 0"
+script = ExtResource("5_counter")
+icon_name = &"coins"
+icon_color = Color(0.721569, 0.52549, 0.0431373, 1)
 
-[node name="Tokens" type="HBoxContainer" parent="Margin/VBox"]
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 4
-
-[node name="Icon" type="Control" parent="Margin/VBox/Tokens"]
-custom_minimum_size = Vector2(16, 16)
-layout_mode = 2
-mouse_filter = 2
-
-[node name="Coin" type="Polygon2D" parent="Margin/VBox/Tokens/Icon"]
-position = Vector2(8, 8)
-scale = Vector2(0.66, 0.66)
-color = Color(1, 0.82, 0.1, 1)
-polygon = PackedVector2Array(12, 0, 10.392, 6, 6, 10.392, 0, 12, -6, 10.392, -10.392, 6, -12, 0, -10.392, -6, -6, -10.392, 0, -12, 6, -10.392, 10.392, -6)
-
-[node name="Inner" type="Polygon2D" parent="Margin/VBox/Tokens/Icon/Coin"]
-color = Color(0.85, 0.6, 0.05, 1)
-polygon = PackedVector2Array(8, 0, 6.928, 4, 4, 6.928, 0, 8, -4, 6.928, -6.928, 4, -8, 0, -6.928, -4, -4, -6.928, 0, -8, 4, -6.928, 6.928, -4)
-
-[node name="Letter" type="Line2D" parent="Margin/VBox/Tokens/Icon/Coin"]
-points = PackedVector2Array(-4, 4, -4, -4, 0, 1, 4, -4, 4, 4)
-width = 2.0
-default_color = Color(0.6, 0.1, 0.1, 1)
-
-[node name="CountLabel" type="Label" parent="Margin/VBox/Tokens"]
-layout_mode = 2
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 4
-text = "0"
-
-[node name="GlideBonus" type="HBoxContainer" parent="Margin/VBox"]
+[node name="GlideBonus" type="PanelContainer" parent="Margin/VBox"]
 visible = false
 layout_mode = 2
+size_flags_horizontal = 0
 mouse_filter = 2
-theme_override_constants/separation = 4
+theme_type_variation = &"PanelChip"
 
-[node name="Icon" type="Control" parent="Margin/VBox/GlideBonus"]
-custom_minimum_size = Vector2(16, 16)
-layout_mode = 2
-mouse_filter = 2
-
-[node name="Torso" type="Polygon2D" parent="Margin/VBox/GlideBonus/Icon"]
-color = Color(0.95, 0.95, 1, 1)
-polygon = PackedVector2Array(1, 10, 4, 7, 10, 7, 12, 4, 15, 4, 15, 7, 12, 11, 4, 13)
-
-[node name="Wing" type="Polygon2D" parent="Margin/VBox/GlideBonus/Icon"]
-color = Color(0.25, 0.45, 0.85, 1)
-polygon = PackedVector2Array(5, 8, 9, 8, 7, 1, 2, 0)
-
-[node name="TimeLabel" type="Label" parent="Margin/VBox/GlideBonus"]
-layout_mode = 2
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 4
-text = "6.0"
-
-[node name="CoffeeBonus" type="HBoxContainer" parent="Margin/VBox"]
-visible = false
-layout_mode = 2
-mouse_filter = 2
-theme_override_constants/separation = 4
-
-[node name="Icon" type="Control" parent="Margin/VBox/CoffeeBonus"]
-custom_minimum_size = Vector2(16, 16)
+[node name="Row" type="HBoxContainer" parent="Margin/VBox/GlideBonus"]
 layout_mode = 2
 mouse_filter = 2
 
-[node name="Cup" type="Polygon2D" parent="Margin/VBox/CoffeeBonus/Icon"]
-color = Color(0.95, 0.93, 0.88, 1)
-polygon = PackedVector2Array(3, 4, 13, 4, 11.5, 16, 4.5, 16)
-
-[node name="Sleeve" type="Polygon2D" parent="Margin/VBox/CoffeeBonus/Icon"]
-color = Color(0.55, 0.33, 0.18, 1)
-polygon = PackedVector2Array(3.5, 8, 12.5, 8, 12, 12, 4, 12)
-
-[node name="Lid" type="Polygon2D" parent="Margin/VBox/CoffeeBonus/Icon"]
-color = Color(0.35, 0.22, 0.14, 1)
-polygon = PackedVector2Array(2, 4, 14, 4, 13, 1, 3, 1)
-
-[node name="TimeLabel" type="Label" parent="Margin/VBox/CoffeeBonus"]
+[node name="Ring" type="Control" parent="Margin/VBox/GlideBonus/Row"]
 layout_mode = 2
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 4
+script = ExtResource("6_ring")
+value = 1.0
+small = true
+icon_name = &"bird"
+
+[node name="TimeLabel" type="Label" parent="Margin/VBox/GlideBonus/Row"]
+layout_mode = 2
+theme_type_variation = &"LabelBold"
 text = "5.0"
 
-[node name="LevelTime" type="Label" parent="."]
+[node name="CoffeeBonus" type="PanelContainer" parent="Margin/VBox"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 0
+mouse_filter = 2
+theme_type_variation = &"PanelChip"
+
+[node name="Row" type="HBoxContainer" parent="Margin/VBox/CoffeeBonus"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Ring" type="Control" parent="Margin/VBox/CoffeeBonus/Row"]
+layout_mode = 2
+script = ExtResource("6_ring")
+value = 1.0
+small = true
+icon_name = &"coffee"
+
+[node name="TimeLabel" type="Label" parent="Margin/VBox/CoffeeBonus/Row"]
+layout_mode = 2
+theme_type_variation = &"LabelBold"
+text = "5.0"
+
+[node name="LevelTime" type="PanelContainer" parent="."]
 anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -40.0
-offset_top = 8.0
-offset_right = 40.0
-offset_bottom = 31.0
 grow_horizontal = 2
 mouse_filter = 2
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 4
+theme = ExtResource("4_theme")
+theme_type_variation = &"PanelChip"
+
+[node name="Row" type="HBoxContainer" parent="LevelTime"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Icon" type="TextureRect" parent="LevelTime/Row"]
+layout_mode = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TimeText" type="Label" parent="LevelTime/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"LabelBold"
 text = "00:00.0"
-horizontal_alignment = 1
 
 [node name="HintPanel" parent="." instance=ExtResource("3_hint_panel")]
+theme = ExtResource("4_theme")
 
 [node name="DebugSpeed" type="Label" parent="."]
 modulate = Color(1, 1, 1, 0.6)
@@ -181,41 +141,26 @@ script = ExtResource("2_debug_speed")
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -48.0
-offset_bottom = 48.0
 grow_horizontal = 0
 focus_mode = 0
 action_mode = 0
+theme = ExtResource("4_theme")
 flat = true
+metadata/sound = &"ui_open"
 
-[node name="Icon" type="Control" parent="PauseButton"]
+[node name="Icon" type="Panel" parent="PauseButton"]
+layout_mode = 0
+mouse_filter = 2
+theme_type_variation = &"PanelChip"
+
+[node name="Glyph" type="TextureRect" parent="PauseButton/Icon"]
 layout_mode = 1
-anchors_preset = 0
-offset_left = 8.0
-offset_top = 8.0
-offset_right = 40.0
-offset_bottom = 40.0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 mouse_filter = 2
-
-[node name="Background" type="ColorRect" parent="PauseButton/Icon"]
-layout_mode = 0
-offset_right = 32.0
-offset_bottom = 32.0
-mouse_filter = 2
-color = Color(0, 0, 0, 0.35)
-
-[node name="LeftBar" type="ColorRect" parent="PauseButton/Icon"]
-layout_mode = 0
-offset_left = 10.0
-offset_top = 9.0
-offset_right = 14.0
-offset_bottom = 23.0
-mouse_filter = 2
-
-[node name="RightBar" type="ColorRect" parent="PauseButton/Icon"]
-layout_mode = 0
-offset_left = 18.0
-offset_top = 9.0
-offset_right = 22.0
-offset_bottom = 23.0
-mouse_filter = 2
+texture = ExtResource("7_pause")
+expand_mode = 1
+stretch_mode = 5
