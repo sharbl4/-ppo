@@ -97,6 +97,19 @@ func duplicate_level(level_id: String) -> LevelData:
 	return copy if save_level(copy) else null
 
 
+## Импортировать уровень как новый локальный черновик (без чужой отметки прохождения)
+func import_level(source: LevelData) -> LevelData:
+	if source == null or not _can_use_district(source.district) \
+			or list_levels().size() >= MAX_LEVELS:
+		return null
+	var imported: LevelData = source.duplicate_level()
+	imported.id = _new_id()
+	imported.created = _timestamp()
+	imported.modified = imported.created
+	imported.verified = false
+	return imported if save_level(imported) else null
+
+
 ## Удалить уровень вместе с временными файлами и резервной копией
 func delete_level(level_id: String) -> bool:
 	if not _valid_id(level_id):

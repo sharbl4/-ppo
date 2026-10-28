@@ -8,6 +8,7 @@ const EDITOR_SCENE: String = "res://ui/editor/editor_screen.tscn"
 
 @onready var header: ScreenHeader = %Header
 @onready var create_button: GameButton = %CreateButton
+@onready var import_button: GameButton = %ImportButton
 @onready var list: VBoxContainer = %LevelList
 @onready var empty_state: Label = %EmptyState
 @onready var detail_title: Label = %DetailTitle
@@ -23,6 +24,7 @@ var _districts: Array[String] = []
 func _ready() -> void:
 	header.back_pressed.connect(go_back)
 	create_button.pressed.connect(_show_create_sheet)
+	import_button.pressed.connect(_show_import_sheet)
 	_build_actions()
 	_refresh_list()
 	_refresh_details()
@@ -38,6 +40,8 @@ func _build_actions() -> void:
 			GameButton.Variant.SECONDARY))
 	actions.add_child(_make_button("Удалить", &"trash-2", _delete_selected,
 			GameButton.Variant.DANGER))
+	actions.add_child(_make_button("Код уровня", &"info", _share_selected,
+			GameButton.Variant.SECONDARY))
 
 
 func _refresh_list() -> void:
@@ -161,6 +165,66 @@ func _edit_selected() -> void:
 		_refresh_list()
 		return
 	GameState.go_to_scene(EDITOR_SCENE)
+
+
+func _share_selected() -> void:
+	var data: LevelData = LevelEditorRuntime.repository.load_level(selected_id)
+	if data == null:
+		return
+	var code: String = LevelEditorRuntime.encode_share_code(data)
+	if code.is_empty():
+		Toast.show_message(self, "Уровень слишком велик для кода обмена", &"info")
+		return
+	var sheet: Sheet = Sheet.new()
+	sheet.title = "Код уровня"
+	sheet.max_share = 0.8
+	var note: Label = Label.new()
+	note.text = "Передай эту строку другу. Код содержит только данные уровня."
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sheet.body.add_child(note)
+	var code_text: TextEdit = TextEdit.new()
+	code_text.text = code
+	code_text.editable = false
+	code_text.selecting_enabled = true
+	code_text.custom_minimum_size.y = UiTokens.SPACE_7 * 2
+	sheet.body.add_child(code_text)
+	var copy: GameButton = _make_button("Скопировать", &"layers", func() -> void:
+		DisplayServer.clipboard_set(code)
+		Toast.show_message(self, "Код скопирован", &"check"))
+	sheet.body.add_child(copy)
+	sheet.open(self)
+
+
+func _show_import_sheet() -> void:
+	var sheet: Sheet = Sheet.new()
+	sheet.title = "Импорт уровня"
+	sheet.max_share = 0.8
+	var note: Label = Label.new()
+	note.text = "Вставь код уровня. Для закрытых локаций потребуется покупка."
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sheet.body.add_child(note)
+	var code_text: TextEdit = TextEdit.new()
+	code_text.placeholder_text = "OMSK1.…"
+	code_text.custom_minimum_size.y = UiTokens.SPACE_7 * 2
+	sheet.body.add_child(code_text)
+	var import_button: GameButton = _make_button("Импортировать", &"check",
+		func() -> void: _import_code(code_text.text, sheet))
+	sheet.body.add_child(import_button)
+	sheet.open(self)
+	code_text.grab_focus()
+
+
+func _import_code(code: String, sheet: Sheet) -> void:
+	var imported: LevelData = LevelEditorRuntime.import_share_code(code)
+	if imported == null:
+		var text: String = "Код не принят"
+		if not LevelEditorRuntime.last_import_issues.is_empty():
+			text = LevelEditorRuntime.last_import_issues[0].text
+		Toast.show_message(self, text, &"info")
+		return
+	selected_id = imported.id
+	sheet.close()
+	_refresh_list()
 
 
 func _play_selected() -> void:
