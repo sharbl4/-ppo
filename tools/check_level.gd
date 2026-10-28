@@ -24,6 +24,7 @@ const TRANSPORT_SCRIPT: String = "res://objects/moving_platform.gd"
 const SCOOTER_SCENE: String = "res://enemies/scooter.tscn"
 const TOURIST_SCENE: String = "res://enemies/tourist.tscn"
 const MANHOLE_SCENE: String = "res://objects/manhole.tscn"
+const HINT_ZONE_SCENE: String = "res://objects/hint_zone.tscn"
 const LEVELS_SCRIPT: String = "res://globals/levels.gd"
 
 var errors: int = 0
@@ -212,6 +213,14 @@ func check_level() -> void:
 		if is_decor and node.get_parent() != level.get_node_or_null("Decor"):
 			warning("%s — декор, положи его в папку Decor" % node.name)
 
+	# Зоны подсказок: целиком в уровне и не в земле
+	var cells: Dictionary = {}
+	for cell in ground.get_used_cells():
+		cells[cell] = true
+	for node in objects:
+		if has_scene(node, HINT_ZONE_SCENE):
+			check_hint_zone(node, cells, used, origin, tile, left, right, fall_limit)
+
 	if player == null:
 		return
 
@@ -274,9 +283,6 @@ func check_level() -> void:
 			manholes.append(node)
 
 	# Самокаты: где ездят и на что с них можно запрыгнуть
-	var cells: Dictionary = {}
-	for cell in ground.get_used_cells():
-		cells[cell] = true
 	for tourist in tourists:
 		check_tourist(tourist, climb, cells, used, origin, tile)
 	# Люки: стоят ровно над своей дырой. Закрытый люк для самоката — дорога
@@ -549,6 +555,38 @@ func check_tourist(tourist: Node, climb: float, cells: Dictionary, used: Rect2i,
 		if not is_road(cells, col, floor_row):
 			error("%s (%.0f, %.0f): ходит x %.0f..%.0f, а у x %.0f нет ровной земли (край или стена). Сдвинь его или уменьши patrol_distance" 					% [tourist.name, pos.x, pos.y, from_x, to_x, origin.x + col * tile])
 			return
+
+
+## Зона подсказки: весь прямоугольник в границах уровня, точка не в земле,
+## внутри есть воздух (иначе герой туда не попадёт), лежит в папке Hints
+func check_hint_zone(zone: Node, cells: Dictionary, used: Rect2i, origin: Vector2, tile: float,
+		left: float, right: float, fall_limit: float) -> void:
+	var pos: Vector2 = level_pos(zone)
+	var size: Vector2 = zone.size
+	var rect: Rect2 = Rect2(pos.x, pos.y - size.y, size.x, size.y)
+	var name_pos: String = "%s (%.0f, %.0f)" % [zone.name, pos.x, pos.y]
+	if zone.preset == zone.get_script().Preset.CUSTOM and zone.text.strip_edges() == "":
+		error("%s: подсказка CUSTOM без текста" % name_pos)
+	if size.x <= 0.0 or size.y <= 0.0:
+		error("%s: размер зоны %s — герой в неё не попадёт" % [name_pos, size])
+		return
+	if rect.position.x < left or rect.end.x > right or rect.end.y > fall_limit:
+		error("%s: зона x %.0f..%.0f выходит за уровень (x %.0f..%.0f)" 				% [name_pos, rect.position.x, rect.end.x, left, right])
+	# Клетки, которые задевает зона: воздух — не земля и не ниже низа земли
+	# (там герой только падает). Воздуха нет — зона под землёй
+	var from: Vector2i = Vector2i(floori((rect.position.x - origin.x) / tile), floori((rect.position.y - origin.y) / tile))
+	var to: Vector2i = Vector2i(ceili((rect.end.x - origin.x) / tile), ceili((rect.end.y - origin.y) / tile))
+	var air: int = 0
+	for cx in range(from.x, to.x):
+		for cy in range(from.y, to.y):
+			if cy < used.end.y and not cells.has(Vector2i(cx, cy)):
+				air += 1
+	if air == 0:
+		error("%s: зона в земле или под ней — герой туда не попадёт" % name_pos)
+	elif cells.has(Vector2i(floori((pos.x - origin.x) / tile), floori((pos.y - 1.0 - origin.y) / tile))):
+		error("%s: точка зоны (левый нижний угол) под землёй — поставь её на поверхность" % name_pos)
+	if zone.get_parent() != level.get_node_or_null("Hints"):
+		warning("%s — зона подсказки, положи её в папку Hints" % zone.name)
 
 
 ## Ряд тайлов земли под точкой pos (первая клетка вниз от неё), -1 — земли нет

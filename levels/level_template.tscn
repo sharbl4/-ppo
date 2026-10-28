@@ -86,6 +86,8 @@ tile_set = ExtResource("2_tileset")
 
 [node name="Enemies" type="Node2D" parent="."]
 
+[node name="Hints" type="Node2D" parent="."]
+
 [node name="Player" parent="." instance=ExtResource("3_player")]
 position = Vector2(48, 300)
 
