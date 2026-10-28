@@ -334,5 +334,7 @@ func test_table() -> void:
 	print("Таблица провалов")
 	var table: String = jump_script.gap_table()
 	print(table)
+	check(table.contains("| ≥ 21 | ≥ 336 |"), "транспорт начинается с 21 тайла")
+	check(table.contains("≥ 28 тайлов (448)"), "оба бонуса перестают перекрывать провал с 28 тайлов")
 	check(FileAccess.get_file_as_string(CLAUDE_MD).contains(table),
 			"в CLAUDE.md та же таблица, что считает JumpModel (иначе вставь её из вывода выше)")
