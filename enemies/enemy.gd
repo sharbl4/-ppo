@@ -3,10 +3,13 @@ extends Area2D
 
 # Общий код всех врагов: урон при касании, смерть от прыжка сверху и падение.
 # Враг пишет «extends Enemy» и описывает своё движение в move(delta).
-# Другое поведение при прыжке сверху — переписать on_stomp (так сделан самокат).
+# Другое поведение при прыжке сверху — переписать on_stomp, другую картинку гибели —
+# start_death_animation и fall (так сделан самокат: ломается пополам).
 
 ## Сколько очков за прыжок на врага
 @export var stomp_score: int = 3
+## Звук гибели (имя файла в assets/sounds/sfx)
+@export var death_sound: StringName = &"stomp"
 ## Гравитация при падении после смерти
 @export var death_gravity: float = 980.0
 ## Начальная скорость падения (минус y — сначала чуть подлетает)
@@ -60,7 +63,7 @@ func touch_player(player: Player) -> void:
 		on_side_touch(player)
 
 
-## Герой прыгнул сверху. Обычный враг погибает; самокат переписывает это
+## Герой прыгнул сверху: враг погибает
 func on_stomp(player: Player) -> void:
 	die(player)
 
@@ -81,7 +84,7 @@ func is_stomped_by(player: Player) -> bool:
 	return previous_y < last_y
 
 
-## Враг побеждён: очки, отскок героя, переворот и падение со звёздочками
+## Враг побеждён: очки, отскок героя, звёздочки и картинка гибели
 func die(player: Player) -> void:
 	dead = true
 	# Больше не задевает героя
@@ -95,23 +98,27 @@ func die(player: Player) -> void:
 			child.stop()
 
 	GameState.add_score(stomp_score)
-	Sfx.play(&"stomp")
+	Sfx.play(death_sound)
 	GameState.mark_done(&"stomp")
 	player.bounce()
 
-	# Переворачиваемся вверх ногами (scale.x не трогаем — это направление)
-	$Body.scale.y = -1.0
-	fall_velocity = Vector2(death_velocity.x * randf_range(-1.0, 1.0), death_velocity.y)
 	death_y = global_position.y
 	stars = make_stars()
 	add_child(stars)
+	start_death_animation()
+
+
+## Картинка гибели: переворачиваемся вверх ногами (scale.x не трогаем — это направление)
+func start_death_animation() -> void:
+	$Body.scale.y = -1.0
+	fall_velocity = Vector2(death_velocity.x * randf_range(-1.0, 1.0), death_velocity.y)
 
 
 ## Падение после смерти. Упал достаточно низко — удаляемся
 func fall(delta: float) -> void:
+	stars.rotation += stars_speed * delta
 	fall_velocity.y += death_gravity * delta
 	position += fall_velocity * delta
-	stars.rotation += stars_speed * delta
 	if global_position.y > death_y + death_fall_distance:
 		queue_free()
 
