@@ -155,7 +155,7 @@ const SHEET_WIDTH: int = 520
 const SHEET_MAX_HEIGHT: float = 0.85
 const SHEET_HANDLE_WIDTH: int = 40
 const SHEET_HANDLE_HEIGHT: int = 5
-## Шторку смахивают вниз: закрывается, если утащили дальше этой доли её высоты
+## Шторку смахивают к её краю экрана: закрывается, если утащили дальше этой доли её высоты
 ## или отпустили быстрее SHEET_FLING_SPEED (px/с)
 const SHEET_DISMISS_SHARE: float = 0.3
 const SHEET_FLING_SPEED: float = 600.0
