@@ -90,7 +90,7 @@ func add_static(center: Vector2, size: Vector2) -> void:
 
 func add_scene(path: String, pos: Vector2, props: Dictionary = {}) -> Node2D:
 	var node: Node2D = load(path).instantiate()
-	for key in props:
+	for key: String in props:
 		node.set(key, props[key])
 	node.position = pos
 	world.add_child(node)
@@ -102,7 +102,7 @@ func add_player(pos: Vector2) -> CharacterBody2D:
 
 
 func stop_all() -> void:
-	for player in sfx.players:
+	for player: AudioStreamPlayer in sfx.players:
 		player.stop()
 	sfx.ui_player.stop()
 
@@ -111,7 +111,7 @@ func test_files() -> void:
 	print("Файлы звуков")
 	var missing: Array[StringName] = []
 	var bad_length: Array[String] = []
-	for id in SOUNDS:
+	for id: StringName in SOUNDS:
 		var stream: AudioStream = sfx.get_stream(id)
 		if stream == null:
 			missing.append(id)
@@ -132,7 +132,7 @@ func test_buses() -> void:
 	check(AudioServer.get_bus_send(music) == &"Master" and AudioServer.get_bus_send(effects) == &"Master",
 			"обе идут в Master")
 	var all_sfx: bool = sfx.ui_player.bus == &"SFX"
-	for player in sfx.players:
+	for player: AudioStreamPlayer in sfx.players:
 		all_sfx = all_sfx and player.bus == &"SFX"
 	check(all_sfx, "звуки играют на шине SFX")
 
@@ -154,7 +154,7 @@ func test_limit_and_pitch() -> void:
 	var high: float = 0.0
 	for i in 40:
 		sfx.play(&"jump")
-		for player in sfx.players:
+		for player: AudioStreamPlayer in sfx.players:
 			if player.playing and sfx.player_ids.get(player) == &"jump":
 				low = minf(low, player.pitch_scale)
 				high = maxf(high, player.pitch_scale)
@@ -163,7 +163,7 @@ func test_limit_and_pitch() -> void:
 			"прыжок с разбросом ±5%% (%.3f..%.3f)" % [low, high])
 	sfx.play(&"fall")
 	var plain: bool = true
-	for player in sfx.players:
+	for player: AudioStreamPlayer in sfx.players:
 		if player.playing and sfx.player_ids.get(player) == &"fall":
 			plain = plain and player.pitch_scale == 1.0
 	check(plain, "редкий звук — без разброса")
@@ -175,7 +175,7 @@ func test_pause_and_buttons() -> void:
 	check(sfx.ui_player.process_mode == Node.PROCESS_MODE_ALWAYS, "плеер интерфейса работает и на паузе")
 	paused = true
 	var game_sounds_stop: bool = true
-	for player in sfx.players:
+	for player: AudioStreamPlayer in sfx.players:
 		game_sounds_stop = game_sounds_stop and not player.can_process()
 	check(game_sounds_stop, "игровые звуки на паузе замирают")
 	heard.clear()
@@ -264,7 +264,7 @@ func test_game_events() -> void:
 	await frames(1)
 
 	# Жетон, птица, кофе: герой появляется прямо на них
-	for item in [["res://objects/pickups/token.tscn", &"token"], ["res://objects/pickups/omsk_bird.tscn", &"bonus_bird"],
+	for item: Array in [["res://objects/pickups/token.tscn", &"token"], ["res://objects/pickups/omsk_bird.tscn", &"bonus_bird"],
 			["res://objects/pickups/coffee_cup.tscn", &"bonus_coffee"]]:
 		heard.clear()
 		var pickup: Node2D = add_scene(item[0], Vector2(400, 300))
@@ -287,7 +287,7 @@ func test_game_events() -> void:
 
 	# Топот по голубю и поломка самоката: герой падает сверху.
 	# Голубь без патруля: иначе он встаёт в случайную точку патруля, и герой промахнётся
-	for item in [["res://characters/enemies/pigeon/pigeon.tscn", &"stomp", {"speed_ratio": 0.0, "patrol_distance": 0.0}],
+	for item: Array in [["res://characters/enemies/pigeon/pigeon.tscn", &"stomp", {"speed_ratio": 0.0, "patrol_distance": 0.0}],
 			["res://characters/enemies/scooter/scooter.tscn", &"scooter_break", {"speed_ratio": 0.0}]]:
 		game_state.reset_lives()
 		heard.clear()

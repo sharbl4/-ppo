@@ -113,7 +113,7 @@ func test_auto_pause() -> void:
 		"приложение потеряло фокус": Node.NOTIFICATION_APPLICATION_FOCUS_OUT,
 		"окно потеряло фокус": Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT,
 	}
-	for text in events:
+	for text: String in events:
 		Input.action_press("move_right")
 		Input.action_press("jump")
 		await frames(5)
@@ -193,7 +193,7 @@ func test_menu_from_pause() -> void:
 func test_no_pause_on_game_over() -> void:
 	print("Экран проигрыша: пауза не открывается")
 	await load_level()
-	for i in game_state.MAX_LIVES:
+	for i: int in game_state.MAX_LIVES:
 		game_state.lose_life()
 	await frames(1)
 	check(paused and current_scene.get_node("GameOverScreen").visible, "экран проигрыша")

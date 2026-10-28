@@ -44,7 +44,7 @@ func _initialize() -> void:
 
 func make_png() -> void:
 	var image: Image = Image.create(8 * TILE, 4 * TILE, false, Image.FORMAT_RGBA8)
-	for cell in GROUND:
+	for cell: Vector2i in GROUND:
 		draw_ground(image, cell, GROUND[cell])
 	draw_wall(image, WALL)
 	for i in PLATFORMS.size():
@@ -120,14 +120,14 @@ func make_tileset() -> void:
 		"T": TileSet.CELL_NEIGHBOR_TOP_SIDE, "R": TileSet.CELL_NEIGHBOR_RIGHT_SIDE,
 		"B": TileSet.CELL_NEIGHBOR_BOTTOM_SIDE, "L": TileSet.CELL_NEIGHBOR_LEFT_SIDE,
 	}
-	for cell in GROUND:
+	for cell: Vector2i in GROUND:
 		source.create_tile(cell)
 		var data: TileData = source.get_tile_data(cell, 0)
 		data.add_collision_polygon(0)
 		data.set_collision_polygon_points(0, 0, full)
 		data.terrain_set = 0
 		data.terrain = 0
-		for side in GROUND[cell]:
+		for side: String in GROUND[cell]:
 			data.set_terrain_peering_bit(neighbors[side], 0)
 
 	source.create_tile(WALL)
@@ -137,7 +137,7 @@ func make_tileset() -> void:
 
 	# Платформа: коллизия по верхним 6 пикселям, только сверху (one way)
 	var top: PackedVector2Array = [Vector2(-half, -half), Vector2(half, -half), Vector2(half, -half + 6), Vector2(-half, -half + 6)]
-	for cell in PLATFORMS:
+	for cell: Vector2i in PLATFORMS:
 		source.create_tile(cell)
 		var data: TileData = source.get_tile_data(cell, 0)
 		data.add_collision_polygon(0)

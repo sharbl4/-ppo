@@ -95,7 +95,7 @@ func set_sfx_volume(value: float) -> void:
 
 ## Все настройки — по умолчанию (на диск не пишет)
 func reset_to_defaults() -> void:
-	for key in SPECS:
+	for key: String in SPECS:
 		set(SPECS[key][0], SPECS[key][1])
 	apply()
 
@@ -122,7 +122,7 @@ func can_vibrate() -> bool:
 ## Читаем раздел настроек. Чего нет или что испорчено — по умолчанию
 func _on_save_loaded() -> void:
 	var saved: Dictionary = SaveStore.get_dictionary(SAVE_KEY)
-	for key in SPECS:
+	for key: String in SPECS:
 		set(SPECS[key][0], _checked(key, saved.get(key)))
 	apply()
 
@@ -130,7 +130,7 @@ func _on_save_loaded() -> void:
 ## Пишем настройки поверх старого раздела: незнакомые ключи не теряем
 func _on_save_saving() -> void:
 	var saved: Dictionary = SaveStore.get_dictionary(SAVE_KEY)
-	for key in SPECS:
+	for key: String in SPECS:
 		saved[key] = get_value(key)
 	SaveStore.data[SAVE_KEY] = saved
 

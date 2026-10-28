@@ -46,7 +46,7 @@ func _ready() -> void:
 
 ## Выход из игры: останавливаем звуки и отпускаем загруженные файлы
 func _exit_tree() -> void:
-	for player in players:
+	for player: AudioStreamPlayer in players:
 		player.stop()
 		player.stream = null
 	ui_player.stop()
@@ -80,7 +80,7 @@ func play(id: StringName) -> void:
 func pick_player(id: StringName) -> AudioStreamPlayer:
 	var same: Array[AudioStreamPlayer] = []
 	var free: AudioStreamPlayer = null
-	for player in players:
+	for player: AudioStreamPlayer in players:
 		if player.playing:
 			if player_ids.get(player) == id:
 				same.append(player)
@@ -96,7 +96,7 @@ func pick_player(id: StringName) -> AudioStreamPlayer:
 ## Плеер, который играет дольше всех
 func oldest(list: Array[AudioStreamPlayer]) -> AudioStreamPlayer:
 	var result: AudioStreamPlayer = list[0]
-	for player in list:
+	for player: AudioStreamPlayer in list:
 		if player.get_playback_position() > result.get_playback_position():
 			result = player
 	return result
@@ -105,7 +105,7 @@ func oldest(list: Array[AudioStreamPlayer]) -> AudioStreamPlayer:
 ## Сколько сейчас звучит звуков с этим именем
 func count_playing(id: StringName) -> int:
 	var count: int = 0
-	for player in players:
+	for player: AudioStreamPlayer in players:
 		if player.playing and player_ids.get(player) == id:
 			count += 1
 	if ui_player.playing and id in UI_SOUNDS:
@@ -118,7 +118,7 @@ func get_stream(id: StringName) -> AudioStream:
 	if streams.has(id):
 		return streams[id]
 	var stream: AudioStream = null
-	for extension in ["wav", "ogg"]:
+	for extension: String in ["wav", "ogg"]:
 		var path: String = SFX_DIR + id + "." + extension
 		if ResourceLoader.exists(path):
 			stream = load(path)

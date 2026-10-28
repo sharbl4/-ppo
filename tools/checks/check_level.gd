@@ -92,7 +92,7 @@ func placed_objects() -> Array[Node]:
 	var stack: Array[Node] = [level]
 	while not stack.is_empty():
 		var node: Node = stack.pop_back()
-		for child in node.get_children():
+		for child: Node in node.get_children():
 			if child.scene_file_path != "":
 				result.append(child)
 			else:
@@ -170,7 +170,7 @@ func check_level() -> void:
 	var objects: Array[Node] = placed_objects()
 	var player: Node = null
 	var finishes: Array[Node] = []
-	for node in objects:
+	for node: Node in objects:
 		if has_scene(node, PLAYER_SCENE):
 			player = node
 		elif has_script(node, FINISH_SCRIPT):
@@ -179,7 +179,7 @@ func check_level() -> void:
 		error("нет героя (старта)")
 	if finishes.is_empty():
 		error("нет финиша")
-	for finish in finishes:
+	for finish: Node in finishes:
 		check_next_level(finish)
 
 	var ground: TileMapLayer = level.get_node_or_null("Ground")
@@ -201,7 +201,7 @@ func check_level() -> void:
 	print("  Земля: x %.0f..%.0f, падение ниже y %.0f" % [left, right, fall_limit])
 
 	# Объекты вне уровня и не в папках
-	for node in objects:
+	for node: Node in objects:
 		var pos: Vector2 = level_pos(node)
 		if pos.x < left or pos.x > right or pos.y > fall_limit:
 			error("%s (%.0f, %.0f) вне границ уровня" % [node.name, pos.x, pos.y])
@@ -216,9 +216,9 @@ func check_level() -> void:
 
 	# Зоны подсказок: целиком в уровне и не в земле
 	var cells: Dictionary = {}
-	for cell in ground.get_used_cells():
+	for cell: Vector2i in ground.get_used_cells():
 		cells[cell] = true
-	for node in objects:
+	for node: Node in objects:
 		if has_scene(node, HINT_ZONE_SCENE):
 			check_hint_zone(node, cells, used, origin, tile, left, right, fall_limit)
 
@@ -247,7 +247,7 @@ func check_level() -> void:
 
 	# Верхний тайл в каждом столбце
 	var top_of: Dictionary = {}
-	for cell in ground.get_used_cells():
+	for cell: Vector2i in ground.get_used_cells():
 		if not top_of.has(cell.x) or cell.y < top_of[cell.x]:
 			top_of[cell.x] = cell.y
 
@@ -270,7 +270,7 @@ func check_level() -> void:
 	var pigeons: Array[Node] = []
 	var manholes: Array[Node] = []
 	var tourists: Array[Node] = []
-	for node in objects:
+	for node: Node in objects:
 		if has_scene(node, CUP_SCENE):
 			cups.append(node)
 		elif has_scene(node, BIRD_SCENE):
@@ -287,13 +287,13 @@ func check_level() -> void:
 			manholes.append(node)
 
 	# Туристы: весь путь по ровной земле
-	for tourist in tourists:
+	for tourist: Node in tourists:
 		check_tourist(tourist, climb, cells, used, origin, tile)
 	# Люки: стоят ровно над своей дырой. Закрытый люк для самоката — дорога
 	var manhole_min: int = manhole_min_tiles(player, width, tile)
 	if not manholes.is_empty():
 		print("  Люк: бегущий герой точно падает в дыру от %d тайл." % manhole_min)
-	for manhole in manholes:
+	for manhole: Node in manholes:
 		check_manhole(manhole, gaps, top_of, cells, origin, tile, manhole_min)
 	# Наземные враги (самокат, голубь): где ездят и на что с отскока от них можно запрыгнуть
 	var bounce: float = jump_height(player, player.stomp_bounce_high, false)
@@ -301,14 +301,14 @@ func check_level() -> void:
 	# При скорости 120 это 4 тайла, при 192 — 6
 	var rise_time: float = -player.stomp_bounce_high / player.gravity
 	var side_tiles: int = ceili((speed * rise_time + tile) / tile)
-	for scooter in scooters:
+	for scooter: Node in scooters:
 		check_scooter(scooter, cells, used, origin, tile, bounce, side_tiles)
-	for pigeon in pigeons:
+	for pigeon: Node in pigeons:
 		check_pigeon(pigeon, cells, used, origin, tile, bounce, side_tiles)
-	for t in transports:
+	for t: Node in transports:
 		check_transport(t, ground, origin, tile, speed)
 
-	for gap in gaps:
+	for gap: Vector2i in gaps:
 		var gap_left: float = origin.x + gap.x * tile
 		var gap_right: float = origin.x + gap.y * tile
 		var w: float = gap_right - gap_left
@@ -325,12 +325,12 @@ func check_level() -> void:
 
 		# Какие бонусы могут быть активны у края
 		var coffee_near: bool = false
-		for cup in cups:
+		for cup: Node in cups:
 			var d: float = gap_left - level_pos(cup).x
 			if d >= 0.0 and d <= fast * COFFEE_RULE_TIME:
 				coffee_near = true
 		var bird_near: bool = false
-		for bird in birds:
+		for bird: Node in birds:
 			var d: float = gap_left - level_pos(bird).x
 			var bird_speed: float = fast if coffee_near else speed
 			if d >= 0.0 and d <= bird_speed * bird.duration:
@@ -354,7 +354,7 @@ func check_level() -> void:
 
 		# Транспорт над провалом: его путь закрывает провал (остаток — обычный прыжок)
 		var bridged: bool = false
-		for t in transports:
+		for t: Node in transports:
 			var pos: Vector2 = level_pos(t)
 			var offset: Vector2 = t.offset
 			var half: float = t.get_node("CollisionShape2D").shape.size.x / 2.0
@@ -506,7 +506,7 @@ func check_manhole(manhole: Node, gaps: Array[Vector2i], top_of: Dictionary,
 	var col: int = int(col_f)
 	var row: int = int(row_f)
 	var gap: Vector2i = Vector2i(-1, -1)
-	for g in gaps:
+	for g: Vector2i in gaps:
 		if g.x <= col and col < g.y:
 			gap = g
 	if gap.x == -1:
@@ -541,7 +541,7 @@ func check_transport(transport: Node, ground: TileMapLayer, origin: Vector2, til
 	var top_left: Vector2 = pos + shape_node.position - size / 2.0
 	var swept: Rect2 = Rect2(top_left + Vector2(minf(0.0, offset.x), minf(0.0, offset.y)),
 			size + offset.abs()).grow(-0.5)
-	for cell in ground.get_used_cells():
+	for cell: Vector2i in ground.get_used_cells():
 		var cell_rect: Rect2 = Rect2(origin + Vector2(cell) * tile, Vector2(tile, tile))
 		if swept.intersects(cell_rect):
 			error("%s (%.0f, %.0f): на пути x %.0f..%.0f въезжает в землю (клетка x %.0f, y %.0f). Длина %.0f px — сдвинь старт или уменьши offset" \

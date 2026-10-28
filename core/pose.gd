@@ -34,7 +34,7 @@ func _ready() -> void:
 	base_position = position
 	var has_frames: bool = false
 	if sprite.sprite_frames != null:
-		for anim in sprite.sprite_frames.get_animation_names():
+		for anim: String in sprite.sprite_frames.get_animation_names():
 			if sprite.sprite_frames.get_frame_count(anim) > 0:
 				has_frames = true
 	sprite.visible = has_frames

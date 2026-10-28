@@ -63,12 +63,12 @@ func run() -> void:
 	quit(1 if failed > 0 else 0)
 
 
-func check(ok: bool, text: String) -> void:
+func check(ok: bool, message: String) -> void:
 	if ok:
-		print("  ок: ", text)
+		print("  ок: ", message)
 	else:
 		failed += 1
-		print("  ПРОВАЛ: ", text)
+		print("  ПРОВАЛ: ", message)
 
 
 func frames(count: int) -> void:
@@ -141,14 +141,14 @@ func wait_reveal() -> void:
 
 
 func rows_shown() -> bool:
-	for row in current_scene.get("rows"):
+	for row: Label in current_scene.get("rows"):
 		if row.modulate.a < 1.0:
 			return false
 	return true
 
 
 func buttons_shown() -> bool:
-	for name in ["NextButton", "RestartButton", "MenuButton"]:
+	for name: String in ["NextButton", "RestartButton", "MenuButton"]:
 		if button(name).disabled:
 			return false
 	return current_scene.get_node("Center/VBox/Buttons").modulate.a == 1.0
@@ -187,7 +187,7 @@ func test_next_from_list() -> void:
 	var levels: GDScript = load("res://core/levels.gd")
 	var list: Array = levels.LIST
 	var mains: Array = []
-	for level in list:
+	for level: Dictionary in list:
 		if level["kind"] == "main":
 			mains.append(level["path"])
 	var in_order: bool = true
@@ -279,7 +279,7 @@ func test_skip() -> void:
 
 func test_record_pulse() -> void:
 	print("Рекорд мерцает, с «меньше вспышек» — нет")
-	for reduce in [false, true]:
+	for reduce: bool in [false, true]:
 		settings.set_value("reduce_flashes", reduce)
 		progress.records = {}
 		game_state.reset_game()
@@ -292,7 +292,7 @@ func test_record_pulse() -> void:
 				colors.append(label.modulate)
 		var gold: Color = Color(1.0, 0.85, 0.3)
 		var always_gold: bool = not colors.is_empty()
-		for color in colors:
+		for color: Color in colors:
 			if not color.is_equal_approx(gold):
 				always_gold = false
 		if reduce:
@@ -376,7 +376,7 @@ func test_bonus_level() -> void:
 func test_menu_and_back() -> void:
 	print("«В меню», Escape и «назад»")
 	game_state.last_level_path = SANDBOX
-	for way in ["кнопка «В меню»", "Escape", "«назад» телефона"]:
+	for way: String in ["кнопка «В меню»", "Escape", "«назад» телефона"]:
 		change_scene_to_file(LEVEL_COMPLETE)
 		await wait_scene("LevelComplete")
 		match way:

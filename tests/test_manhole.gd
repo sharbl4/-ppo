@@ -36,7 +36,7 @@ func run() -> void:
 	await test_cycle()
 	await test_stand_and_fall()
 	await test_no_close_on_player()
-	for width in [3, 4]:
+	for width: int in [3, 4]:
 		await test_run_into_hole(width)
 
 	print("Итого провалов: ", failed)
@@ -165,7 +165,7 @@ func test_run_into_hole(width: int) -> void:
 	manhole.set("up_time", 0.0)
 	manhole.position = Vector2(hole_x, 320)
 	world.add_child(manhole)
-	for coffee in [false, true]:
+	for coffee: bool in [false, true]:
 		var fell: int = 0
 		for shift in 5:
 			if coffee:

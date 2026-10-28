@@ -109,7 +109,7 @@ func test_locked_run(bonuses: Array) -> void:
 	var player: CharacterBody2D = pair[0]
 	var camera: Camera2D = pair[1]
 	game_state.clear_bonuses()
-	for id in bonuses:
+	for id: StringName in bonuses:
 		game_state.add_bonus(id, 100.0)
 	# Встаём на землю
 	for i in ticks(0.5):
@@ -119,7 +119,7 @@ func test_locked_run(bonuses: Array) -> void:
 	var worst_dy: float = 0.0
 	var jumps: int = 0
 	var highest: float = 0.0
-	for dir in [1.0, -1.0, 1.0]:
+	for dir: float in [1.0, -1.0, 1.0]:
 		var action: String = "move_right" if dir > 0.0 else "move_left"
 		Input.action_press(action)
 		for i in ticks(3.0):
@@ -220,7 +220,7 @@ func test_run(bonuses: Array) -> float:
 	var player: CharacterBody2D = pair[0]
 	var camera: Camera2D = pair[1]
 	game_state.clear_bonuses()
-	for id in bonuses:
+	for id: StringName in bonuses:
 		game_state.add_bonus(id, 100.0)
 	await physics_frame
 	await physics_frame
@@ -232,7 +232,7 @@ func test_run(bonuses: Array) -> float:
 	var worst_step: float = 0.0
 	var on_the_run: float = 0.0
 	var last_center: Vector2 = camera.get_screen_center_position()
-	for dir in [1.0, -1.0, 1.0]:
+	for dir: float in [1.0, -1.0, 1.0]:
 		var action: String = "move_right" if dir > 0.0 else "move_left"
 		Input.action_press(action)
 		for i in ticks(3.0):

@@ -48,7 +48,7 @@ func move(_delta: float) -> void:
 
 ## Проверяем каждый кадр, чтобы урон прошёл и после неуязвимости
 func check_player_touch() -> void:
-	for other in get_overlapping_bodies():
+	for other: Node2D in get_overlapping_bodies():
 		if other is Player:
 			touch_player(other)
 
@@ -93,7 +93,7 @@ func die(player: Player) -> void:
 	# Останавливаем всё, что могло двигать врага
 	if move_tween != null:
 		move_tween.kill()
-	for child in get_children():
+	for child: Node in get_children():
 		if child is Timer:
 			child.stop()
 

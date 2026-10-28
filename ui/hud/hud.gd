@@ -34,7 +34,7 @@ func _ready() -> void:
 	_on_lives_changed(GameState.lives)
 	_on_score_changed(GameState.score)
 	_on_tokens_changed(GameState.level_tokens)
-	for id in bonus_rows:
+	for id: StringName in bonus_rows:
 		bonus_rows[id].visible = GameState.has_bonus(id)
 
 
@@ -43,7 +43,7 @@ func _ready() -> void:
 ## при ускоренной игре (time_scale > 1) их меньше
 func _process(_delta: float) -> void:
 	level_time_label.text = GameState.format_time(GameState.level_time)
-	for id in bonus_rows:
+	for id: StringName in bonus_rows:
 		var row: Control = bonus_rows[id]
 		if row.visible:
 			var time_label: Label = row.get_node("TimeLabel")

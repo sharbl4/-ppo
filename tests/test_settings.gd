@@ -76,7 +76,7 @@ func read_save() -> Dictionary:
 
 ## Все настройки — как по умолчанию, кроме перечисленных в except
 func all_default(except: Array) -> bool:
-	for key in settings.SPECS:
+	for key: String in settings.SPECS:
 		if key in except:
 			continue
 		if settings.get_value(key) != settings.SPECS[key][1]:
@@ -131,13 +131,13 @@ func test_round_trip() -> void:
 		"contrast": 1.15, "touch_scale": 1.3, "touch_opacity": 0.55, "left_handed": true,
 		"vibration": false, "show_timer": false, "reduce_flashes": true,
 	}
-	for key in values:
+	for key: String in values:
 		settings.set_value(key, values[key])
 	save_store.save()
 	forget_settings()
 	save_store.reload()
 	var same: bool = true
-	for key in values:
+	for key: String in values:
 		var value: Variant = settings.get_value(key)
 		if value is float:
 			same = same and is_equal_approx(value, values[key])
@@ -152,7 +152,7 @@ func test_round_trip() -> void:
 
 ## Сбросить настройки в памяти (не на диске), чтобы проверить чтение
 func forget_settings() -> void:
-	for key in settings.SPECS:
+	for key: String in settings.SPECS:
 		settings.set(settings.SPECS[key][0], settings.SPECS[key][1])
 
 

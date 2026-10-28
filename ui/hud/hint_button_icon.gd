@@ -32,6 +32,6 @@ func _draw() -> void:
 	if pressed:
 		draw_arc(Vector2(SIZE, SIZE) / 2.0, SIZE / 2.0 - 0.5, 0.0, TAU, 24, Color.WHITE, 1.0)
 	var points: PackedVector2Array = PackedVector2Array()
-	for point in ARROWS[action]:
+	for point: Vector2 in ARROWS[action]:
 		points.append(point * scale_to_icon)
 	draw_colored_polygon(points, Color(1.0, 1.0, 1.0, 0.7))
