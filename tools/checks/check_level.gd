@@ -1,11 +1,11 @@
 extends SceneTree
 
-# Проверка уровня. Запуск (одна команда, см. CLAUDE.md):
-#   timeout 90 <godot> --headless --path . -s tools/checks/check_level.gd -- res://levels/sandbox/level_sandbox.tscn [1.4]
-# Второе число — скорость игры (game_speed), по умолчанию — как в GameState.
-# Печатает ОШИБКИ и ПРЕДУПРЕЖДЕНИЯ. Код выхода 1, если есть ошибки.
-# Уровень загружается, но не запускается: объекты не двигаются.
-# Объекты узнаём по пути их сцены (class_name в -s скриптах не используем).
+## Проверка уровня. Запуск (одна команда, см. CLAUDE.md):
+##   timeout 90 <godot> --headless --path . -s tools/checks/check_level.gd -- res://levels/sandbox/level_sandbox.tscn [1.4]
+## Второе число — скорость игры (game_speed), по умолчанию — как в GameState.
+## Печатает ОШИБКИ и ПРЕДУПРЕЖДЕНИЯ. Код выхода 1, если есть ошибки.
+## Уровень загружается, но не запускается: объекты не двигаются.
+## Объекты узнаём по пути их сцены (class_name в -s скриптах не используем).
 
 const COFFEE_RULE_TIME: float = 6.0  # правило уровней: ~6 с бега с кофе
 const MARGIN: float = 16.0           # запас: 1 тайл

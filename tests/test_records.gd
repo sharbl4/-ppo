@@ -1,11 +1,11 @@
 extends SceneTree
 
-# Тест таймера прохождения и рекордов. Запуск:
-#   timeout 90 <godot> --headless --path . -s tests/test_records.gd [-- 1.4]
-# Число после «--» — скорость игры (game_speed), по умолчанию — как в GameState.
-# Код выхода 0 — всё хорошо, 1 — что-то сломалось (смотри строки «ПРОВАЛ»).
-# class_name проекта здесь не используем (см. CLAUDE.md), только сцены и get().
-# Сохранение пишется в отдельный файл, настоящее не трогаем.
+## Тест таймера прохождения и рекордов. Запуск:
+##   timeout 90 <godot> --headless --path . -s tests/test_records.gd [-- 1.4]
+## Число после «--» — скорость игры (game_speed), по умолчанию — как в GameState.
+## Код выхода 0 — всё хорошо, 1 — что-то сломалось (смотри строки «ПРОВАЛ»).
+## class_name проекта здесь не используем (см. CLAUDE.md), только сцены и get().
+## Сохранение пишется в отдельный файл, настоящее не трогаем.
 
 const LEVEL: String = "res://levels/sandbox/level_sandbox.tscn"
 const SAVE: String = "user://test_records_save.json"

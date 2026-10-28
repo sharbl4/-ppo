@@ -1,11 +1,11 @@
 extends SceneTree
 
-# Одноразовый генератор тайлов-заглушек. Запуск в два шага (см. CLAUDE.md):
-#   1) ... -s tools/generators/make_tiles.gd -- png      — рисует assets/sprites/tiles/tiles.png
-#   2) ... --editor --quit                     — Godot импортирует картинку
-#   3) ... -s tools/generators/make_tiles.gd -- tileset  — собирает levels/tiles/tileset.tres
-# ВНИМАНИЕ: шаг 3 перезаписывает TileSet. После ручных правок TileSet в редакторе
-# его не запускать. Чтобы заменить графику, достаточно заменить tiles.png.
+## Одноразовый генератор тайлов-заглушек. Запуск в два шага (см. CLAUDE.md):
+##   1) ... -s tools/generators/make_tiles.gd -- png      — рисует assets/sprites/tiles/tiles.png
+##   2) ... --editor --quit                     — Godot импортирует картинку
+##   3) ... -s tools/generators/make_tiles.gd -- tileset  — собирает levels/tiles/tileset.tres
+## ВНИМАНИЕ: шаг 3 перезаписывает TileSet. После ручных правок TileSet в редакторе
+## его не запускать. Чтобы заменить графику, достаточно заменить tiles.png.
 
 const TILE: int = 16
 const PNG_PATH: String = "res://assets/sprites/tiles/tiles.png"

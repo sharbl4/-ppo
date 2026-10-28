@@ -1,9 +1,10 @@
 @tool
 extends EditorHint
 
-# Ворона: прямоугольник полёта ±patrol_distance × ±wave_amplitude и волна внутри
+## Ворона: прямоугольник полёта ±patrol_distance × ±wave_amplitude и волна внутри
 
 
+## Рисует в редакторе волну полёта вороны
 func draw_hint() -> void:
 	var distance: float = parent_value("patrol_distance", 0.0)
 	var amplitude: float = parent_value("wave_amplitude", 0.0)

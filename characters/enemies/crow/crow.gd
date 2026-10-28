@@ -1,7 +1,7 @@
 extends Enemy
 
-# Ворона: летает туда-обратно по волнистой линии (синусоиде).
-# Прыжок сверху её побеждает (это умеет любой Enemy).
+## Ворона: летает туда-обратно по волнистой линии (синусоиде).
+## Прыжок сверху её побеждает (это умеет любой Enemy).
 
 ## Скорость полёта по горизонтали — доля от скорости героя (Tempo.HERO_SPEED)
 @export var speed_ratio: float = 0.45
@@ -47,6 +47,7 @@ func _process(_delta: float) -> void:
 	wing.scale.y = cos(time * flap_speed)
 
 
+## Летит по волне туда-обратно (Enemy зовёт каждый физический кадр)
 func move(delta: float) -> void:
 	time += delta
 	position.x += direction * speed * delta
