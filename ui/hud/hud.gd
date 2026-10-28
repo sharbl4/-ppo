@@ -17,8 +17,11 @@ var _shown_lives: int = -1
 # Полная длительность бонуса, игровых секунд: для доли кольца
 var _bonus_durations: Dictionary[StringName, float] = {}
 var _pause_tween: Tween
+var _debug_speed_base: Vector2 = Vector2.ZERO
+var _has_debug_speed_base: bool = false
 # Анимации сердечек: сердечко -> его твин
 var _heart_tweens: Dictionary[TextureRect, Tween] = {}
+var _safe_insets: Vector4 = Vector4.ZERO
 
 @onready var _margin: MarginContainer = $Margin
 @onready var _hearts_row: HBoxContainer = %HeartsRow
@@ -40,6 +43,7 @@ var _heart_tweens: Dictionary[TextureRect, Tween] = {}
 
 func _ready() -> void:
 	_layout()
+	get_viewport().size_changed.connect(_layout)
 	GameState.lives_changed.connect(_on_lives_changed)
 	GameState.score_changed.connect(_score.set_count.bind(true))
 	GameState.tokens_changed.connect(_tokens.set_count.bind(true))
@@ -61,8 +65,10 @@ func _ready() -> void:
 
 ## Отступы, размеры и сердечки — из токенов
 func _layout() -> void:
+	_safe_insets = SafeArea.viewport_insets(get_viewport())
 	for side: StringName in [&"margin_left", &"margin_top"]:
-		_margin.add_theme_constant_override(side, UiTokens.HUD_MARGIN)
+		var inset: float = _safe_insets.x if side == &"margin_left" else _safe_insets.y
+		_margin.add_theme_constant_override(side, roundi(UiTokens.HUD_MARGIN + inset))
 	(_margin.get_node("VBox") as VBoxContainer).add_theme_constant_override(&"separation", UiTokens.SPACE_1)
 	(_margin.get_node("VBox/TopRow") as HBoxContainer).add_theme_constant_override(&"separation",
 			UiTokens.SPACE_1)
@@ -88,13 +94,13 @@ func _layout() -> void:
 	timer_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	timer_icon.modulate = UiTokens.TEXT_MUTED
 	(_level_time.get_node("Row") as HBoxContainer).add_theme_constant_override(&"separation", UiTokens.SPACE_1)
-	_level_time.offset_top = UiTokens.HUD_MARGIN
+	_level_time.offset_top = UiTokens.HUD_MARGIN + _safe_insets.y
 	# Кнопка паузы: зона касания в углу, круг — по центру зоны
 	var hit: float = UiTokens.PAUSE_BUTTON_HIT
-	_pause_button.offset_left = -hit
-	_pause_button.offset_right = 0.0
-	_pause_button.offset_top = 0.0
-	_pause_button.offset_bottom = hit
+	_pause_button.offset_left = -hit - _safe_insets.z
+	_pause_button.offset_right = -_safe_insets.z
+	_pause_button.offset_top = _safe_insets.y
+	_pause_button.offset_bottom = hit + _safe_insets.y
 	_pause_button.custom_minimum_size = Vector2.ONE * hit
 	var inset: float = (hit - UiTokens.PAUSE_BUTTON_SIZE) / 2.0
 	_pause_icon.position = Vector2.ONE * inset
@@ -106,6 +112,13 @@ func _layout() -> void:
 	glyph.offset_top = glyph_inset
 	glyph.offset_right = -glyph_inset
 	glyph.offset_bottom = -glyph_inset
+	var debug_speed: Control = get_node_or_null("DebugSpeed") as Control
+	if debug_speed != null:
+		if not _has_debug_speed_base:
+			_debug_speed_base = Vector2(debug_speed.offset_right, debug_speed.offset_top)
+			_has_debug_speed_base = true
+		debug_speed.offset_right = _debug_speed_base.x - _safe_insets.z
+		debug_speed.offset_top = maxf(_debug_speed_base.y, _safe_insets.y)
 	glyph.modulate = UiTokens.INK
 	glyph.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 

@@ -31,11 +31,20 @@ static var _without_focus: Dictionary = {}
 var overlay: bool = false
 # Как «назад» работал до этого экрана — вернём, когда уйдём
 var quit_on_go_back_before: bool = true
+var _safe_margin: MarginContainer
+var _safe_area_viewport: Viewport
+var _safe_area_callback: Callable
 
 
 func _enter_tree() -> void:
 	quit_on_go_back_before = get_tree().is_quit_on_go_back()
 	get_tree().set_quit_on_go_back(false)
+	_safe_margin = get_node_or_null("Margin") as MarginContainer
+	_safe_area_viewport = get_viewport()
+	if _safe_margin != null:
+		_safe_area_callback = Callable(SafeAreaMargin, "apply").bind(_safe_margin, _safe_area_viewport)
+		_safe_area_viewport.size_changed.connect(_safe_area_callback)
+		_safe_area_callback.call()
 	apply_focus_frame(self)
 
 
@@ -58,6 +67,9 @@ func _notification(what: int) -> void:
 
 
 func _exit_tree() -> void:
+	if _safe_area_viewport != null and _safe_area_callback.is_valid() \
+			and _safe_area_viewport.size_changed.is_connected(_safe_area_callback):
+		_safe_area_viewport.size_changed.disconnect(_safe_area_callback)
 	get_tree().set_quit_on_go_back(quit_on_go_back_before)
 
 

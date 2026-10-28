@@ -41,13 +41,19 @@ var _fade_tween: Tween
 
 func _ready() -> void:
 	add_to_group("hint_panel")
-	(get_node("Center") as Control).offset_top = UiTokens.HINT_TOP
-	(get_node("Center") as Control).offset_bottom = UiTokens.HINT_TOP
+	_apply_safe_area()
+	get_viewport().size_changed.connect(_apply_safe_area)
 	label.add_theme_font_size_override("font_size", FONT_SIZE)
 	for box: HBoxContainer in [panel.get_node("Row"), left_icons, right_icons]:
 		box.add_theme_constant_override(&"separation", UiTokens.SPACE_1)
 	panel.modulate.a = 0.0
 	panel.visible = false
+
+
+func _apply_safe_area() -> void:
+	var insets: Vector4 = SafeArea.viewport_insets(get_viewport())
+	(get_node("Center") as Control).offset_top = UiTokens.HINT_TOP + insets.y
+	(get_node("Center") as Control).offset_bottom = UiTokens.HINT_TOP + insets.y
 
 
 ## Показать подсказку зоны (если на плашке другая — заменить).

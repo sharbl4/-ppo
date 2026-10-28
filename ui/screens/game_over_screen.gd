@@ -16,6 +16,7 @@ var _tween: Tween
 @onready var restart_button: GameButton = %RestartButton
 @onready var menu_button: GameButton = %MenuButton
 @onready var _root: Control = $Root
+@onready var _center: Control = $Root/Center
 @onready var _backdrop: ColorRect = %Backdrop
 @onready var _card: PanelContainer = %Card
 @onready var _lines: VBoxContainer = %Lines
@@ -24,6 +25,8 @@ var _tween: Tween
 
 func _ready() -> void:
 	visible = false
+	_apply_safe_area()
+	get_viewport().size_changed.connect(_apply_safe_area)
 	_backdrop.color = UiTokens.OVERLAY
 	_lines.add_theme_constant_override(&"separation", UiTokens.SPACE_2)
 	(%Buttons as HBoxContainer).add_theme_constant_override(&"separation", UiTokens.SPACE_3)
@@ -34,6 +37,14 @@ func _ready() -> void:
 	GameState.game_over.connect(_on_game_over)
 	restart_button.pressed.connect(_on_restart_pressed)
 	menu_button.pressed.connect(_on_menu_pressed)
+
+
+func _apply_safe_area() -> void:
+	var insets: Vector4 = SafeArea.viewport_insets(get_viewport())
+	_center.offset_left = insets.x
+	_center.offset_top = insets.y
+	_center.offset_right = -insets.z
+	_center.offset_bottom = -insets.w
 
 
 ## Рамка фокуса — только после клавиатуры (общая логика в MenuScreen)

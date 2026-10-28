@@ -125,10 +125,12 @@ func focus_target() -> Control:
 
 ## Высота шторки: по содержимому, но не выше max_share экрана (fixed_height — ровно max_share)
 func sheet_height() -> float:
+	var insets: Vector4 = SafeArea.viewport_insets(get_viewport())
+	var safe_height: float = maxf(size.y - insets.y - insets.w, 0.0)
 	if fixed_height:
-		return size.y * max_share
+		return safe_height * max_share
 	var wanted: float = _panel.get_combined_minimum_size().y + body.get_combined_minimum_size().y
-	return minf(wanted, size.y * max_share)
+	return minf(wanted, safe_height * max_share)
 
 
 ## Порядок частей по направлению: ручка — у края, который смотрит в экран
@@ -178,7 +180,9 @@ func _animate_out(parallel: Tween) -> void:
 func _layout() -> void:
 	if _panel == null:
 		return
-	_panel.size = Vector2(minf(UiTokens.SHEET_WIDTH, size.x), sheet_height())
+	var insets: Vector4 = SafeArea.viewport_insets(get_viewport())
+	var safe_width: float = maxf(size.x - insets.x - insets.z, 0.0)
+	_panel.size = Vector2(minf(UiTokens.SHEET_WIDTH, safe_width), sheet_height())
 	_place()
 
 
@@ -186,8 +190,11 @@ func _layout() -> void:
 func _place() -> void:
 	if _panel == null:
 		return
-	var y: float = -_drop if edge == Edge.TOP else size.y - _panel.size.y + _drop
-	_panel.position = Vector2((size.x - _panel.size.x) / 2.0, y)
+	var insets: Vector4 = SafeArea.viewport_insets(get_viewport())
+	var safe_height: float = maxf(size.y - insets.y - insets.w, 0.0)
+	var y: float = insets.y - _drop if edge == Edge.TOP \
+			else size.y - insets.w - _panel.size.y + _drop
+	_panel.position = Vector2(insets.x + (size.x - insets.x - insets.z - _panel.size.x) / 2.0, y)
 
 
 func _kill_drag_tween() -> void:
