@@ -398,19 +398,32 @@ func check_next_level(finish: Node) -> void:
 	var levels: GDScript = load(LEVELS_SCRIPT)
 	var next: String = finish.get("next_level")
 	var by_list: String = levels.next_in_list(level_path)
+	var index: int = levels.find(level_path)
+	if index >= 0 and levels.is_wip(index):
+		print("  Уровень в работе (wip в Levels.LIST): в обычной сборке — «в разработке»,"
+				+ " не сыграть; готов — убери флаг")
 	if next == "":
-		var target: String = levels.next_main(level_path)
-		if levels.find(level_path) < 0:
+		if index < 0:
 			print("  Следующий уровень: уровня нет в Levels.LIST — после итогов финал")
-		elif target == "":
-			print("  Следующий уровень: дальше финал (по Levels.LIST)")
+			return
+		# Уровни в работе играбельны только в отладочной сборке: следующий — для обеих
+		var keep: bool = levels.show_wip
+		levels.show_wip = true
+		var debug_target: String = levels.next_main(level_path)
+		levels.show_wip = false
+		var release_target: String = levels.next_main(level_path)
+		levels.show_wip = keep
+		if debug_target == release_target:
+			print("  Следующий уровень: %s (по Levels.LIST)" % _next_name(release_target))
 		else:
-			print("  Следующий уровень: %s (по Levels.LIST)" % target)
+			print("  Следующий уровень: в отладочной сборке %s, в обычной %s (уровни в работе"
+					% [_next_name(debug_target), _next_name(release_target)]
+					+ " пропускаются; по Levels.LIST)")
 		return
 	if not ResourceLoader.exists(next):
 		error("%s: next_level — нет такого файла: %s" % [finish.name, next])
 		return
-	if levels.find(level_path) < 0:
+	if index < 0:
 		warning("%s: next_level указан, а уровня нет в Levels.LIST — порядок не сверить" % finish.name)
 	elif next != by_list:
 		var expected: String = by_list if by_list != "" else "ничего (дальше финал)"
@@ -418,6 +431,12 @@ func check_next_level(finish: Node) -> void:
 				% [finish.name, next, expected])
 	else:
 		print("  Следующий уровень: %s (next_level совпадает с Levels.LIST — можно не указывать)" % next)
+
+
+
+## Куда ведёт финиш — для сообщений: путь или «финал»
+func _next_name(path: String) -> String:
+	return path if path != "" else "финал"
 
 
 func check_scooter(scooter: Node, cells: Dictionary, used: Rect2i, origin: Vector2,

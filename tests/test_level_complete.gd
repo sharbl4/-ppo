@@ -209,14 +209,22 @@ func test_next_from_list() -> void:
 	check(levels.next_in_list(mains[-1]) == "", "после последнего основного — пусто (финал)")
 	check(levels.next_in_list(METRO) == "" and levels.next_main(METRO) == "", "после бонусного — пусто")
 	check(levels.next_in_list(TEST_LEVEL) == "", "уровня нет в списке — пусто")
-	# По умолчанию идём только на уровни, которые уже есть на диске
+	# По умолчанию идём только на уровни, которые можно сыграть: сцена есть, а уровень
+	# в работе (wip) — только в отладочной сборке
 	var expected: String = ""
+	var release: String = ""
 	for i in range(mains.find(SANDBOX) + 1, mains.size()):
-		if ResourceLoader.exists(mains[i]):
+		var index: int = levels.find(mains[i])
+		if expected == "" and levels.is_available(index):
 			expected = mains[i]
-			break
+		if release == "" and levels.is_ready(index):
+			release = mains[i]
 	check(levels.next_main(SANDBOX) == expected,
-			"после песочницы — первый готовый основной: «%s»" % expected)
+			"после песочницы — первый доступный основной: «%s»" % expected)
+	levels.show_wip = false
+	check(levels.next_main(SANDBOX) == release,
+			"обычная сборка: уровни в работе пропускаются — «%s»" % release)
+	levels.show_wip = OS.is_debug_build()
 
 	game_state.reset_game()
 	await finish_sandbox("", 30.0, 0, 0)

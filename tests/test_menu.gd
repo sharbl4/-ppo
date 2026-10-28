@@ -197,6 +197,53 @@ func card_text(card: Node) -> String:
 	return " | ".join(texts).to_lower()
 
 
+## Первый готовый (не в работе) и не пройденный уровень; таких нет — 0
+func first_ready_not_completed() -> int:
+	var levels: GDScript = load("res://core/levels.gd")
+	for i: int in levels.LIST.size():
+		if levels.is_ready(i) and levels.is_unlocked(i) and not levels.is_completed(i):
+			return i
+	return 0
+
+
+## Уровни в работе (wip): в обычной сборке — «в разработке» и не сыграть, в отладочной —
+## играбельны с бейджем «в работе». На них экран по умолчанию не открывается
+func test_wip_levels() -> void:
+	var levels: GDScript = load("res://core/levels.gd")
+	var wip: Array[int] = []
+	for i: int in levels.LIST.size():
+		if levels.is_wip(i) and levels.exists(i):
+			wip.append(i)
+	if wip.is_empty():
+		print("  (уровней в работе со сценой нет — проверка wip пропущена)")
+		return
+	check(levels.show_wip == OS.is_debug_build(), "уровни в работе играбельны только в отладочной сборке")
+	var carousel: Control = current_scene.get_node("%Carousel")
+	var debug_ok: bool = true
+	for i: int in wip:
+		var card: Control = carousel.get_item(i)
+		if not card.get_meta(&"playable") or not "в работе" in card_text(card):
+			debug_ok = false
+	check(debug_ok, "отладочная сборка: уровни в работе играбельны, бейдж «в работе»")
+	check(not levels.is_wip(carousel.current), "экран открылся не на уровне в работе")
+	carousel.select(wip[0], false)
+	check(not current_scene.get_node("%PlayButton").disabled, "отладочная: «Играть» на уровне в работе включена")
+
+	levels.show_wip = false
+	await open("res://ui/menus/level_select.tscn", "LevelSelect")
+	carousel = current_scene.get_node("%Carousel")
+	var release_ok: bool = true
+	for i: int in wip:
+		var card: Control = carousel.get_item(i)
+		if card.get_meta(&"playable") or not "в разработке" in card_text(card) or "в работе" in card_text(card):
+			release_ok = false
+	check(release_ok, "обычная сборка: уровни в работе — «в разработке», не сыграть")
+	carousel.select(wip[0], false)
+	check(current_scene.get_node("%PlayButton").disabled, "обычная: «Играть» на уровне в работе выключена")
+	levels.show_wip = OS.is_debug_build()
+	await open("res://ui/menus/level_select.tscn", "LevelSelect")
+
+
 func test_level_select() -> void:
 	print("Выбор уровня")
 	progress.records = {}
@@ -214,6 +261,9 @@ func test_level_select() -> void:
 		if not exists and (card.get_meta(&"playable") or not "в разработке" in card_text(card)):
 			future_ok = false
 	check(future_ok, "несделанные уровни — не сыграть, «в разработке»")
+	await test_wip_levels()
+	# Экран открыт заново — карусель новая
+	carousel = current_scene.get_node("%Carousel")
 	check("бонус" in card_text(carousel.get_item(carousel.item_count() - 1)), "метро помечено бонусным")
 	carousel.select(carousel.item_count() - 1, false)
 	check(current_scene.get_node("%PlayButton").disabled, "на закрытой карточке «Играть» выключена")
@@ -234,7 +284,8 @@ func test_level_select() -> void:
 	await open(MAIN_MENU, "MainMenu")
 	await open("res://ui/menus/level_select.tscn", "LevelSelect")
 	carousel = current_scene.get_node("%Carousel")
-	check(carousel.current == 1, "песочница пройдена — открылась на следующем")
+	var start: int = first_ready_not_completed()
+	check(carousel.current == start, "песочница пройдена — открылась на первом готовом непройденном (%d)" % start)
 	carousel.select(0, false)
 	var text: String = card_text(carousel.get_item(0))
 	check("01:23.4" in text and "120" in text, "на карточке рекорд: " + text)
