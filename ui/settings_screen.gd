@@ -49,6 +49,8 @@ func build_tabs() -> void:
 
 	var game: VBoxContainer = add_tab("Игра")
 	add_toggle(game, "show_timer", "Показывать таймер")
+	add_toggle(game, "show_hints", "Показывать подсказки")
+	add_note(game, "Подсказка видна, пока ни разу не сделаешь то, чему она учит.")
 
 	var access: VBoxContainer = add_tab("Доступность")
 	add_toggle(access, "reduce_flashes", "Меньше вспышек")
@@ -63,7 +65,15 @@ func build_tabs() -> void:
 	reset_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	reset_button.pressed.connect(_on_reset_pressed)
 	data.add_child(reset_button)
-	add_note(data, "Сотрёт рекорды, жетоны и покупки. Настройки останутся.")
+	add_note(data, "Сотрёт рекорды, жетоны, покупки и пройденные подсказки. Настройки останутся.")
+	var hints_button: Button = Button.new()
+	hints_button.name = "HintsAgainButton"
+	hints_button.text = "Показать подсказки заново"
+	hints_button.custom_minimum_size = Vector2(220, 40)
+	hints_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	hints_button.pressed.connect(_on_hints_again_pressed)
+	data.add_child(hints_button)
+	add_note(data, "Подсказки снова появятся, даже если ты уже всё умеешь. Остальное не сотрётся.")
 	update_progress_label()
 
 
@@ -163,7 +173,7 @@ func save_if_changed() -> void:
 ## Сброс прогресса — только после подтверждения
 func _on_reset_pressed() -> void:
 	var dialog: ConfirmationDialog = confirm("Сбросить прогресс?",
-			"Рекорды, жетоны и покупки сотрутся.
+			"Рекорды, жетоны, покупки и пройденные подсказки сотрутся.
 Настройки останутся.", "Сбросить", _on_reset_confirmed)
 	dialog.name = "ResetDialog"
 
@@ -172,6 +182,21 @@ func _on_reset_confirmed() -> void:
 	GameState.reset_progress()
 	update_progress_label()
 	progress_label.text += "\nПрогресс сброшен."
+
+
+## «Показать подсказки заново» — тоже после подтверждения
+func _on_hints_again_pressed() -> void:
+	var dialog: ConfirmationDialog = confirm("Показать подсказки заново?",
+			"Подсказки снова появятся на уровнях.
+Рекорды, жетоны и покупки останутся.", "Показать", _on_hints_again_confirmed)
+	dialog.name = "HintsAgainDialog"
+
+
+func _on_hints_again_confirmed() -> void:
+	GameState.reset_hints()
+	update_progress_label()
+	progress_label.text += "
+Подсказки покажутся заново."
 
 
 func update_progress_label() -> void:
