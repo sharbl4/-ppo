@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3 uid="uid://tf71po8a30yg"]
+[gd_scene load_steps=9 format=3 uid="uid://tf71po8a30yg"]
 
 [ext_resource type="Script" uid="uid://b4it51ttuic0i" path="res://ui/menus/main_menu.gd" id="1_menu"]
 [ext_resource type="Theme" path="res://ui/theme/game_theme.tres" id="2_theme"]
@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://ui/components/round_button.gd" id="4_round"]
 [ext_resource type="Script" path="res://ui/components/icon_button.gd" id="5_icon"]
 [ext_resource type="Script" path="res://ui/components/wallet_chip.gd" id="6_wallet"]
+[ext_resource type="Script" path="res://ui/components/safe_area_margin.gd" id="safe_area_margin"]
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -27,6 +28,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+script = ExtResource("safe_area_margin")
 
 [node name="Layout" type="VBoxContainer" parent="Margin"]
 layout_mode = 2

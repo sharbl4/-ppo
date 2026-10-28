@@ -117,6 +117,7 @@ func _init() -> void:
 	_scroll.add_child(body)
 	_arrange()
 	resized.connect(_layout)
+	SafeArea.watch(self, _layout)
 
 
 func focus_target() -> Control:
@@ -162,7 +163,7 @@ func _animate_in(parallel: Tween) -> void:
 		UiMotion.ease_property(parallel, _panel, ^"modulate:a", 1.0,
 				UiMotion.fade_time(UiTokens.DURATION_SHEET), UiTokens.EASE_APPEAR)
 		return
-	_drop = sheet_height()
+	_drop = _hidden_drop()
 	UiMotion.ease_property(parallel, self, ^"_drop", 0.0, UiTokens.DURATION_SHEET, UiTokens.EASE_APPEAR)
 
 
@@ -173,7 +174,7 @@ func _animate_out(parallel: Tween) -> void:
 		UiMotion.ease_property(parallel, _panel, ^"modulate:a", 0.0,
 				UiMotion.fade_time(UiTokens.DURATION_SMOOTH), UiTokens.EASE_LEAVE)
 		return
-	UiMotion.ease_property(parallel, self, ^"_drop", sheet_height(), UiTokens.DURATION_SMOOTH,
+	UiMotion.ease_property(parallel, self, ^"_drop", _hidden_drop(), UiTokens.DURATION_SMOOTH,
 			UiTokens.EASE_LEAVE)
 
 
@@ -186,12 +187,17 @@ func _layout() -> void:
 	_place()
 
 
+## Насколько сдвинуть шторку, чтобы она целиком ушла за край (вместе с отступом выреза)
+func _hidden_drop() -> float:
+	var insets: Vector4 = SafeArea.viewport_insets(get_viewport())
+	return sheet_height() + (insets.y if edge == Edge.TOP else insets.w)
+
+
 ## Шторка у своего края по центру, сдвинута за край на _drop
 func _place() -> void:
 	if _panel == null:
 		return
 	var insets: Vector4 = SafeArea.viewport_insets(get_viewport())
-	var safe_height: float = maxf(size.y - insets.y - insets.w, 0.0)
 	var y: float = insets.y - _drop if edge == Edge.TOP \
 			else size.y - insets.w - _panel.size.y + _drop
 	_panel.position = Vector2(insets.x + (size.x - insets.x - insets.z - _panel.size.x) / 2.0, y)

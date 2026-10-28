@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://ui/menus/level_select.gd" id="1_screen"]
 [ext_resource type="Theme" path="res://ui/theme/game_theme.tres" id="2_theme"]
@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://ui/components/icon_button.gd" id="6_icon"]
 [ext_resource type="Script" path="res://ui/components/page_dots.gd" id="7_dots"]
 [ext_resource type="Script" path="res://ui/components/game_button.gd" id="8_button"]
+[ext_resource type="Script" path="res://ui/components/safe_area_margin.gd" id="safe_area_margin"]
 
 [node name="LevelSelect" type="Control"]
 layout_mode = 3
@@ -29,6 +30,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+script = ExtResource("safe_area_margin")
 
 [node name="Layout" type="VBoxContainer" parent="Margin"]
 layout_mode = 2

@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://ui/editor/editor_screen.gd" id="1_screen"]
 [ext_resource type="Theme" path="res://ui/theme/game_theme.tres" id="2_theme"]
@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://ui/components/screen_header.tscn" id="4_header"]
 [ext_resource type="PackedScene" path="res://ui/editor/editor_canvas.tscn" id="5_canvas"]
 [ext_resource type="Script" path="res://ui/editor/editor_minimap.gd" id="6_minimap"]
+[ext_resource type="Script" path="res://ui/components/safe_area_margin.gd" id="safe_area_margin"]
 
 [node name="EditorScreen" type="Control"]
 layout_mode = 3
@@ -31,6 +32,7 @@ theme_override_constants/margin_left = 8
 theme_override_constants/margin_top = 8
 theme_override_constants/margin_right = 8
 theme_override_constants/margin_bottom = 8
+script = ExtResource("safe_area_margin")
 
 [node name="Layout" type="VBoxContainer" parent="Margin"]
 layout_mode = 2

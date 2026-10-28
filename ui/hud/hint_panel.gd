@@ -41,8 +41,7 @@ var _fade_tween: Tween
 
 func _ready() -> void:
 	add_to_group("hint_panel")
-	_apply_safe_area()
-	get_viewport().size_changed.connect(_apply_safe_area)
+	SafeArea.watch(self, _apply_safe_area)
 	label.add_theme_font_size_override("font_size", FONT_SIZE)
 	for box: HBoxContainer in [panel.get_node("Row"), left_icons, right_icons]:
 		box.add_theme_constant_override(&"separation", UiTokens.SPACE_1)
