@@ -1,13 +1,14 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
-[ext_resource type="Script" path="res://ui/screens/game_over_screen.gd" id="1_game_over"]
-[ext_resource type="Theme" path="res://ui/theme/menu_theme.tres" id="9_theme"]
+[ext_resource type="Script" path="res://ui/screens/game_over_screen.gd" id="1_over"]
+[ext_resource type="Theme" path="res://ui/theme/game_theme.tres" id="2_theme"]
+[ext_resource type="Script" path="res://ui/components/game_button.gd" id="3_button"]
 
 [node name="GameOverScreen" type="CanvasLayer"]
 process_mode = 2
 layer = 20
 visible = false
-script = ExtResource("1_game_over")
+script = ExtResource("1_over")
 
 [node name="Root" type="Control" parent="."]
 layout_mode = 3
@@ -16,16 +17,16 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme = ExtResource("9_theme")
+theme = ExtResource("2_theme")
 
-[node name="Background" type="ColorRect" parent="Root"]
+[node name="Backdrop" type="ColorRect" parent="Root"]
+unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.08, 0.06, 0.1, 0.8)
 
 [node name="Center" type="CenterContainer" parent="Root"]
 layout_mode = 1
@@ -35,54 +36,65 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="VBox" type="VBoxContainer" parent="Root/Center"]
+[node name="Card" type="PanelContainer" parent="Root/Center"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_type_variation = &"PanelDialog"
 
-[node name="TitleLabel" type="Label" parent="Root/Center/VBox"]
+[node name="Lines" type="VBoxContainer" parent="Root/Center/Card"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 32
+
+[node name="Heart" type="TextureRect" parent="Root/Center/Card/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TitleLabel" type="Label" parent="Root/Center/Card/Lines"]
+layout_mode = 2
+theme_type_variation = &"LabelTitle"
 text = "Омск не отпустил"
 horizontal_alignment = 1
 
-[node name="SubtitleLabel" type="Label" parent="Root/Center/VBox"]
+[node name="SubtitleLabel" type="Label" parent="Root/Center/Card/Lines"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
+theme_type_variation = &"LabelCaption"
 text = "Попробуй ещё раз"
 horizontal_alignment = 1
 
-[node name="Stats" type="VBoxContainer" parent="Root/Center/VBox"]
+[node name="ScoreLabel" type="Label" parent="Root/Center/Card/Lines"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="ScoreLabel" type="Label" parent="Root/Center/VBox/Stats"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
+theme_type_variation = &"LabelBold"
 text = "Счёт: 0"
 horizontal_alignment = 1
 
-[node name="LostTokensLabel" type="Label" parent="Root/Center/VBox/Stats"]
-visible = false
+[node name="LostTokensLabel" type="Label" parent="Root/Center/Card/Lines"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
+theme_type_variation = &"LabelCaption"
 text = "Потеряно жетонов: 0"
 horizontal_alignment = 1
 
-[node name="Buttons" type="HBoxContainer" parent="Root/Center/VBox"]
+[node name="Buttons" type="HBoxContainer" parent="Root/Center/Card/Lines"]
+unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 4
-theme_override_constants/separation = 16
+alignment = 1
 
-[node name="RestartButton" type="Button" parent="Root/Center/VBox/Buttons"]
-custom_minimum_size = Vector2(200, 64)
+[node name="RestartButton" type="Button" parent="Root/Center/Card/Lines/Buttons"]
+unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 4
-theme_override_font_sizes/font_size = 24
 text = "Заново"
+script = ExtResource("3_button")
+icon_name = &"rotate-ccw"
 
-[node name="MenuButton" type="Button" parent="Root/Center/VBox/Buttons"]
-custom_minimum_size = Vector2(200, 64)
+[node name="MenuButton" type="Button" parent="Root/Center/Card/Lines/Buttons"]
+unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 4
-theme_override_font_sizes/font_size = 24
 text = "В меню"
+script = ExtResource("3_button")
+variant = 1
+icon_name = &"house"
+sound = &"ui_back"
