@@ -113,7 +113,7 @@ func stand_in(zone_name: String) -> void:
 func teleport(pos: Vector2) -> void:
 	player.global_position = pos
 	player.velocity = Vector2.ZERO
-	# Зона замечает героя в физическом шаге, плашка проявляется за FADE_TIME
+	# Зона замечает героя в физическом шаге, плашка проявляется за DURATION_NORMAL
 	await frames(30)
 
 

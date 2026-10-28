@@ -7,14 +7,14 @@ extends Control
 ## текущая зона — плашку может сразу занять другая, в которой стоит герой.
 ## Значок кнопки: на телефоне — маленькая копия сенсорной кнопки с той стороны
 ## текста, где кнопка на экране (у левши прыжок слева), на ПК — клавиши из InputMap.
+## Вид — тёмная пилюля PanelToast со светлым текстом, клавиши — белые колпачки.
+## Появляется и пропадает за DURATION_NORMAL («Меньше анимаций» — быстрее).
 
-## За сколько секунд плашка появляется и пропадает
-const FADE_TIME: float = 0.25
 ## Шире этого текст переносится на следующую строку
 const MAX_TEXT_WIDTH: float = 300.0
 ## Размер шрифта текста и клавиш
-const FONT_SIZE: int = 12
-const KEY_FONT_SIZE: int = 10
+const FONT_SIZE: int = UiTokens.FONT_CAPTION
+const KEY_FONT_SIZE: int = UiTokens.FONT_SMALL
 ## Названия клавиш по-русски (остальные — как пишет Godot: A, D, W…)
 const KEY_NAMES: Dictionary = {
 	"Space": "Пробел",
@@ -41,7 +41,11 @@ var _fade_tween: Tween
 
 func _ready() -> void:
 	add_to_group("hint_panel")
+	(get_node("Center") as Control).offset_top = UiTokens.HINT_TOP
+	(get_node("Center") as Control).offset_bottom = UiTokens.HINT_TOP
 	label.add_theme_font_size_override("font_size", FONT_SIZE)
+	for box: HBoxContainer in [panel.get_node("Row"), left_icons, right_icons]:
+		box.add_theme_constant_override(&"separation", UiTokens.SPACE_1)
 	panel.modulate.a = 0.0
 	panel.visible = false
 
@@ -133,14 +137,17 @@ func _make_key(text: String) -> Label:
 	var key: Label = Label.new()
 	key.name = "Key"
 	key.text = text
+	key.theme_type_variation = &"LabelBold"
 	key.add_theme_font_size_override("font_size", KEY_FONT_SIZE)
+	key.add_theme_color_override("font_color", UiTokens.INK)
 	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color(1.0, 1.0, 1.0, 0.15)
-	style.border_color = Color(1.0, 1.0, 1.0, 0.7)
+	style.bg_color = UiTokens.SURFACE
+	style.border_color = UiTokens.BORDER
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(3)
-	style.content_margin_left = 4.0
-	style.content_margin_right = 4.0
+	style.border_width_bottom = 2
+	style.set_corner_radius_all(UiTokens.RADIUS_SMALL)
+	style.content_margin_left = UiTokens.SPACE_1
+	style.content_margin_right = UiTokens.SPACE_1
 	key.add_theme_stylebox_override("normal", style)
 	key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return key
@@ -152,6 +159,8 @@ func _fade_to(alpha: float) -> void:
 		_fade_tween.kill()
 	panel.visible = true
 	_fade_tween = create_tween()
-	_fade_tween.tween_property(panel, "modulate:a", alpha, FADE_TIME * absf(panel.modulate.a - alpha))
+	var duration: float = UiMotion.fade_time(UiTokens.DURATION_NORMAL) * absf(panel.modulate.a - alpha)
+	UiMotion.ease_property(_fade_tween, panel, ^"modulate:a", alpha, duration,
+			UiTokens.EASE_APPEAR if alpha > 0.0 else UiTokens.EASE_LEAVE)
 	if alpha == 0.0:
 		_fade_tween.tween_callback(panel.hide)
