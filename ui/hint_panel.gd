@@ -45,11 +45,9 @@ func _ready() -> void:
 	panel.visible = false
 
 
-## Показать подсказку зоны (если на плашке другая — заменить)
+## Показать подсказку зоны (если на плашке другая — заменить).
+## Текст и значок обновляем всегда: могли переключить «левшу»
 func show_hint(zone: Node, text: String, icon: int) -> void:
-	if zone == current_zone and panel.visible and label.text == text:
-		fade_to(1.0)
-		return
 	current_zone = zone
 	set_text(text)
 	set_icon(icon)
