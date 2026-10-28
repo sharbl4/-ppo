@@ -24,12 +24,7 @@ func _ready() -> void:
 	_lines.modulate.a = 0.0
 	await get_tree().process_frame
 	_lines.modulate.a = 1.0
-	var tween: Tween = create_tween().set_parallel(true)
-	var step: int = 0
-	for line: Node in _lines.get_children():
-		if line is Control and line.visible:
-			UiMotion.pop_in(tween, line, step * UiTokens.DURATION_FAST)
-			step += 1
+	UiMotion.pop_in_each(create_tween().set_parallel(true), _lines.get_children(), UiTokens.DURATION_FAST)
 	get_tree().create_timer(show_time).timeout.connect(_leave)
 
 
