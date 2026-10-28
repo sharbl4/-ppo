@@ -222,7 +222,7 @@ func test_touch_and_hud() -> void:
 	await frames(1)
 	check(jump_button.global_position.x > left_button.global_position.x, "снова прыжок справа")
 
-	var level_time: Label = current_scene.get_node("HUD/LevelTime")
+	var level_time: Control = current_scene.get_node("HUD/LevelTime")
 	check(level_time.visible, "таймер в HUD виден")
 	settings.set_value("show_timer", false)
 	check(not level_time.visible, "таймер можно спрятать")
@@ -287,14 +287,23 @@ func test_reduce_flashes() -> void:
 
 
 func test_bonus_warning() -> void:
-	print("Отсчёт бонуса краснеет в последние 1.5 с")
-	var label: Label = current_scene.get_node("HUD/Margin/VBox/CoffeeBonus/TimeLabel")
+	print("Отсчёт бонуса краснеет, кольцо пульсирует в последние 1.5 с")
+	var row: String = "HUD/Margin/VBox/CoffeeBonus/Row/"
+	var label: Label = current_scene.get_node(row + "TimeLabel")
+	var ring: Control = current_scene.get_node(row + "Ring")
 	game_state.add_bonus(&"coffee", 5.0 * Engine.time_scale)
 	await frames(2)
-	check(label.modulate == Color.WHITE, "5 с — обычный цвет")
+	var color: Color = label.get_theme_color(&"font_color")
+	check(not (color.r > 0.5 and color.r > color.g * 2.0), "5 с — обычный цвет")
+	check(ring.scale == Vector2.ONE, "5 с — кольцо не пульсирует")
 	game_state.add_bonus(&"coffee", 1.0 * Engine.time_scale)
-	await frames(2)
-	check(label.modulate != Color.WHITE and label.modulate.r > label.modulate.g, "1 с — красный")
+	var pulsed: bool = false
+	for i in 20:
+		await frames(1)
+		pulsed = pulsed or ring.scale.x > 1.01
+	color = label.get_theme_color(&"font_color")
+	check(color.r > 0.5 and color.r > color.g * 2.0, "1 с — красный (%s)" % color)
+	check(pulsed, "1 с — кольцо пульсирует")
 	game_state.clear_bonuses()
 
 
