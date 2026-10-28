@@ -4,3 +4,6 @@
 
 # Локальные настройки VS Code
 .vscode/
+
+# Локальные разрешения Claude Code
+.claude/settings.local.json
