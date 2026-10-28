@@ -1,0 +1,51 @@
+extends SceneTree
+
+## Тест перевода safe area из пикселей окна в координаты viewport разных пропорций.
+
+var failed: int = 0
+
+
+func _initialize() -> void:
+	var safe_area: GDScript = load("res://ui/components/safe_area.gd")
+	test_no_cutout(safe_area)
+	test_landscape_notch(safe_area)
+	test_wide_viewport(safe_area)
+	test_invalid_rect(safe_area)
+	print("Итого провалов: ", failed)
+	quit(1 if failed > 0 else 0)
+
+
+func check(ok: bool, text: String) -> void:
+	if ok:
+		print("  ок: ", text)
+	else:
+		failed += 1
+		print("  ПРОВАЛ: ", text)
+
+
+func test_no_cutout(script: GDScript) -> void:
+	print("Экран без выреза")
+	var insets: Vector4 = script.insets_for_rect(Rect2i(0, 0, 1280, 720),
+			Rect2i(0, 0, 1280, 720), Vector2(640, 360))
+	check(insets == Vector4.ZERO, "полноэкранная область даёт нулевые отступы")
+
+
+func test_landscape_notch(script: GDScript) -> void:
+	print("Альбомная ориентация с вырезом")
+	var insets: Vector4 = script.insets_for_rect(Rect2i(48, 24, 1184, 672),
+			Rect2i(0, 0, 1280, 720), Vector2(640, 360))
+	check(insets.is_equal_approx(Vector4(24, 12, 24, 12)), "вырез переведён в viewport 640×360")
+
+
+func test_wide_viewport(script: GDScript) -> void:
+	print("Широкий viewport canvas_items/expand")
+	var insets: Vector4 = script.insets_for_rect(Rect2i(0, 40, 2340, 1000),
+			Rect2i(0, 0, 2340, 1080), Vector2(780, 360))
+	check(insets.is_equal_approx(Vector4(0, 13.333333, 0, 13.333333)),
+			"неравномерный aspect масштабируется по осям отдельно")
+
+
+func test_invalid_rect(script: GDScript) -> void:
+	print("Fallback API дисплея")
+	check(script.insets_for_rect(Rect2i(2000, 2000, 0, 0), Rect2i(0, 0, 100, 100),
+			Vector2(640, 360)) == Vector4.ZERO, "пустой/непересекающийся rect безопасно даёт нули")
