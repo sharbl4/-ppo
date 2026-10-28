@@ -12,8 +12,9 @@ extends SceneTree
 ## - вариации (theme_type_variation): ButtonSecondary, ButtonGhost, ButtonDanger и круглые
 ##   ButtonRound, ButtonRoundSecondary, ButtonRoundGhost, ButtonRoundDanger;
 ##   SegmentTrack, SegmentIndicator (вкладки);
-##   LabelTitle, LabelSubtitle, LabelCaption, LabelSmall, LabelDisplay (белый с обводкой),
-##   LabelOnDark, LabelBadge, LabelBadgeOnDark; PanelLight, PanelDeep;
+##   LabelTitle, LabelSubtitle, LabelHeading, LabelCaption, LabelSmall,
+##   LabelDisplay (белый с обводкой), LabelLogo, LabelOnDark, LabelBadge, LabelBadgeOnDark;
+##   PanelLight, PanelDeep;
 ##   PanelCard, PanelCardSelected, PanelChip, PanelDialog, PanelSheet, PanelSheetTop, PanelToast,
 ##   PanelCurtain, SheetHandle, Badge, BadgeGold, BadgeDanger, BadgeWarning, BadgeNeutral;
 ## - окна и диалоги, вкладки, тумблеры, ползунки, полосы прокрутки, поле ввода.
@@ -93,6 +94,7 @@ func labels() -> void:
 	theme.set_color(&"font_color", &"Label", T.INK)
 	label_variation(&"LabelTitle", display_font, T.FONT_TITLE, T.INK)
 	label_variation(&"LabelSubtitle", display_font, T.FONT_SUBTITLE, T.INK)
+	label_variation(&"LabelHeading", display_font, T.FONT_BUTTON, T.INK)
 	label_variation(&"LabelCaption", body_font, T.FONT_CAPTION, T.TEXT_MUTED)
 	label_variation(&"LabelSmall", body_font, T.FONT_SMALL, T.TEXT_MUTED)
 	label_variation(&"LabelBold", body_bold_font, T.FONT_BODY_SIZE, T.INK)
@@ -106,6 +108,9 @@ func labels() -> void:
 	theme.set_color(&"font_shadow_color", &"LabelDisplay", T.OVERLAY)
 	theme.set_constant(&"shadow_offset_x", &"LabelDisplay", 0)
 	theme.set_constant(&"shadow_offset_y", &"LabelDisplay", T.TEXT_SHADOW_OFFSET)
+	# Логотип — та же GD-надпись, крупнее
+	theme.set_type_variation(&"LabelLogo", &"LabelDisplay")
+	theme.set_font_size(&"font_size", &"LabelLogo", T.FONT_LOGO)
 
 
 func label_variation(type: StringName, font: Font, size: int, color: Color) -> void:

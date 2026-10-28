@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Тест базовых компонентов интерфейса (ui/components): кнопки, тумблер, ползунок,
-## вкладки, шапка экрана, витрина. Проверяет варианты и размеры, свой звук (без общего
+## вкладки, шапка экрана, карусель, точки страниц, фон меню, витрина. Проверяет варианты и размеры, свой звук (без общего
 ## щелчка), отклик нажатием и пружиной, прерывание анимаций быстрыми тапами,
 ## «Меньше анимаций». Запуск:
 ##   timeout 90 <godot> --headless --path . --fixed-fps 60 -s tests/test_components.gd
@@ -46,6 +46,8 @@ func run() -> void:
 	await test_slider()
 	await test_tabs()
 	await test_header()
+	await test_carousel()
+	await test_menu_parts()
 	await test_gallery()
 
 	settings.reduce_motion = false
@@ -297,6 +299,124 @@ func test_header() -> void:
 	check(backs.size() == 1 and sounds == [tokens.SOUND_BACK], "«Назад» — сигнал и звук ui_back")
 	check(header.slot != null, "слот справа есть")
 	header.queue_free()
+	await frames(1)
+
+
+## Нажатие или отпускание мыши в точке карусели (через _gui_input, как от движка)
+func click(control: Control, at: Vector2, pressed: bool) -> void:
+	var event: InputEventMouseButton = InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = pressed
+	event.position = at
+	control._gui_input(event)
+
+
+func drag(control: Control, at: Vector2, speed: float) -> void:
+	var event: InputEventMouseMotion = InputEventMouseMotion.new()
+	event.position = at
+	event.velocity = Vector2(speed, 0.0)
+	control._gui_input(event)
+
+
+func test_carousel() -> void:
+	print("Карусель")
+	var carousel: Control = load(DIR + "carousel.gd").new()
+	carousel.size = Vector2(500, 300)
+	stage.add_child(carousel)
+	for i: int in 4:
+		var card: PanelContainer = PanelContainer.new()
+		var label: Label = Label.new()
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.text = "Длинное название карточки номер %d, в две строки" % i if i == 2 else "Карточка"
+		card.add_child(label)
+		carousel.add_item(card)
+	await frames(3)
+	check(carousel.item_count() == 4, "четыре карточки")
+	var heights: Array[float] = []
+	for i: int in 4:
+		heights.append(carousel.get_item(i).size.y)
+	check(heights.min() == heights.max() and heights[0] >= tokens.CAROUSEL_CARD_HEIGHT,
+			"все одной высоты, не ниже CAROUSEL_CARD_HEIGHT (%s)" % str(heights))
+	check(heights[0] < 300, "высота не раздулась (%d)" % heights[0])
+	var changes: Array[int] = []
+	var activations: Array[int] = []
+	carousel.current_changed.connect(func(index: int) -> void: changes.append(index))
+	carousel.item_activated.connect(func(index: int) -> void: activations.append(index))
+	var middle: Vector2 = carousel.size / 2.0
+
+	sounds.clear()
+	carousel.select(1)
+	check(changes == [1] and sounds == [tokens.SOUND_SLIDER_TICK], "select — сигнал и щелчок")
+	await wait(tokens.SPRING_DURATION)
+	check(is_equal_approx(carousel.get("_shown"), 1.0), "доехала пружиной до 1")
+	check(carousel.get_item(1).scale.is_equal_approx(Vector2.ONE)
+			and carousel.get_item(0).scale.x < 1.0 and carousel.get_item(0).modulate.a < 1.0,
+			"текущая крупная, соседняя меньше и бледнее")
+	check(carousel.get_child(carousel.get_child_count() - 1) == carousel.get_item(1), "текущая — поверх соседних")
+	carousel.select(99, false)
+	check(carousel.current == 3 and is_equal_approx(carousel.get("_shown"), 3.0), "за край — на последнюю, сразу")
+
+	# Касание соседней — она в центр; касание текущей — item_activated
+	carousel.select(1, false)
+	var left: Vector2 = carousel.item_rect(0).get_center()
+	click(carousel, left, true)
+	click(carousel, left, false)
+	check(carousel.current == 0, "касание соседней — она текущая")
+	await wait(tokens.SPRING_DURATION)
+	click(carousel, middle, true)
+	click(carousel, middle, false)
+	check(activations == [0], "касание текущей — item_activated")
+
+	# Медленное перетаскивание на шаг влево — следующая; маленькое — назад на место
+	click(carousel, middle, true)
+	drag(carousel, middle - Vector2(carousel.step() * 0.7, 0.0), 50.0)
+	click(carousel, middle - Vector2(carousel.step() * 0.7, 0.0), false)
+	check(carousel.current == 1 and activations == [0], "перетащили на шаг — следующая, без касания")
+	await wait(tokens.SPRING_DURATION)
+	click(carousel, middle, true)
+	drag(carousel, middle - Vector2(20.0, 0.0), 50.0)
+	click(carousel, middle - Vector2(20.0, 0.0), false)
+	check(carousel.current == 1, "чуть сдвинули медленно — осталась")
+	await wait(tokens.SPRING_DURATION)
+	check(is_equal_approx(carousel.get("_shown"), 1.0), "вернулась на место пружиной")
+	# Быстрый взмах — соседняя, даже если сдвиг мал
+	click(carousel, middle, true)
+	drag(carousel, middle - Vector2(20.0, 0.0), -tokens.SWIPE_SPEED * 2.0)
+	click(carousel, middle - Vector2(20.0, 0.0), false)
+	check(carousel.current == 2, "быстрый взмах — соседняя")
+	# За первую не уезжает дальше CAROUSEL_OVERSCROLL
+	carousel.select(0, false)
+	click(carousel, middle, true)
+	drag(carousel, middle + Vector2(carousel.step() * 3.0, 0.0), 50.0)
+	check(carousel.get("_shown") >= -tokens.CAROUSEL_OVERSCROLL - 0.001, "за край — с упором")
+	click(carousel, middle + Vector2(carousel.step() * 3.0, 0.0), false)
+	check(carousel.current == 0, "за первую не листается")
+
+	settings.set_value("reduce_motion", true)
+	carousel.select(3)
+	await frames(2)
+	check(is_equal_approx(carousel.get("_shown"), 3.0), "«Меньше анимаций» — сразу на месте")
+	settings.set_value("reduce_motion", false)
+	carousel.queue_free()
+	await frames(1)
+
+
+func test_menu_parts() -> void:
+	print("Точки страниц и фон меню")
+	var dots: Control = load(DIR + "page_dots.gd").new()
+	dots.count = 5
+	check(dots.custom_minimum_size.x >= 5 * tokens.PAGE_DOT_CURRENT, "точки — место под все страницы")
+	check(dots.mouse_filter == Control.MOUSE_FILTER_IGNORE, "точки касаний не ловят")
+	dots.free()
+	var background: Control = add("menu_background")
+	await frames(2)
+	check(background.mouse_filter == Control.MOUSE_FILTER_IGNORE, "фон касаний не ловит")
+	await wait(0.2)
+	check(background.elapsed() > 0.0, "фон движется")
+	settings.set_value("reduce_motion", true)
+	check(background.elapsed() == 0.0, "«Меньше анимаций» — фон стоит")
+	settings.set_value("reduce_motion", false)
+	background.queue_free()
 	await frames(1)
 
 

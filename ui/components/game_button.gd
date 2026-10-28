@@ -52,6 +52,8 @@ var _held: bool = false
 
 func _init() -> void:
 	add_to_group(UiTokens.OWN_SOUND_GROUP)
+	# Иконки — гладкие: в проекте по умолчанию пиксельный фильтр (для графики игры)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 func _ready() -> void:

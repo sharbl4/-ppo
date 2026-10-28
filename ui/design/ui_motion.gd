@@ -43,16 +43,30 @@ static func ease_property(tween: Tween, node: Object, property: NodePath, value:
 
 
 ## Пружина: свойство приходит к value с небольшим перелётом и успокаивается.
-## При «Меньше анимаций» — сразу value
-static func spring_property(tween: Tween, node: Object, property: NodePath, value: Variant) -> void:
+## delay — через сколько секунд начать (лесенка). При «Меньше анимаций» — сразу value.
+## Годится и для параллельного твина: последний шаг ставит value точно
+static func spring_property(tween: Tween, node: Object, property: NodePath, value: Variant,
+		delay: float = 0.0) -> void:
 	if reduced():
-		tween.tween_property(node, property, value, 0.0)
+		tween.tween_property(node, property, value, 0.0).set_delay(delay)
 		return
 	var from: Variant = node.get_indexed(property)
 	tween.tween_method(_spring_step.bind(node, property, from, value), 0.0, UiTokens.SPRING_DURATION,
-			UiTokens.SPRING_DURATION)
-	# Последний кадр — точно в цель (пружина к концу почти успокоилась)
-	tween.tween_callback(node.set_indexed.bind(property, value))
+			UiTokens.SPRING_DURATION).set_delay(delay)
+
+
+## Появление элемента экрана: через delay проявляется и пружинит из APPEAR_SCALE в 1.
+## «Меньше анимаций» — только быстрое проявление. Твин — параллельный
+static func pop_in(tween: Tween, control: Control, delay: float) -> void:
+	center_pivot(control)
+	control.modulate.a = 0.0
+	ease_property(tween, control, ^"modulate:a", 1.0, fade_time(UiTokens.DURATION_SMOOTH),
+			UiTokens.EASE_APPEAR).set_delay(delay)
+	if reduced():
+		control.scale = Vector2.ONE
+		return
+	control.scale = Vector2.ONE * UiTokens.APPEAR_SCALE
+	spring_property(tween, control, ^"scale", Vector2.ONE, delay)
 
 
 ## Затухающее колебание от 0 к 1 за время t (секунд): 1 − e^(−ζωt)·(cos ω′t + ζω/ω′·sin ω′t)
@@ -70,4 +84,5 @@ static func center_pivot(control: Control) -> void:
 
 
 static func _spring_step(t: float, node: Object, property: NodePath, from: Variant, to: Variant) -> void:
-	node.set_indexed(property, lerp(from, to, spring_curve(t)))
+	# Последний шаг — точно в цель (пружина к концу почти успокоилась)
+	node.set_indexed(property, to if t >= UiTokens.SPRING_DURATION else lerp(from, to, spring_curve(t)))
