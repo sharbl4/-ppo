@@ -1,14 +1,33 @@
 extends Camera2D
 
-# Камера с упреждением: смотрит вперёд по ходу бега, чтобы на большой скорости
-# было видно, что впереди. Когда герой стоит, камера остаётся смотреть туда,
-# куда он бежал последним, — так она не дёргается при каждой остановке.
-# С бонусом (кофе) герой бежит быстрее — камера смотрит дальше и догоняет быстрее.
-# Сглаживание своё (встроенное выключено), чтобы герой никогда не уходил
-# за безопасную зону. Обновляется в физическом шаге — вместе с героем, без дрожи.
-# Границы уровня (limit_*) работают как обычно: их задаёт level.gd.
+# Камера героя. Два режима (поле mode):
+# - locked (по умолчанию): по горизонтали строго на герое — он всегда в центре,
+#   картинку не бросает при развороте. По вертикали камера не прыгает вместе с героем:
+#   плавно подтягивается, когда он встал на землю на новой высоте, а при падении
+#   вниз (в провал, с уступа) догоняет быстро.
+# - look_ahead: смотрит вперёд по ходу бега, чтобы на большой скорости было видно,
+#   что впереди. Когда герой стоит, камера смотрит туда, куда он бежал последним.
+#   С бонусом (кофе) смотрит дальше и догоняет быстрее.
+# Сглаживание своё (встроенное выключено). Обновляется в физическом шаге — вместе
+# с героем, без дрожи. Границы уровня (limit_*) работают как обычно: их задаёт level.gd.
 # Ставится на Camera2D — ребёнка героя.
 
+## locked — герой всегда в центре по x; look_ahead — камера смотрит вперёд по ходу бега
+@export_enum("locked", "look_ahead") var mode: String = "locked"
+## Герой перенёсся дальше этого (возврат к чекпоинту) — камера сразу встаёт на место
+@export var snap_distance: float = 640.0
+
+@export_group("Вертикаль (locked)")
+## Плавность подъезда к новой высоте земли: больше — резче
+@export var vertical_smoothing: float = 4.0
+## Плавность догона вниз: герой упал ниже земли, с которой ушёл, или спустился
+@export var fall_smoothing: float = 12.0
+## Герой не ниже этой доли высоты экрана от центра
+@export_range(0.1, 0.5) var bottom_zone: float = 0.25
+## Герой не выше этой доли высоты экрана от центра (высокий отскок, планирование)
+@export_range(0.1, 0.5) var top_zone: float = 0.35
+
+@export_group("Упреждение (look_ahead)")
 ## Насколько вперёд от героя смотрит камера при обычном беге, пикселей.
 ## С кофе — больше во столько же раз, во сколько быстрее бег
 @export var look_ahead: float = 160.0
@@ -23,13 +42,13 @@ extends Camera2D
 @export var smoothing_speed: float = 5.0
 ## Герой не дальше этой доли ширины экрана от центра в сторону бега
 @export_range(0.1, 0.5) var safe_zone: float = 0.3
-## Герой перенёсся дальше этого (возврат к чекпоинту) — камера сразу встаёт на место
-@export var snap_distance: float = 640.0
 
-# Куда смотрим: 1 — вправо, -1 — влево
+# Куда смотрим: 1 — вправо, -1 — влево (look_ahead)
 var facing: float = 1.0
-# Текущее упреждение (со знаком), пикселей от героя
+# Текущее упреждение (со знаком), пикселей от героя (look_ahead)
 var ahead: float = 0.0
+# Высота героя, когда он последний раз стоял на земле (locked)
+var ground_y: float = 0.0
 # Куда смотрит камера (центр экрана), глобальные координаты
 var center: Vector2 = Vector2.ZERO
 # Первый кадр — ставим камеру сразу на место, без проезда
@@ -45,6 +64,39 @@ func _ready() -> void:
 
 # Камера — ребёнок героя, поэтому этот код идёт после того, как герой сдвинулся в этом шаге
 func _physics_process(delta: float) -> void:
+	if mode == "look_ahead":
+		follow_look_ahead(delta)
+	else:
+		follow_locked(delta)
+	global_position = center
+
+
+## Герой в центре по x, по y — к земле, на которой он стоял последней
+func follow_locked(delta: float) -> void:
+	var hero: Vector2 = player.global_position
+	if player.is_on_floor():
+		ground_y = hero.y
+	if not started or center.distance_to(hero) > snap_distance:
+		started = true
+		ground_y = hero.y
+		center = hero
+	else:
+		# В прыжке (выше земли) камера стоит; упал ниже — догоняем героя
+		var target_y: float = maxf(ground_y, hero.y)
+		# Вниз — быстро, чтобы герой не ушёл за нижний край; вверх — плавно
+		var speed_y: float = fall_smoothing if target_y > center.y else vertical_smoothing
+		center.y += (target_y - center.y) * minf(speed_y * delta, 1.0)
+	center.x = hero.x
+
+	# Жёстко: герой не уходит за верхний и нижний край
+	var height: float = get_viewport_rect().size.y / zoom.y
+	center.y = clampf(center.y, hero.y - height * bottom_zone, hero.y + height * top_zone)
+	# У края уровня граница важнее: дальше края камера не едет
+	center = clamp_to_limits(center)
+
+
+## Камера смотрит вперёд по ходу бега, герой не выходит из безопасной зоны
+func follow_look_ahead(delta: float) -> void:
 	# Во время отброса от врага герой летит назад — разворотом это не считаем
 	if player.knockback_timer <= 0.0:
 		if player.velocity.x > 0.0:
@@ -78,8 +130,6 @@ func _physics_process(delta: float) -> void:
 		center.x = minf(center.x, player.global_position.x + zone)
 	# У самого края уровня граница важнее зоны: дальше края камера не едет
 	center = clamp_to_limits(center)
-
-	global_position = center
 
 
 ## Центр экрана не ближе половины экрана к границам уровня — как и сама Camera2D.
