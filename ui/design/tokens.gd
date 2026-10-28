@@ -178,6 +178,8 @@ const CAROUSEL_CARD_HEIGHT: int = 180
 const CAROUSEL_GAP: int = 16
 const CAROUSEL_SIDE_SCALE: float = 0.84
 const CAROUSEL_SIDE_ALPHA: float = 0.55
+## Карусель: ширина мягкого затухания карточек к левому и правому краю, px
+const CAROUSEL_EDGE_FADE: int = 56
 ## Сдвиг пальцем меньше этого — касание, а не листание, px
 const DRAG_THRESHOLD: int = 8
 ## Листание: отпустили быстрее (px/с) — перелистнуть на соседнюю, даже если сдвиг мал

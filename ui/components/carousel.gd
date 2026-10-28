@@ -7,6 +7,9 @@ extends Control
 ## Касание текущей карточки — item_activated, касание соседней — она едет в центр.
 ## Переезд — пружиной; «Меньше анимаций» — сразу. Карточки кладут через add_item():
 ## размер им ставит карусель, касания ловит она сама (у карточек — IGNORE).
+## К левому и правому краю карточки мягко тают (CAROUSEL_EDGE_FADE): карусель рисует
+## маску — белую полосу с прозрачными краями, а карточки видны только по ней
+## (clip_children), поэтому свой рисунок у карусели — только маска.
 
 ## Текущая карточка сменилась (листанием, касанием соседней, стрелкой или select())
 signal current_changed(index: int)
@@ -31,13 +34,24 @@ var _dragging: bool = false
 var _press_x: float = 0.0
 var _drag_from: float = 0.0
 var _drag_speed: float = 0.0
+var _mask: GradientTexture2D = GradientTexture2D.new()
+# Рамка фокуса вокруг текущей карточки: отдельный узел поверх карточек
+# (рисунок самой карусели — маска)
+var _frame: Control = Control.new()
 
 
 func _init() -> void:
 	focus_mode = Control.FOCUS_ALL
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	# Соседние карточки обрезаются по краю карусели, а не залезают под стрелки
-	clip_contents = true
+	# Карточки видны только по маске: у краёв тают, за края не залезают (под стрелки)
+	clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	_mask.gradient = Gradient.new()
+	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_frame.draw.connect(_draw_frame)
+	add_child(_frame, false, Node.INTERNAL_MODE_BACK)
+	focus_entered.connect(_frame.queue_redraw)
+	focus_exited.connect(_frame.queue_redraw)
+	resized.connect(_update_mask)
 	resized.connect(_place)
 
 
@@ -84,7 +98,7 @@ func select(index: int, animate: bool = true) -> void:
 	else:
 		_tween.kill()
 		_shown = float(index)
-	queue_redraw()
+	_frame.queue_redraw()
 	if changed:
 		Sfx.play(UiTokens.SOUND_SLIDER_TICK)
 		current_changed.emit(index)
@@ -123,7 +137,7 @@ func _place() -> void:
 		item.scale = Vector2.ONE * lerpf(1.0, UiTokens.CAROUSEL_SIDE_SCALE, distance)
 		item.modulate.a = lerpf(1.0, UiTokens.CAROUSEL_SIDE_ALPHA, distance)
 	_order()
-	queue_redraw()
+	_frame.queue_redraw()
 
 
 ## Ближняя к центру — поверх соседних: рисуется последней. Порядок детей, а не z_index:
@@ -137,10 +151,26 @@ func _order() -> void:
 		move_child(item, -1)
 
 
+## Маска по ширине карусели: прозрачно у краёв, непрозрачно на CAROUSEL_EDGE_FADE от них
+func _update_mask() -> void:
+	var edge: float = clampf(UiTokens.CAROUSEL_EDGE_FADE / maxf(size.x, 1.0), 0.0, 0.5)
+	_mask.gradient.offsets = PackedFloat32Array([0.0, edge, 1.0 - edge, 1.0])
+	_mask.gradient.colors = PackedColorArray([Color.TRANSPARENT, Color.WHITE, Color.WHITE,
+			Color.TRANSPARENT])
+	_mask.width = maxi(roundi(size.x), 1)
+	_mask.height = 1
+	_frame.size = size
+	queue_redraw()
+
+
 func _draw() -> void:
+	draw_texture_rect(_mask, Rect2(Vector2.ZERO, size), false)
+
+
+func _draw_frame() -> void:
 	# Рамка фокуса — вокруг текущей карточки (из темы; без клавиатуры тема её гасит)
 	if has_focus() and not _items.is_empty():
-		draw_style_box(get_theme_stylebox(&"focus", &"Button"), item_rect(current))
+		_frame.draw_style_box(get_theme_stylebox(&"focus", &"Button"), item_rect(current))
 
 
 func _gui_input(event: InputEvent) -> void:
