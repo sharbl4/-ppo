@@ -168,21 +168,21 @@ func test_splash() -> void:
 func test_main_menu_screens() -> void:
 	print("Главное меню и экраны из него")
 	await open(MAIN_MENU, "MainMenu")
-	check(button("Center/VBox/Buttons/ExitButton").visible == not OS.has_feature("mobile"),
+	check(button("%ExitButton").visible == not OS.has_feature("mobile"),
 			"«Выход» на ПК виден")
 	check(not is_quit_on_go_back(), "в меню «назад» решает игра, а не система")
 	for button_name: String in SCREENS:
 		var screen: String = SCREENS[button_name]
 		# Три способа вернуться: кнопка «Назад», Escape, «назад» телефона
 		for way: String in ["кнопка «Назад»", "Escape", "«назад» телефона"]:
-			button("Center/VBox/Buttons/" + button_name).pressed.emit()
+			button("%" + button_name).pressed.emit()
 			if not await wait_scene(screen):
 				check(false, "%s открывает %s" % [button_name, screen])
 				await open(MAIN_MENU, "MainMenu")
 				continue
 			match way:
 				"кнопка «Назад»":
-					button("Margin/VBox/Header/BackButton").pressed.emit()
+					(current_scene.find_child("BackButton", true, false) as Button).pressed.emit()
 				"Escape":
 					await press_key(KEY_ESCAPE)
 				_:
@@ -245,7 +245,7 @@ func test_level_select() -> void:
 func test_settings_from_menu() -> void:
 	print("Настройки из меню")
 	await open(MAIN_MENU, "MainMenu")
-	button("Center/VBox/Buttons/SettingsButton").pressed.emit()
+	button("%SettingsButton").pressed.emit()
 	await wait_scene("SettingsScreen")
 	var tabs: TabContainer = current_scene.get_node("Margin/VBox/Tabs")
 	var names: PackedStringArray = []
@@ -320,7 +320,7 @@ func test_focus_frame() -> void:
 	check(not focus_frame_shown(current_scene), "касание снова прячет")
 	await press_key(KEY_TAB)
 	check(focus_frame_shown(current_scene), "Tab показывает")
-	button("Center/VBox/Buttons/CreditsButton").pressed.emit()
+	button("%CreditsButton").pressed.emit()
 	await wait_scene("Credits")
 	check(focus_frame_shown(current_scene), "режим клавиатуры держится на другом экране")
 	await click(Vector2(4, 4))

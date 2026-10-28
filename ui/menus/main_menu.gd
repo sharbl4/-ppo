@@ -1,7 +1,9 @@
 extends MenuScreen
 
-## Главное меню: «Играть» (выбор уровня), «Магазин», «Мои уровни», «Настройки»,
-## «Авторы», «Выход» (на телефоне кнопки нет). Внизу — жетоны в кошельке.
+## Главное меню в духе Geometry Dash: на живом фоне логотип, большая круглая «Играть»
+## (дышит — мягко пульсирует), под ней круглые кнопки с подписями: «Магазин»,
+## «Мои уровни», «Настройки», «Авторы». Справа сверху — кошелёк, слева — «Выход»
+## (на телефоне его нет). При открытии всё появляется лесенкой (UiMotion.pop_in).
 ## Escape спрашивает «Выйти из игры?» (фокус на «Отмена»),
 ## кнопка «назад» на телефоне закрывает игру сразу, как принято на телефоне.
 ## В отладочной сборке клавиша G открывает витрину компонентов (ui/debug).
@@ -17,24 +19,30 @@ const GALLERY_KEY: Key = KEY_G
 
 # Открытое окно «Выйти из игры?» (или null)
 var _quit_dialog: Dialog = null
+var _pulse_tween: Tween
 
-@onready var _play_button: Button = $Center/VBox/Buttons/PlayButton
-@onready var _shop_button: Button = $Center/VBox/Buttons/ShopButton
-@onready var _my_levels_button: Button = $Center/VBox/Buttons/MyLevelsButton
-@onready var settings_button: Button = $Center/VBox/Buttons/SettingsButton
-@onready var _credits_button: Button = $Center/VBox/Buttons/CreditsButton
-@onready var _exit_button: Button = $Center/VBox/Buttons/ExitButton
-@onready var wallet_label: Label = $Center/VBox/WalletLabel
+@onready var _play_button: RoundButton = %PlayButton
+@onready var _play_pulse: Control = %PlayPulse
+@onready var _shop_button: RoundButton = %ShopButton
+@onready var _my_levels_button: RoundButton = %MyLevelsButton
+@onready var settings_button: RoundButton = %SettingsButton
+@onready var _credits_button: RoundButton = %CreditsButton
+@onready var _exit_button: IconButton = %ExitButton
+@onready var _logo: Label = %Logo
+@onready var _round_row: HBoxContainer = %RoundRow
+@onready var _margin: MarginContainer = $Margin
 
 
 func _ready() -> void:
+	for side: StringName in [&"margin_left", &"margin_top", &"margin_right", &"margin_bottom"]:
+		_margin.add_theme_constant_override(side, UiTokens.SPACE_4)
+	_round_row.add_theme_constant_override(&"separation", UiTokens.SPACE_5)
 	_play_button.pressed.connect(GameState.go_to_scene.bind(LEVEL_SELECT))
 	_shop_button.pressed.connect(GameState.go_to_scene.bind(SHOP))
 	_my_levels_button.pressed.connect(GameState.go_to_scene.bind(MY_LEVELS))
 	settings_button.pressed.connect(GameState.go_to_scene.bind(SETTINGS))
 	_credits_button.pressed.connect(GameState.go_to_scene.bind(CREDITS))
 	_exit_button.pressed.connect(go_back)
-	wallet_label.text = "Жетонов метро: %d" % Progress.wallet_tokens
 	# На телефоне игру закрывают жестом системы, кнопка не нужна
 	_exit_button.visible = not OS.has_feature("mobile")
 	_play_button.grab_focus()
@@ -44,6 +52,7 @@ func _ready() -> void:
 		var key: InputEventKey = InputEventKey.new()
 		key.physical_keycode = GALLERY_KEY
 		InputMap.action_add_event(GALLERY_ACTION, key)
+	_appear.call_deferred()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -65,3 +74,26 @@ func cancel_pressed() -> void:
 		return
 	_quit_dialog = confirm("Выйти из игры?", "Прогресс сохранён.", "Выйти", get_tree().quit)
 	_quit_dialog.name = "QuitDialog"
+
+
+## Лесенка появления (после раскладки — центры пружин уже на месте), потом «дыхание»
+func _appear() -> void:
+	var tween: Tween = create_tween().set_parallel(true)
+	var parts: Array[Control] = [_logo, _play_pulse]
+	for column: Node in _round_row.get_children():
+		parts.append(column)
+	for i: int in parts.size():
+		UiMotion.pop_in(tween, parts[i], i * UiTokens.STAGGER)
+	tween.chain().tween_callback(_breathe)
+
+
+## «Играть» мягко пульсирует: тянет нажать. «Меньше анимаций» — стоит
+func _breathe() -> void:
+	if UiMotion.reduced():
+		return
+	UiMotion.center_pivot(_play_pulse)
+	var half: float = UiTokens.BREATHE_PERIOD / 2.0
+	_pulse_tween = UiMotion.restart(self, _pulse_tween).set_loops()
+	UiMotion.ease_property(_pulse_tween, _play_pulse, ^"scale", Vector2.ONE * UiTokens.PULSE_SCALE, half,
+			UiTokens.EASE_CHANGE)
+	UiMotion.ease_property(_pulse_tween, _play_pulse, ^"scale", Vector2.ONE, half, UiTokens.EASE_CHANGE)

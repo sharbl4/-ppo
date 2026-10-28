@@ -1,7 +1,11 @@
-[gd_scene load_steps=3 format=3 uid="uid://tf71po8a30yg"]
+[gd_scene load_steps=8 format=3 uid="uid://tf71po8a30yg"]
 
 [ext_resource type="Script" uid="uid://b4it51ttuic0i" path="res://ui/menus/main_menu.gd" id="1_menu"]
-[ext_resource type="Theme" uid="uid://csb6cjbsdgub" path="res://ui/theme/menu_theme.tres" id="2_theme"]
+[ext_resource type="Theme" path="res://ui/theme/game_theme.tres" id="2_theme"]
+[ext_resource type="PackedScene" path="res://ui/components/menu_background.tscn" id="3_background"]
+[ext_resource type="Script" path="res://ui/components/round_button.gd" id="4_round"]
+[ext_resource type="Script" path="res://ui/components/icon_button.gd" id="5_icon"]
+[ext_resource type="Script" path="res://ui/components/wallet_chip.gd" id="6_wallet"]
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -13,76 +17,145 @@ grow_vertical = 2
 theme = ExtResource("2_theme")
 script = ExtResource("1_menu")
 
-[node name="Background" type="ColorRect" parent="."]
+[node name="Background" parent="." instance=ExtResource("3_background")]
+layout_mode = 1
+
+[node name="Margin" type="MarginContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+
+[node name="Layout" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+
+[node name="TopBar" type="HBoxContainer" parent="Margin/Layout"]
+layout_mode = 2
 mouse_filter = 2
-color = Color(0.12, 0.14, 0.2, 1)
 
-[node name="Center" type="CenterContainer" parent="."]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="VBox" type="VBoxContainer" parent="Center"]
+[node name="ExitButton" type="Button" parent="Margin/Layout/TopBar"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 18
+tooltip_text = "Выход"
+script = ExtResource("5_icon")
+icon_name = &"door-open"
+sound = &"ui_back"
 
-[node name="TitleLabel" type="Label" parent="Center/VBox"]
+[node name="Fill" type="Control" parent="Margin/Layout/TopBar"]
 layout_mode = 2
-theme_override_colors/font_outline_color = Color(0.91, 0.46, 0.17, 1)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 34
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="Wallet" type="PanelContainer" parent="Margin/Layout/TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("6_wallet")
+
+[node name="Logo" type="Label" parent="Margin/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"LabelLogo"
 text = "Выбраться из Омска"
 horizontal_alignment = 1
 
-[node name="Buttons" type="GridContainer" parent="Center/VBox"]
+[node name="TopGap" type="Control" parent="Margin/Layout"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="PlayPulse" type="CenterContainer" parent="Margin/Layout"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
-theme_override_constants/h_separation = 14
-theme_override_constants/v_separation = 12
-columns = 2
+mouse_filter = 2
 
-[node name="PlayButton" type="Button" parent="Center/VBox/Buttons"]
-custom_minimum_size = Vector2(210, 44)
+[node name="PlayButton" type="Button" parent="Margin/Layout/PlayPulse"]
+unique_name_in_owner = true
 layout_mode = 2
-text = "Играть"
+tooltip_text = "Играть"
+script = ExtResource("4_round")
+icon_name = &"play"
 
-[node name="ShopButton" type="Button" parent="Center/VBox/Buttons"]
-custom_minimum_size = Vector2(210, 44)
+[node name="BottomGap" type="Control" parent="Margin/Layout"]
 layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="RoundRow" type="HBoxContainer" parent="Margin/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+alignment = 1
+
+[node name="Shop" type="VBoxContainer" parent="Margin/Layout/RoundRow"]
+layout_mode = 2
+
+[node name="ShopButton" type="Button" parent="Margin/Layout/RoundRow/Shop"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+script = ExtResource("4_round")
+diameter = 0
+variant = 1
+icon_name = &"shopping-bag"
+
+[node name="Caption" type="Label" parent="Margin/Layout/RoundRow/Shop"]
+layout_mode = 2
+theme_type_variation = &"LabelBold"
 text = "Магазин"
+horizontal_alignment = 1
 
-[node name="MyLevelsButton" type="Button" parent="Center/VBox/Buttons"]
-custom_minimum_size = Vector2(210, 44)
+[node name="MyLevels" type="VBoxContainer" parent="Margin/Layout/RoundRow"]
 layout_mode = 2
+
+[node name="MyLevelsButton" type="Button" parent="Margin/Layout/RoundRow/MyLevels"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+script = ExtResource("4_round")
+diameter = 0
+variant = 1
+icon_name = &"pencil-ruler"
+
+[node name="Caption" type="Label" parent="Margin/Layout/RoundRow/MyLevels"]
+layout_mode = 2
+theme_type_variation = &"LabelBold"
 text = "Мои уровни"
+horizontal_alignment = 1
 
-[node name="SettingsButton" type="Button" parent="Center/VBox/Buttons"]
-custom_minimum_size = Vector2(210, 44)
+[node name="Settings" type="VBoxContainer" parent="Margin/Layout/RoundRow"]
 layout_mode = 2
+
+[node name="SettingsButton" type="Button" parent="Margin/Layout/RoundRow/Settings"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+script = ExtResource("4_round")
+diameter = 0
+variant = 1
+icon_name = &"settings"
+
+[node name="Caption" type="Label" parent="Margin/Layout/RoundRow/Settings"]
+layout_mode = 2
+theme_type_variation = &"LabelBold"
 text = "Настройки"
+horizontal_alignment = 1
 
-[node name="CreditsButton" type="Button" parent="Center/VBox/Buttons"]
-custom_minimum_size = Vector2(210, 44)
+[node name="Credits" type="VBoxContainer" parent="Margin/Layout/RoundRow"]
 layout_mode = 2
+
+[node name="CreditsButton" type="Button" parent="Margin/Layout/RoundRow/Credits"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+script = ExtResource("4_round")
+diameter = 0
+variant = 1
+icon_name = &"users"
+
+[node name="Caption" type="Label" parent="Margin/Layout/RoundRow/Credits"]
+layout_mode = 2
+theme_type_variation = &"LabelBold"
 text = "Авторы"
-
-[node name="ExitButton" type="Button" parent="Center/VBox/Buttons"]
-custom_minimum_size = Vector2(210, 44)
-layout_mode = 2
-text = "Выход"
-
-[node name="WalletLabel" type="Label" parent="Center/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.85, 0.3, 1)
-theme_override_font_sizes/font_size = 16
-text = "Жетонов метро: 0"
 horizontal_alignment = 1
