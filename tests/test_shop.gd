@@ -240,10 +240,10 @@ func test_screen() -> void:
 	check(card_button(shop, 2, "Metro").disabled, "бонусный уровень — скоро")
 
 	buy.pressed.emit()
-	var dialog: ConfirmationDialog = shop._buy_dialog
+	var dialog: Control = shop._buy_dialog
 	check(dialog != null and dialog.visible, "покупка — с подтверждением")
 	check(progress.wallet_tokens == 20, "до подтверждения не списано")
-	dialog.confirmed.emit()
+	dialog.get_ok_button().pressed.emit()
 	await process_frame
 	check(progress.is_owned("snegir") and progress.wallet_tokens == 5, "подтвердили — куплено")
 	check(shop.get_node("Margin/VBox/Header/Wallet").text == "Жетоны: 5", "кошелёк обновился")
