@@ -218,8 +218,9 @@ static func _category_text(category: String, lowest: Dictionary, highest: Dictio
 					% [lowest["glide_max"], ceili(highest["glide_far"])]
 		"transport":
 			# Транспорт, когда у провала могут быть и кофе, и птица: не перелететь с обоими
-			var both_tiles: int = floori((highest["both_far"] + MARGIN) / TILE) + 1
-			return "только транспорт. Если у провала могут быть активны и кофе, и птица (%d / %d) — ≥ %d тайлов (%d)" \
+			# Порог — первая ширина в целых тайлах, превышающая максимальную дальность.
+			var both_tiles: int = floori(highest["both_far"] / TILE) + 1
+			return "только транспорт. Если у провала могут быть активны и кофе, и птица (%d / %d) — уже ≥ %d тайлов (%d)" \
 					% [lowest["both_max"], ceili(highest["both_far"]), both_tiles, int(both_tiles * TILE)]
 	return "не использовать: между категориями, нет запаса в тайл"
 
