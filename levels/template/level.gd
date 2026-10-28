@@ -15,12 +15,23 @@ const DEFAULT_SCREEN_HEIGHT: float = 360.0
 ## Пусто — тишина
 @export var music: AudioStream
 
+## Источник уровня: путь .tscn или .json — ключ рекорда, «Заново», следующий уровень.
+## Пусто — путь сцены (scene_file_path); уровень, собранный из JSON (LevelBuilder),
+## получает путь своего файла
+var level_path: String = ""
 # Плеер музыки на шине Music. Стоит на паузе вместе с уровнем, при «Заново» — сначала
 var music_player: AudioStreamPlayer
 
 @onready var ground: TileMapLayer = $Ground
 @onready var player: Player = $Player
 @onready var camera: Camera2D = $Player/Camera2D
+
+
+## Уровень встаёт в дерево раньше своих объектов: финиш уже знает, какой это уровень
+func _enter_tree() -> void:
+	if level_path == "":
+		level_path = scene_file_path
+	GameState.current_level_path = level_path
 
 
 func _ready() -> void:

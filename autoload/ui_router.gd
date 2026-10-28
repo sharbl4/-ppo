@@ -72,9 +72,10 @@ func go(path: String, back: bool = false) -> void:
 	_start(path, _kind_for(path), back or known)
 
 
-## Загрузить текущую сцену заново («Заново» на уровне) — под шторкой
+## Загрузить текущий уровень заново («Заново») — под шторкой. Путь — источник
+## уровня (level_path: .tscn или .json), а не путь сцены
 func reload() -> void:
-	_start(get_tree().current_scene.scene_file_path, Kind.CURTAIN, false)
+	_start(_source_path(get_tree().current_scene), Kind.CURTAIN, false)
 
 
 ## Куда ведёт «Назад» с текущего экрана: экран под ним в стеке, иначе главное меню
@@ -116,9 +117,20 @@ func _start(path: String, kind: Kind, backward: bool) -> void:
 
 ## Шторка или сдвиг: шторка, если идём в уровень или уходим с него
 func _kind_for(path: String) -> Kind:
-	var scene: Node = get_tree().current_scene
-	var from_level: bool = scene != null and scene.scene_file_path.begins_with(LEVELS_DIR)
+	var from_level: bool = _is_level(get_tree().current_scene)
 	return Kind.CURTAIN if from_level or path.begins_with(LEVELS_DIR) else Kind.SCREEN
+
+
+## Сцена — уровень: у корня есть источник уровня (level_path, см. level.gd)
+func _is_level(scene: Node) -> bool:
+	return scene != null and scene.get("level_path") is String
+
+
+## Откуда загружена сцена: у уровня — его источник (level_path), у экрана — путь сцены
+func _source_path(scene: Node) -> String:
+	if _is_level(scene) and scene.get("level_path") != "":
+		return scene.get("level_path")
+	return scene.scene_file_path
 
 
 func _update_stack(path: String) -> void:
