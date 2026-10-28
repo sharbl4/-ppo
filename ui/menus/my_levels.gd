@@ -1,32 +1,226 @@
 extends MenuScreen
 
-## «Мои уровни» — заглушка, пока нет редактора уровней: на живом фоне значок,
-## «Скоро», бейдж «В разработке» и пояснение. Строки появляются по очереди пружиной.
+## Библиотека пользовательских уровней: выбор, создание и управление черновиками.
 
-## Значок экрана (как на кнопке главного меню)
-const ICON: StringName = &"pencil-ruler"
-## Размер значка, px
-const ICON_SIZE: float = UiTokens.ROUND_LARGE / 2.0
+const BUTTON_SCENE: PackedScene = preload("res://ui/components/game_button.tscn")
+const CARD_SCENE: PackedScene = preload("res://ui/components/card.tscn")
+const EDITOR_SCENE: String = "res://ui/editor/editor_screen.tscn"
 
 @onready var header: ScreenHeader = %Header
-@onready var _lines: VBoxContainer = %Lines
-@onready var _icon: TextureRect = %Icon
-@onready var _margin: MarginContainer = $Margin
+@onready var create_button: GameButton = %CreateButton
+@onready var list: VBoxContainer = %LevelList
+@onready var empty_state: Label = %EmptyState
+@onready var detail_title: Label = %DetailTitle
+@onready var detail_subtitle: Label = %DetailSubtitle
+@onready var detail_status: Label = %DetailStatus
+@onready var actions: VBoxContainer = %Actions
+
+var selected_id: String = ""
+var _create_district: String = "central"
+var _districts: Array[String] = []
 
 
 func _ready() -> void:
-	for side: StringName in [&"margin_left", &"margin_top", &"margin_right", &"margin_bottom"]:
-		_margin.add_theme_constant_override(side, UiTokens.SPACE_4)
-	_lines.add_theme_constant_override(&"separation", UiTokens.SPACE_3)
-	_icon.texture = load(UiTokens.ICON_DIR + ICON + ".svg")
-	_icon.custom_minimum_size = Vector2.ONE * ICON_SIZE
-	_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_icon.modulate = UiTokens.PRIMARY_DARK
 	header.back_pressed.connect(go_back)
-	header.back_button.grab_focus()
-	_appear.call_deferred()
+	create_button.pressed.connect(_show_create_sheet)
+	_build_actions()
+	_refresh_list()
+	_refresh_details()
 
 
-## Строки появляются по очереди (после раскладки: пружина — от центра строки)
-func _appear() -> void:
-	UiMotion.pop_in_each(create_tween().set_parallel(true), _lines.get_children(), UiTokens.STAGGER * 2.0)
+func _build_actions() -> void:
+	actions.add_child(_make_button("Править", &"pencil", _edit_selected))
+	actions.add_child(_make_button("Переименовать", &"type", _rename_selected,
+			GameButton.Variant.SECONDARY))
+	actions.add_child(_make_button("Дублировать", &"copy", _duplicate_selected,
+			GameButton.Variant.SECONDARY))
+	actions.add_child(_make_button("Удалить", &"trash-2", _delete_selected,
+			GameButton.Variant.DANGER))
+
+
+func _refresh_list() -> void:
+	for child: Node in list.get_children():
+		child.queue_free()
+	var levels: Array[LevelData] = LevelEditorRuntime.repository.list_levels()
+	empty_state.visible = levels.is_empty()
+	for data: LevelData in levels:
+		var card: Card = CARD_SCENE.instantiate()
+		card.interactive = true
+		card.selected = data.id == selected_id
+		card.pressed.connect(_select_level.bind(data.id))
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override(&"separation", UiTokens.SPACE_2)
+		var labels: VBoxContainer = VBoxContainer.new()
+		labels.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var title: Label = Label.new()
+		title.text = data.title
+		title.theme_type_variation = &"LabelBold"
+		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		labels.add_child(title)
+		var subtitle: Label = Label.new()
+		subtitle.text = _district_name(data.district) + " · " + ("пройден автором" if data.verified else "черновик")
+		subtitle.theme_type_variation = &"LabelSmall"
+		labels.add_child(subtitle)
+		row.add_child(labels)
+		var badge: Badge = Badge.new()
+		badge.tone = Badge.Tone.PRIMARY if data.verified else Badge.Tone.NEUTRAL
+		badge.text = "✓" if data.verified else "…"
+		row.add_child(badge)
+		card.add_child(row)
+		list.add_child(card)
+	if not selected_id.is_empty() and LevelEditorRuntime.repository.load_level(selected_id) == null:
+		selected_id = ""
+	if selected_id.is_empty() and not levels.is_empty():
+		selected_id = levels[0].id
+	_refresh_details()
+
+
+func _select_level(level_id: String) -> void:
+	selected_id = level_id
+	_refresh_list()
+
+
+func _refresh_details() -> void:
+	var data: LevelData = LevelEditorRuntime.repository.load_level(selected_id) if not selected_id.is_empty() else null
+	var has_level: bool = data != null
+	for child: Node in actions.get_children():
+		(child as GameButton).disabled = not has_level
+	detail_title.text = data.title if has_level else "Выбери уровень"
+	detail_subtitle.text = _district_name(data.district) if has_level else "Уровни хранятся на устройстве"
+	if not has_level:
+		detail_status.text = "Создай уровень или выбери его в списке."
+		return
+	var validator: LevelValidator = LevelValidator.new(1.2)
+	var issues: Array[LevelIssue] = validator.validate(data)
+	var errors: int = 0
+	for issue: LevelIssue in issues:
+		if issue.is_error():
+			errors += 1
+	detail_status.text = "Пройден автором" if data.verified else "Ошибок: %d · замечаний: %d" \
+				% [errors, issues.size() - errors]
+
+
+func _show_create_sheet() -> void:
+	_districts.clear()
+	for item: Dictionary in ShopCatalog.items_of(ShopCatalog.LOCATION):
+		if Progress.is_owned(item["id"]):
+			_districts.append(item["id"])
+	if _districts.is_empty():
+		Toast.show_message(self, "Сначала открой локацию в магазине", &"lock")
+		return
+	_create_district = _districts[0]
+	var sheet: Sheet = Sheet.new()
+	sheet.title = "Новый уровень"
+	sheet.max_share = 0.7
+	var label: Label = Label.new()
+	label.text = "Название"
+	label.theme_type_variation = &"LabelCaption"
+	sheet.body.add_child(label)
+	var title: LineEdit = LineEdit.new()
+	title.placeholder_text = "Например, Любинский проспект"
+	title.max_length = 48
+	title.text = "Новый уровень"
+	sheet.body.add_child(title)
+	var location_label: Label = Label.new()
+	location_label.text = "Локация"
+	location_label.theme_type_variation = &"LabelCaption"
+	sheet.body.add_child(location_label)
+	var location: GameButton = _make_button(_district_name(_create_district), &"map-pin",
+			Callable(), GameButton.Variant.SECONDARY)
+	location.pressed.connect(_cycle_district.bind(location))
+	sheet.body.add_child(location)
+	var create: GameButton = _make_button("Создать", &"plus", Callable(), GameButton.Variant.PRIMARY)
+	create.pressed.connect(_create_level.bind(title, location, sheet))
+	sheet.body.add_child(create)
+	sheet.open(self)
+	title.grab_focus()
+	title.select_all()
+
+
+func _cycle_district(button: GameButton) -> void:
+	if _districts.is_empty():
+		return
+	var index: int = _districts.find(_create_district)
+	_create_district = _districts[(index + 1) % _districts.size()]
+	button.text = _district_name(_create_district)
+
+
+func _create_level(title: LineEdit, _location: GameButton, sheet: Sheet) -> void:
+	if not LevelEditorRuntime.create_level(title.text, _create_district):
+		Toast.show_message(self, "Не удалось создать уровень", &"alert-triangle")
+		return
+	sheet.close()
+	GameState.go_to_scene(EDITOR_SCENE)
+
+
+func _edit_selected() -> void:
+	if not LevelEditorRuntime.open_level(selected_id):
+		Toast.show_message(self, "Не удалось открыть уровень", &"alert-triangle")
+		_refresh_list()
+		return
+	GameState.go_to_scene(EDITOR_SCENE)
+
+
+func _rename_selected() -> void:
+	var data: LevelData = LevelEditorRuntime.repository.load_level(selected_id)
+	if data == null:
+		return
+	_open_text_sheet("Переименовать", data.title, "Сохранить", func(text: String) -> void:
+		if LevelEditorRuntime.repository.rename_level(selected_id, text):
+			_refresh_list())
+
+
+func _duplicate_selected() -> void:
+	var copy: LevelData = LevelEditorRuntime.repository.duplicate_level(selected_id)
+	if copy == null:
+		Toast.show_message(self, "Не удалось дублировать уровень", &"alert-triangle")
+		return
+	selected_id = copy.id
+	_refresh_list()
+
+
+func _delete_selected() -> void:
+	var data: LevelData = LevelEditorRuntime.repository.load_level(selected_id)
+	if data == null:
+		return
+	var id: String = selected_id
+	confirm("Удалить уровень?", "«%s» будет удалён с устройства." % data.title, "Удалить",
+		func() -> void:
+			LevelEditorRuntime.repository.delete_level(id)
+			selected_id = ""
+			_refresh_list(), true)
+
+
+func _open_text_sheet(title_text: String, initial: String, action_text: String,
+		callback: Callable) -> void:
+	var sheet: Sheet = Sheet.new()
+	sheet.title = title_text
+	sheet.max_share = 0.6
+	var input: LineEdit = LineEdit.new()
+	input.text = initial
+	input.max_length = 48
+	sheet.body.add_child(input)
+	var save: GameButton = _make_button(action_text, &"check", Callable(), GameButton.Variant.PRIMARY)
+	save.pressed.connect(func() -> void:
+		callback.call(input.text)
+		sheet.close())
+	sheet.body.add_child(save)
+	sheet.open(self)
+	input.grab_focus()
+	input.select_all()
+
+
+func _district_name(id: String) -> String:
+	var item: Dictionary = ShopCatalog.find(id)
+	return str(item.get("name", "Локация"))
+
+
+func _make_button(text: String, icon_name: StringName, callback: Callable,
+		variant: GameButton.Variant = GameButton.Variant.PRIMARY) -> GameButton:
+	var button: GameButton = BUTTON_SCENE.instantiate()
+	button.text = text
+	button.icon_name = icon_name
+	button.variant = variant
+	button.size_preset = GameButton.Size.SMALL
+	button.pressed.connect(callback)
+	return button
