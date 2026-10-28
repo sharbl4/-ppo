@@ -3,7 +3,8 @@ extends MenuScreen
 ## Витрина компонентов (только отладочная сборка: клавиша G в главном меню).
 ## Все компоненты во всех состояниях: обычный, наведение, нажатие, выключен, фокус.
 ## «Наведение» и «фокус» здесь показаны подменой стиля — чтобы видеть все сразу,
-## а живые кнопки можно потрогать. Наверху — переключатель «меньше анимаций».
+## а живые кнопки можно потрогать. Внизу — кнопки, открывающие диалог, шторку и тост
+## по-настоящему. Наверху — переключатель «меньше анимаций».
 
 const VARIANTS: Array[String] = ["Основная", "Вторичная", "Прозрачная", "Опасная"]
 const STATES: Array[String] = ["Обычная", "Наведение", "Нажата", "Выключена", "Фокус"]
@@ -22,6 +23,9 @@ func _ready() -> void:
 	_add_round()
 	_add_inputs()
 	_add_tabs()
+	_add_surfaces()
+	_add_rings()
+	_add_overlays()
 
 
 func _add_motion_switch() -> void:
@@ -177,3 +181,114 @@ func _add_tabs() -> void:
 	tabs.tabs = PackedStringArray(["Звук", "Экран", "Управление"])
 	box.add_child(tabs)
 	box.add_child(pages)
+
+
+func _add_surfaces() -> void:
+	var box: VBoxContainer = _section("Card, Badge, WalletChip")
+	var row: HBoxContainer = _row(box)
+	for state: int in 3:
+		var card: Card = Card.new()
+		card.selected = state == 1
+		card.interactive = state == 2
+		card.custom_minimum_size = Vector2(UiTokens.ROUND_LARGE * 1.5, UiTokens.ROUND_LARGE)
+		var label: Label = Label.new()
+		label.text = ["Обычная", "Выбранная", "Нажми меня"][state]
+		label.theme_type_variation = &"LabelBold"
+		card.add_child(label)
+		if state == 2:
+			card.pressed.connect(func() -> void: Toast.show_message(self, "Карточка нажата", &"check"))
+		row.add_child(card)
+	var badges: HBoxContainer = _row(box)
+	for tone: Array in [[Badge.Tone.PRIMARY, "Надето", &"check"], [Badge.Tone.GOLD, "Рекорд", &"trophy"],
+			[Badge.Tone.DANGER, "−1", &"heart"], [Badge.Tone.WARNING, "Скоро", &"timer"],
+			[Badge.Tone.NEUTRAL, "Закрыто", &"lock"]]:
+		var badge: Badge = Badge.new()
+		badge.tone = tone[0]
+		badge.text = tone[1]
+		badge.icon_name = tone[2]
+		badges.add_child(badge)
+	# Кошелёк витрины не трогает настоящий: число ставим сами
+	var wallet: WalletChip = WalletChip.new()
+	wallet.name = "Wallet"
+	wallet.follow_wallet = false
+	badges.add_child(wallet)
+	wallet.set_count(Progress.wallet_tokens, false)
+	for change: int in [5, -5]:
+		var button: GameButton = GameButton.new()
+		button.text = "%+d" % change
+		button.variant = GameButton.Variant.SECONDARY
+		button.size_preset = GameButton.Size.SMALL
+		button.pressed.connect(func() -> void: wallet.set_count(maxi(wallet.target + change, 0), true))
+		badges.add_child(button)
+
+
+func _add_rings() -> void:
+	var box: VBoxContainer = _section("Кольцо ProgressRing")
+	var row: HBoxContainer = _row(box)
+	var rings: Array[ProgressRing] = []
+	for ring_set: Array in [[0.25, ProgressRing.Tone.PRIMARY, &"", false],
+			[0.6, ProgressRing.Tone.GOLD, &"coins", false], [1.0, ProgressRing.Tone.WARNING, &"coffee", false],
+			[0.4, ProgressRing.Tone.DANGER, &"coffee", true]]:
+		var ring: ProgressRing = ProgressRing.new()
+		ring.value = ring_set[0]
+		ring.tone = ring_set[1]
+		ring.icon_name = ring_set[2]
+		ring.small = ring_set[3]
+		ring.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(ring)
+		rings.append(ring)
+	var shuffle: GameButton = GameButton.new()
+	shuffle.text = "Случайно"
+	shuffle.variant = GameButton.Variant.SECONDARY
+	shuffle.pressed.connect(func() -> void:
+		for ring: ProgressRing in rings:
+			ring.animate_to(randf()))
+	row.add_child(shuffle)
+
+
+## Окна поверх экрана: кнопки открывают их по-настоящему
+func _add_overlays() -> void:
+	var box: VBoxContainer = _section("Окна Dialog, Sheet, Toast")
+	var row: HBoxContainer = _row(box)
+	var dialog: GameButton = _overlay_button(row, "OpenDialog", "Диалог")
+	dialog.pressed.connect(func() -> void:
+		confirm("Купить «Снегирь»?", "Спишется 15 жетонов, останется 5.", "Купить",
+				Toast.show_message.bind(self, "Куплено", &"check")))
+	var danger: GameButton = _overlay_button(row, "OpenDangerDialog", "Опасный диалог")
+	danger.variant = GameButton.Variant.DANGER
+	danger.pressed.connect(func() -> void:
+		confirm("Сбросить прогресс?", "Рекорды, жетоны и покупки сотрутся.", "Сбросить",
+				Toast.show_message.bind(self, "Сброшено понарошку", &"trash-2"), true))
+	var sheet: GameButton = _overlay_button(row, "OpenSheet", "Шторка")
+	sheet.pressed.connect(_open_sheet)
+	var toast: GameButton = _overlay_button(row, "ShowToast", "Тост")
+	toast.pressed.connect(func() -> void: Toast.show_message(self, "Настройки сохранены", &"check"))
+
+
+func _overlay_button(row: HBoxContainer, button_name: String, label: String) -> GameButton:
+	var button: GameButton = GameButton.new()
+	button.name = button_name
+	button.text = label
+	button.variant = GameButton.Variant.SECONDARY
+	row.add_child(button)
+	return button
+
+
+## Шторка-пример: как будут выглядеть настройки
+func _open_sheet() -> void:
+	var sheet: Sheet = Sheet.new()
+	sheet.title = "Настройки"
+	for setting: String in ["Музыка", "Звуки", "Вибрация", "Меньше анимаций"]:
+		var line: HBoxContainer = HBoxContainer.new()
+		var label: Label = Label.new()
+		label.text = setting
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(label)
+		line.add_child(Toggle.new())
+		sheet.body.add_child(line)
+	var slider: GameSlider = GameSlider.new()
+	slider.max_value = 1.0
+	slider.step = 0.05
+	slider.value = 0.8
+	sheet.body.add_child(slider)
+	sheet.open(self)
