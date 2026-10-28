@@ -1,0 +1,103 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://characters/enemies/scooter/scooter.gd" id="1_scooter"]
+[ext_resource type="Script" path="res://core/pose.gd" id="2_pose"]
+[ext_resource type="Script" path="res://objects/editor_hints/direction_hint.gd" id="2_hint"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_scooter"]
+size = Vector2(24, 20)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_scooter"]
+animations = [{
+"frames": [],
+"loop": true,
+"name": &"ride",
+"speed": 8.0
+}]
+
+[node name="Scooter" type="Area2D"]
+script = ExtResource("1_scooter")
+stomp_score = 5
+death_sound = &"scooter_break"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_scooter")
+
+[node name="Body" type="Node2D" parent="."]
+
+[node name="Pose" type="Node2D" parent="Body"]
+position = Vector2(0, 10)
+script = ExtResource("2_pose")
+
+[node name="Sprite" type="AnimatedSprite2D" parent="Body/Pose"]
+sprite_frames = SubResource("SpriteFrames_scooter")
+animation = &"ride"
+offset = Vector2(0, -12)
+
+[node name="Placeholder" type="Node2D" parent="Body/Pose"]
+position = Vector2(0, -10)
+
+[node name="BackHalf" type="Node2D" parent="Body/Pose/Placeholder"]
+position = Vector2(-5, 4)
+
+[node name="DeckBack" type="Polygon2D" parent="Body/Pose/Placeholder/BackHalf"]
+position = Vector2(5, -4)
+color = Color(0.3, 0.75, 0.3, 1)
+polygon = PackedVector2Array(-11, 3, 0, 3, 0, 6, -11, 6)
+
+[node name="Sticker" type="Polygon2D" parent="Body/Pose/Placeholder/BackHalf"]
+position = Vector2(5, -4)
+color = Color(0.95, 0.95, 0.95, 1)
+polygon = PackedVector2Array(-6, 3, -2, 3, -2, 5, -6, 5)
+
+[node name="FrontHalf" type="Node2D" parent="Body/Pose/Placeholder"]
+position = Vector2(6, -2)
+
+[node name="DeckFront" type="Polygon2D" parent="Body/Pose/Placeholder/FrontHalf"]
+position = Vector2(-6, 2)
+color = Color(0.3, 0.75, 0.3, 1)
+polygon = PackedVector2Array(0, 3, 9, 3, 10, 6, 0, 6)
+
+[node name="Stem" type="Polygon2D" parent="Body/Pose/Placeholder/FrontHalf"]
+position = Vector2(-6, 2)
+color = Color(0.25, 0.27, 0.3, 1)
+polygon = PackedVector2Array(7, 4, 7, -9, 9, -9, 10, 4)
+
+[node name="Handlebar" type="Polygon2D" parent="Body/Pose/Placeholder/FrontHalf"]
+position = Vector2(-6, 2)
+color = Color(0.15, 0.15, 0.17, 1)
+polygon = PackedVector2Array(4, -10, 12, -10, 12, -8, 4, -8)
+
+[node name="Light" type="Polygon2D" parent="Body/Pose/Placeholder/FrontHalf"]
+position = Vector2(-6, 2)
+color = Color(1, 0.95, 0.6, 1)
+polygon = PackedVector2Array(9, -6, 11, -6, 11, -4, 9, -4)
+
+[node name="BackWheel" type="Polygon2D" parent="Body/Pose/Placeholder"]
+position = Vector2(-8, 7)
+color = Color(0.12, 0.12, 0.14, 1)
+polygon = PackedVector2Array(-1.5, -3, 1.5, -3, 3, -1.5, 3, 1.5, 1.5, 3, -1.5, 3, -3, 1.5, -3, -1.5)
+
+[node name="BackSpoke" type="Polygon2D" parent="Body/Pose/Placeholder/BackWheel"]
+color = Color(0.55, 0.57, 0.6, 1)
+polygon = PackedVector2Array(-0.5, -2.5, 0.5, -2.5, 0.5, 2.5, -0.5, 2.5)
+
+[node name="FrontWheel" type="Polygon2D" parent="Body/Pose/Placeholder"]
+position = Vector2(8, 7)
+color = Color(0.12, 0.12, 0.14, 1)
+polygon = PackedVector2Array(-1.5, -3, 1.5, -3, 3, -1.5, 3, 1.5, 1.5, 3, -1.5, 3, -3, 1.5, -3, -1.5)
+
+[node name="FrontSpoke" type="Polygon2D" parent="Body/Pose/Placeholder/FrontWheel"]
+color = Color(0.55, 0.57, 0.6, 1)
+polygon = PackedVector2Array(-0.5, -2.5, 0.5, -2.5, 0.5, 2.5, -0.5, 2.5)
+
+[node name="WallRay" type="RayCast2D" parent="Body"]
+target_position = Vector2(16, 0)
+collision_mask = 3
+
+[node name="FloorRay" type="RayCast2D" parent="Body"]
+position = Vector2(14, 8)
+target_position = Vector2(0, 8)
+
+[node name="EditorHint" type="Node2D" parent="."]
+script = ExtResource("2_hint")

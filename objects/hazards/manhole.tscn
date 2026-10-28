@@ -1,0 +1,103 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://objects/hazards/manhole.gd" id="1_manhole"]
+[ext_resource type="Script" path="res://objects/editor_hints/manhole_hint.gd" id="2_hint"]
+[ext_resource type="Script" path="res://core/pose.gd" id="3_pose"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_hole"]
+resource_local_to_scene = true
+size = Vector2(64, 16)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_stepanych"]
+animations = [{
+"frames": [],
+"loop": true,
+"name": &"out",
+"speed": 6.0
+}, {
+"frames": [],
+"loop": true,
+"name": &"shake",
+"speed": 16.0
+}, {
+"frames": [],
+"loop": false,
+"name": &"hide",
+"speed": 15.0
+}]
+
+[node name="Manhole" type="Node2D"]
+script = ExtResource("1_manhole")
+
+[node name="Shaft" type="Polygon2D" parent="."]
+color = Color(0.1, 0.09, 0.1, 1)
+polygon = PackedVector2Array(0, 0, 64, 0, 64, 48, 0, 48)
+
+[node name="Lid" type="StaticBody2D" parent="."]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Lid"]
+position = Vector2(32, 8)
+shape = SubResource("RectangleShape2D_hole")
+
+[node name="Detector" type="Area2D" parent="."]
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Detector"]
+position = Vector2(32, 8)
+shape = SubResource("RectangleShape2D_hole")
+
+[node name="Stepanych" type="Node2D" parent="."]
+position = Vector2(32, 0)
+
+[node name="Pose" type="Node2D" parent="Stepanych"]
+position = Vector2(0, 16)
+script = ExtResource("3_pose")
+
+[node name="Sprite" type="AnimatedSprite2D" parent="Stepanych/Pose"]
+sprite_frames = SubResource("SpriteFrames_stepanych")
+animation = &"out"
+offset = Vector2(0, -12)
+
+[node name="Placeholder" type="Node2D" parent="Stepanych/Pose"]
+position = Vector2(0, -16)
+
+[node name="Vest" type="Polygon2D" parent="Stepanych/Pose/Placeholder"]
+color = Color(1, 0.5, 0.1, 1)
+polygon = PackedVector2Array(-7, 6, 7, 6, 7, 16, -7, 16)
+
+[node name="VestStripe" type="Polygon2D" parent="Stepanych/Pose/Placeholder"]
+color = Color(0.9, 0.9, 0.85, 1)
+polygon = PackedVector2Array(-7, 10, 7, 10, 7, 11, -7, 11)
+
+[node name="Head" type="Polygon2D" parent="Stepanych/Pose/Placeholder"]
+color = Color(0.9, 0.7, 0.58, 1)
+polygon = PackedVector2Array(-4, -2, 4, -2, 4, 6, -4, 6)
+
+[node name="LeftEye" type="Polygon2D" parent="Stepanych/Pose/Placeholder/Head"]
+color = Color(0.1, 0.1, 0.1, 1)
+polygon = PackedVector2Array(-3, 0, -2, 0, -2, 1, -3, 1)
+
+[node name="RightEye" type="Polygon2D" parent="Stepanych/Pose/Placeholder/Head"]
+color = Color(0.1, 0.1, 0.1, 1)
+polygon = PackedVector2Array(1, 0, 2, 0, 2, 1, 1, 1)
+
+[node name="Mustache" type="Polygon2D" parent="Stepanych/Pose/Placeholder/Head"]
+color = Color(0.35, 0.25, 0.18, 1)
+polygon = PackedVector2Array(-3, 3, 3, 3, 3, 4, -3, 4)
+
+[node name="Helmet" type="Polygon2D" parent="Stepanych/Pose/Placeholder/Head"]
+color = Color(1, 0.8, 0.1, 1)
+polygon = PackedVector2Array(-6, -1, -6, -2, -5, -4, -3, -6, 3, -6, 5, -4, 6, -2, 6, -1)
+
+[node name="LeftHand" type="Polygon2D" parent="Stepanych"]
+position = Vector2(-32, 0)
+color = Color(0.25, 0.4, 0.75, 1)
+polygon = PackedVector2Array(-1, -2, 3, -2, 3, 2, -1, 2)
+
+[node name="RightHand" type="Polygon2D" parent="Stepanych"]
+position = Vector2(32, 0)
+color = Color(0.25, 0.4, 0.75, 1)
+polygon = PackedVector2Array(-3, -2, 1, -2, 1, 2, -3, 2)
+
+[node name="EditorHint" type="Node2D" parent="."]
+script = ExtResource("2_hint")

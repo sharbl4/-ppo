@@ -1,0 +1,25 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://objects/pickups/token.gd" id="1_token"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_token"]
+radius = 12.0
+
+[node name="Token" type="Area2D"]
+script = ExtResource("1_token")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_token")
+
+[node name="Coin" type="Polygon2D" parent="."]
+color = Color(1, 0.82, 0.1, 1)
+polygon = PackedVector2Array(12, 0, 10.392, 6, 6, 10.392, 0, 12, -6, 10.392, -10.392, 6, -12, 0, -10.392, -6, -6, -10.392, 0, -12, 6, -10.392, 10.392, -6)
+
+[node name="Inner" type="Polygon2D" parent="Coin"]
+color = Color(0.85, 0.6, 0.05, 1)
+polygon = PackedVector2Array(8, 0, 6.928, 4, 4, 6.928, 0, 8, -4, 6.928, -6.928, 4, -8, 0, -6.928, -4, -4, -6.928, 0, -8, 4, -6.928, 6.928, -4)
+
+[node name="Letter" type="Line2D" parent="Coin"]
+points = PackedVector2Array(-4, 4, -4, -4, 0, 1, 4, -4, 4, 4)
+width = 2.0
+default_color = Color(0.6, 0.1, 0.1, 1)

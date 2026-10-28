@@ -11,14 +11,14 @@ config_version=5
 [application]
 
 config/name="Выбраться из Омска"
-run/main_scene="res://ui/splash.tscn"
+run/main_scene="res://ui/menus/splash.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 config/icon="res://icon.svg"
 
 [autoload]
 
-GameState="*res://globals/game_state.gd"
-Sfx="*res://globals/sfx.gd"
+GameState="*res://autoload/game_state.gd"
+Sfx="*res://autoload/sfx.gd"
 
 [display]
 
