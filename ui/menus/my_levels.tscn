@@ -45,7 +45,7 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
 text = "Создать уровень"
-icon_name = &"plus"
+icon_name = &"pencil-ruler"
 
 [node name="Content" type="HSplitContainer" parent="Margin/Layout"]
 layout_mode = 2

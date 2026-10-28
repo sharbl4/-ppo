@@ -9,7 +9,7 @@ const CATEGORY_ORDER: Array[int] = [LevelCatalog.Category.START, LevelCatalog.Ca
 		LevelCatalog.Category.HAZARD, LevelCatalog.Category.DECOR, LevelCatalog.Category.HINT]
 
 @onready var header: ScreenHeader = %Header
-@onready var toolbar: HBoxContainer = %Toolbar
+@onready var toolbar: HFlowContainer = %Toolbar
 @onready var canvas: EditorCanvas = %Canvas
 @onready var status: Label = %Status
 @onready var issue_list: VBoxContainer = %IssueList
@@ -54,13 +54,14 @@ func _exit_tree() -> void:
 
 
 func _build_toolbar() -> void:
-	_add_mode_button("Строить", EditorCanvas.ToolMode.BUILD, &"pencil")
-	_add_mode_button("Править", EditorCanvas.ToolMode.EDIT, &"move")
+	_add_mode_button("Строить", EditorCanvas.ToolMode.BUILD, &"pencil-ruler")
+	_add_mode_button("Править", EditorCanvas.ToolMode.EDIT, &"hand")
 	_add_mode_button("Удалить", EditorCanvas.ToolMode.DELETE, &"trash-2", GameButton.Variant.DANGER)
-	_undo_button = _add_button(toolbar, "Отменить", &"undo", _undo, GameButton.Variant.SECONDARY)
-	_redo_button = _add_button(toolbar, "Повторить", &"redo", _redo, GameButton.Variant.SECONDARY)
-	_add_button(toolbar, "Сохранить", &"save", _save, GameButton.Variant.SECONDARY)
-	_add_button(toolbar, "Проверить", &"shield-check", _validate, GameButton.Variant.SECONDARY)
+	_undo_button = _add_button(toolbar, "Отменить", &"rotate-ccw", _undo, GameButton.Variant.SECONDARY)
+	_redo_button = _add_button(toolbar, "Повторить", &"rotate-ccw", _redo, GameButton.Variant.SECONDARY)
+	_add_button(toolbar, "Сохранить", &"check", _save, GameButton.Variant.SECONDARY)
+	_add_button(toolbar, "Проверить", &"check", _validate, GameButton.Variant.SECONDARY)
+	_add_button(toolbar, "Плейтест", &"play", _open_playtest_sheet, GameButton.Variant.PRIMARY)
 	_refresh_history()
 
 
@@ -88,13 +89,13 @@ func _build_categories() -> void:
 		button.button_pressed = category == _category
 		button.pressed.connect(_select_category.bind(category, button))
 		categories.add_child(button)
-	var ground: GameButton = _make_button("Земля", &"square", GameButton.Variant.SECONDARY)
+	var ground: GameButton = _make_button("Земля", &"layers", GameButton.Variant.SECONDARY)
 	ground.pressed.connect(_select_tile.bind(LevelTiles.Kind.GROUND, ground))
 	categories.add_child(ground)
-	var platform: GameButton = _make_button("Платформа", &"minus", GameButton.Variant.SECONDARY)
+	var platform: GameButton = _make_button("Платформа", &"", GameButton.Variant.SECONDARY)
 	platform.pressed.connect(_select_tile.bind(LevelTiles.Kind.PLATFORM, platform))
 	categories.add_child(platform)
-	var wall: GameButton = _make_button("Стена", &"box", GameButton.Variant.SECONDARY)
+	var wall: GameButton = _make_button("Стена", &"house", GameButton.Variant.SECONDARY)
 	wall.pressed.connect(_select_tile.bind(LevelTiles.Kind.WALL, wall))
 	categories.add_child(wall)
 
@@ -160,7 +161,7 @@ func _add_property(item: Dictionary, name: String, spec: Dictionary) -> void:
 	var value: Variant = LevelCatalog.json_value(item, name)
 	match kind:
 		"enum":
-			var option: GameButton = _make_button(str(value).capitalize(), &"chevron-down",
+			var option: GameButton = _make_button(str(value).capitalize(), &"chevron-right",
 					GameButton.Variant.SECONDARY)
 			option.pressed.connect(_cycle_enum.bind(item, name, spec["values"].keys()))
 			property_list.add_child(option)
@@ -305,12 +306,39 @@ func _save() -> void:
 	if LevelEditorRuntime.save_current():
 		Toast.show_message(self, "Уровень сохранён", &"check")
 	else:
-		Toast.show_message(self, "Не удалось сохранить уровень", &"alert-triangle")
+		Toast.show_message(self, "Не удалось сохранить уровень", &"info")
 
 
 func _validate() -> void:
 	if LevelEditorRuntime.session != null:
 		LevelEditorRuntime.session.validate()
+
+
+func _open_playtest_sheet() -> void:
+	var sheet: Sheet = Sheet.new()
+	sheet.title = "Плейтест"
+	sheet.max_share = 0.45
+	var from_start: GameButton = _make_button("С начала", &"rotate-ccw")
+	from_start.pressed.connect(_playtest_from_start)
+	var from_here: GameButton = _make_button("Отсюда", &"map", GameButton.Variant.SECONDARY)
+	from_here.pressed.connect(_playtest_from_here)
+	sheet.body.add_child(from_start)
+	sheet.body.add_child(from_here)
+	sheet.open(self)
+
+
+func _playtest_from_start() -> void:
+	if not LevelEditorRuntime.start_playtest(false, Vector2.ZERO):
+		Toast.show_message(self, "Не удалось сохранить уровень", &"info")
+
+
+func _playtest_from_here() -> void:
+	var position: Vector2 = canvas.camera_center
+	var selected: Dictionary = LevelEditorRuntime.session.selected
+	if not selected.is_empty():
+		position = LevelCatalog.world_position(selected["type"], selected["at"], selected["off"])
+	if not LevelEditorRuntime.start_playtest(true, position):
+		Toast.show_message(self, "Не удалось сохранить уровень", &"info")
 
 
 func _undo() -> void:

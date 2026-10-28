@@ -29,10 +29,12 @@ func _ready() -> void:
 
 
 func _build_actions() -> void:
-	actions.add_child(_make_button("Править", &"pencil", _edit_selected))
-	actions.add_child(_make_button("Переименовать", &"type", _rename_selected,
+	actions.add_child(_make_button("Играть", &"play", _play_selected,
+			GameButton.Variant.PRIMARY))
+	actions.add_child(_make_button("Править", &"pencil-ruler", _edit_selected))
+	actions.add_child(_make_button("Переименовать", &"pencil-ruler", _rename_selected,
 			GameButton.Variant.SECONDARY))
-	actions.add_child(_make_button("Дублировать", &"copy", _duplicate_selected,
+	actions.add_child(_make_button("Дублировать", &"layers", _duplicate_selected,
 			GameButton.Variant.SECONDARY))
 	actions.add_child(_make_button("Удалить", &"trash-2", _delete_selected,
 			GameButton.Variant.DANGER))
@@ -125,11 +127,11 @@ func _show_create_sheet() -> void:
 	location_label.text = "Локация"
 	location_label.theme_type_variation = &"LabelCaption"
 	sheet.body.add_child(location_label)
-	var location: GameButton = _make_button(_district_name(_create_district), &"map-pin",
+	var location: GameButton = _make_button(_district_name(_create_district), &"map",
 			Callable(), GameButton.Variant.SECONDARY)
 	location.pressed.connect(_cycle_district.bind(location))
 	sheet.body.add_child(location)
-	var create: GameButton = _make_button("Создать", &"plus", Callable(), GameButton.Variant.PRIMARY)
+	var create: GameButton = _make_button("Создать", &"pencil-ruler", Callable(), GameButton.Variant.PRIMARY)
 	create.pressed.connect(_create_level.bind(title, location, sheet))
 	sheet.body.add_child(create)
 	sheet.open(self)
@@ -147,7 +149,7 @@ func _cycle_district(button: GameButton) -> void:
 
 func _create_level(title: LineEdit, _location: GameButton, sheet: Sheet) -> void:
 	if not LevelEditorRuntime.create_level(title.text, _create_district):
-		Toast.show_message(self, "Не удалось создать уровень", &"alert-triangle")
+		Toast.show_message(self, "Не удалось создать уровень", &"info")
 		return
 	sheet.close()
 	GameState.go_to_scene(EDITOR_SCENE)
@@ -155,10 +157,16 @@ func _create_level(title: LineEdit, _location: GameButton, sheet: Sheet) -> void
 
 func _edit_selected() -> void:
 	if not LevelEditorRuntime.open_level(selected_id):
-		Toast.show_message(self, "Не удалось открыть уровень", &"alert-triangle")
+		Toast.show_message(self, "Не удалось открыть уровень", &"info")
 		_refresh_list()
 		return
 	GameState.go_to_scene(EDITOR_SCENE)
+
+
+func _play_selected() -> void:
+	if not LevelEditorRuntime.open_level(selected_id) \
+			or not LevelEditorRuntime.start_playtest(false, Vector2.ZERO, "res://ui/menus/my_levels.tscn"):
+		Toast.show_message(self, "Не удалось запустить уровень", &"info")
 
 
 func _rename_selected() -> void:
@@ -173,7 +181,7 @@ func _rename_selected() -> void:
 func _duplicate_selected() -> void:
 	var copy: LevelData = LevelEditorRuntime.repository.duplicate_level(selected_id)
 	if copy == null:
-		Toast.show_message(self, "Не удалось дублировать уровень", &"alert-triangle")
+		Toast.show_message(self, "Не удалось дублировать уровень", &"info")
 		return
 	selected_id = copy.id
 	_refresh_list()

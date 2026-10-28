@@ -28,6 +28,8 @@ enum Kind { SCREEN, CURTAIN }
 const MAIN_MENU: String = "res://ui/menus/main_menu.tscn"
 ## Всё, что лежит здесь, — уровни: переход к ним и от них — шторкой
 const LEVELS_DIR: String = "res://levels/"
+## JSON-уровни собираются в этом хосте, но переход всё равно остаётся внутри UiRouter
+const JSON_LEVEL_HOST: String = "res://levels/template/level_runtime.tscn"
 ## Стек не длиннее (самые старые экраны после главного меню забываются)
 const STACK_LIMIT: int = 8
 const GAME_THEME: Theme = preload("res://ui/theme/game_theme.tres")
@@ -118,7 +120,11 @@ func _start(path: String, kind: Kind, backward: bool) -> void:
 ## Шторка или сдвиг: шторка, если идём в уровень или уходим с него
 func _kind_for(path: String) -> Kind:
 	var from_level: bool = _is_level(get_tree().current_scene)
-	return Kind.CURTAIN if from_level or path.begins_with(LEVELS_DIR) else Kind.SCREEN
+	return Kind.CURTAIN if from_level or _is_level_path(path) else Kind.SCREEN
+
+
+func _is_level_path(path: String) -> bool:
+	return path.begins_with(LEVELS_DIR) or path.get_extension().to_lower() == "json"
 
 
 ## Сцена — уровень: у корня есть источник уровня (level_path, см. level.gd)
@@ -139,7 +145,7 @@ func _update_stack(path: String) -> void:
 		_stack.resize(index + 1)
 	elif path == MAIN_MENU:
 		_stack = PackedStringArray([path])
-	elif not path.begins_with(LEVELS_DIR):
+	elif not _is_level_path(path):
 		_stack.append(path)
 		if _stack.size() > STACK_LIMIT:
 			_stack.remove_at(1)
@@ -150,7 +156,22 @@ func _update_stack(path: String) -> void:
 func _swap(path: String, kind: Kind, backward: bool, generation: int) -> void:
 	if generation != _generation:
 		return
-	var packed: PackedScene = load(path)
+	var scene_path: String = path
+	if path.get_extension().to_lower() == "json":
+		if not LevelEditorRuntime.prepare_runtime(path):
+			push_error("UiRouter: не удалось подготовить JSON-уровень " + path)
+			get_tree().paused = false
+			_hide_curtain()
+			_busy = false
+			return
+		scene_path = JSON_LEVEL_HOST
+	var packed: PackedScene = load(scene_path)
+	if packed == null:
+		push_error("UiRouter: не удалось загрузить сцену " + scene_path)
+		get_tree().paused = false
+		_hide_curtain()
+		_busy = false
+		return
 	if kind == Kind.SCREEN and not instant:
 		_take_snapshot()
 	var old: Node = get_tree().current_scene
@@ -260,8 +281,14 @@ func _build_curtain() -> void:
 ## Опустить шторку (с того места, где она сейчас), потом сменить сцену
 func _cover(path: String, backward: bool, generation: int) -> void:
 	var index: int = Levels.find(path)
-	_curtain_title.text = Levels.LIST[index]["title"] if index >= 0 else ""
-	_curtain_district.text = Levels.LIST[index]["district"] if index >= 0 else ""
+	if index >= 0:
+		_curtain_title.text = Levels.LIST[index]["title"]
+		_curtain_district.text = Levels.LIST[index]["district"]
+	else:
+		var meta: Dictionary = _json_level_meta(path) if path.get_extension().to_lower() == "json" else {}
+		_curtain_title.text = str(meta.get("title", ""))
+		var district: String = str(meta.get("district", ""))
+		_curtain_district.text = str(ShopCatalog.find(district).get("name", district))
 	# Старая сцена замирает под шторкой: герой не получит урон, кнопки не нажмутся дважды
 	get_tree().paused = true
 	var was_hidden: bool = not _curtain.visible
@@ -282,6 +309,15 @@ func _cover(path: String, backward: bool, generation: int) -> void:
 		UiMotion.ease_property(_curtain_tween, _curtain, ^"position:y", 0.0, UiTokens.CURTAIN_COVER,
 				UiTokens.EASE_APPEAR)
 	_curtain_tween.tween_callback(_swap.bind(path, Kind.CURTAIN, backward, generation))
+
+
+func _json_level_meta(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not parsed is Dictionary or not parsed.get("meta", {}) is Dictionary:
+		return {}
+	return parsed["meta"]
 
 
 ## Поднять шторку над новой сценой
