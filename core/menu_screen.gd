@@ -17,7 +17,6 @@ extends Control
 ## Экран закрылся (только если открыт поверх другого)
 signal closed
 
-const MAIN_MENU: String = "res://ui/menus/main_menu.tscn"
 const MENU_THEME: Theme = preload("res://ui/theme/menu_theme.tres")
 ## Действия клавиатуры и пульта, после которых показываем рамку фокуса
 const KEYBOARD_ACTIONS: Array[StringName] = [&"ui_up", &"ui_down", &"ui_left", &"ui_right",
@@ -67,13 +66,14 @@ func cancel_pressed() -> void:
 	go_back()
 
 
-## «Назад» (кнопка на экране и «назад» телефона). Главное меню закрывает игру
+## «Назад» (кнопка на экране и «назад» телефона): на экран под этим в стеке UiRouter
+## (обычно главное меню). Главное меню закрывает игру
 func go_back() -> void:
 	if overlay:
 		closed.emit()
 		queue_free()
 	else:
-		GameState.go_to_scene(MAIN_MENU)
+		GameState.go_to_scene(UiRouter.previous(), true)
 
 
 ## Окно подтверждения: заголовок, текст, кнопка «Да» с надписью ok_text и «Отмена».
