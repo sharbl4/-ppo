@@ -24,6 +24,8 @@ var _category: int = LevelCatalog.Category.START
 var _mode_buttons: Dictionary = {}
 var _undo_button: GameButton
 var _redo_button: GameButton
+var _copy_button: GameButton
+var _paste_button: GameButton
 var _property_title: Label
 var _tutorial_sheet: Sheet
 var _tutorial_label: Label
@@ -42,6 +44,7 @@ func _ready() -> void:
 	canvas.bind_session(session)
 	minimap.bind(canvas, session)
 	session.selection_changed.connect(_refresh_properties)
+	session.selection_changed.connect(_refresh_history)
 	session.validation_changed.connect(_refresh_issues)
 	session.changed.connect(_on_session_changed)
 	auto_save_timer.timeout.connect(_auto_save)
@@ -66,6 +69,10 @@ func _build_toolbar() -> void:
 	_add_mode_button("Удалить", EditorCanvas.ToolMode.DELETE, &"trash-2", GameButton.Variant.DANGER)
 	_undo_button = _add_button(toolbar, "Отменить", &"rotate-ccw", _undo, GameButton.Variant.SECONDARY)
 	_redo_button = _add_button(toolbar, "Повторить", &"rotate-ccw", _redo, GameButton.Variant.SECONDARY)
+	_copy_button = _add_button(toolbar, "Копировать", &"layers", _copy_selected,
+			GameButton.Variant.SECONDARY)
+	_paste_button = _add_button(toolbar, "Вставить", &"layers", _paste_selected,
+			GameButton.Variant.SECONDARY)
 	_add_button(toolbar, "Сохранить", &"check", _save, GameButton.Variant.SECONDARY)
 	_add_button(toolbar, "Проверить", &"check", _validate, GameButton.Variant.SECONDARY)
 	_add_button(toolbar, "Плейтест", &"play", _open_playtest_sheet, GameButton.Variant.PRIMARY)
@@ -405,11 +412,38 @@ func _redo() -> void:
 	_refresh_history()
 
 
+func _copy_selected() -> void:
+	var session: EditorSession = LevelEditorRuntime.session
+	if not session.selected.is_empty():
+		session.copy_object(session.selected)
+	_refresh_history()
+
+
+func _paste_selected() -> void:
+	var session: EditorSession = LevelEditorRuntime.session
+	var at: Vector2i = canvas.cell_at(canvas.get_local_mouse_position())
+	if not session.selected.is_empty():
+		at = session.selected["at"] + Vector2i.RIGHT
+	session.begin_transaction()
+	if session.paste_object(at):
+		session.commit_transaction()
+	else:
+		session.cancel_transaction()
+	_refresh_history()
+
+
 func _refresh_history() -> void:
 	if LevelEditorRuntime.session == null:
 		return
 	_undo_button.disabled = not LevelEditorRuntime.session.can_undo
 	_redo_button.disabled = not LevelEditorRuntime.session.can_redo
+	var selected: Dictionary = LevelEditorRuntime.session.selected
+	var copyable: bool = false
+	if not selected.is_empty():
+		var group: String = str(LevelCatalog.get_entry(selected["type"]).get("group", ""))
+		copyable = group != "start" and group != "finish"
+	_copy_button.disabled = not copyable
+	_paste_button.disabled = not LevelEditorRuntime.session.has_clipboard
 
 
 func _make_button(text: String, icon_name: StringName,
@@ -448,6 +482,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if key.ctrl_pressed and key.keycode == KEY_C:
 			var selected: Dictionary = LevelEditorRuntime.session.selected
 			LevelEditorRuntime.session.copy_object(selected)
+			_refresh_history()
 			get_viewport().set_input_as_handled()
 			return
 		if key.ctrl_pressed and key.keycode == KEY_V:
