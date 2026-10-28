@@ -4,7 +4,9 @@ extends MenuScreen
 ## точки страниц и «Играть» для текущей карточки; по бокам — стрелки.
 ## На карточке: «Уровень N» или «Бонус», название, округ и статус — рекорд (время
 ## и очки), «Не пройден», «Закрыт» (почему) или «В разработке». Нельзя сыграть —
-## «Играть» выключена. Открывается на первом открытом и ещё не пройденном уровне.
+## «Играть» выключена. Уровень в работе (wip) в обычной сборке — «В разработке»,
+## в отладочной — играбелен, с бейджем «В работе». Открывается на первом открытом,
+## готовом и ещё не пройденном уровне.
 ## В отладочной сборке клавиша U (в русской раскладке «г») открывает все уровни
 ## до выхода из игры (Levels.debug_unlock_all) — чтобы проверять с замками.
 
@@ -56,9 +58,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	super(event)
 
 
-## Можно ли сыграть уровень index: сцена есть и уровень открыт
+## Можно ли сыграть уровень index: доступен в этой сборке и открыт
 func is_playable(index: int) -> bool:
-	return Levels.exists(index) and Levels.is_unlocked(index)
+	return Levels.is_available(index) and Levels.is_unlocked(index)
 
 
 ## Карточки по списку уровней (заново — после отладочного «открыть все»)
@@ -70,10 +72,11 @@ func _make_cards() -> void:
 	header.title = TITLE + (" · отладка: всё открыто" if Levels.debug_unlock_all else "")
 
 
-## С какой карточки открыться: первый открытый, ещё не пройденный; все пройдены — первый
+## С какой карточки открыться: первый открытый, готовый (не в работе), ещё не пройденный;
+## таких нет — первый
 func _start_index() -> int:
 	for i: int in Levels.LIST.size():
-		if is_playable(i) and Progress.get_record(Levels.LIST[i]["path"]).is_empty():
+		if is_playable(i) and Levels.is_ready(i) and Progress.get_record(Levels.LIST[i]["path"]).is_empty():
 			return i
 	return 0
 
@@ -91,8 +94,12 @@ func _make_card(index: int) -> Card:
 	var kind: Badge = Badge.new()
 	kind.text = "Бонус" if bonus else "Уровень %d" % (index + 1)
 	kind.tone = Badge.Tone.GOLD if bonus else Badge.Tone.PRIMARY
-	kind.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	lines.add_child(kind)
+	var badges: HBoxContainer = HBoxContainer.new()
+	badges.add_theme_constant_override(&"separation", UiTokens.SPACE_1)
+	badges.add_child(kind)
+	if Levels.is_wip(index) and Levels.is_available(index):
+		badges.add_child(_status_badge("В работе", &"", Badge.Tone.WARNING))
+	lines.add_child(badges)
 	lines.add_child(_label(level["title"], &"LabelHeading"))
 	lines.add_child(_label(level["district"], &"LabelCaption"))
 	# Распорка: статус — внизу карточки
@@ -100,7 +107,7 @@ func _make_card(index: int) -> Card:
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	lines.add_child(gap)
 
-	if not Levels.exists(index):
+	if not Levels.is_available(index):
 		lines.add_child(_status_badge("В разработке", &"timer", Badge.Tone.WARNING))
 	elif not Levels.is_unlocked(index):
 		lines.add_child(_status_badge("Закрыт", &"lock", Badge.Tone.NEUTRAL))
