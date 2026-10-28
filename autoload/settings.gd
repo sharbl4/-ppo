@@ -29,6 +29,7 @@ const SPECS: Dictionary = {
 	"vibration": ["vibration", true],
 	"show_timer": ["show_timer", true],
 	"reduce_flashes": ["reduce_flashes", false],
+	"reduce_motion": ["reduce_motion", false],
 	"show_hints": ["show_hints", true],
 }
 ## Раздел в save.json
@@ -58,6 +59,9 @@ var vibration: bool = true
 var show_timer: bool = true
 # «Меньше вспышек»: без вспышки туриста, без мигания героя и крыльев
 var reduce_flashes: bool = false
+# «Меньше анимаций»: переходы — мгновенно или простым проявлением, без пружин,
+# параллакса, конфетти и движения фона (см. UiMotion)
+var reduce_motion: bool = false
 # Обучающие подсказки (зоны hint_zone): показывать, пока действие не выполнено
 var show_hints: bool = true
 ## Слой яркости и контраста (создаётся в _ready)
