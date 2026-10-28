@@ -259,9 +259,12 @@ func _add_overlays() -> void:
 	danger.pressed.connect(func() -> void:
 		confirm("Сбросить прогресс?", "Рекорды, жетоны и покупки сотрутся.", "Сбросить",
 				Toast.show_message.bind(self, "Сброшено понарошку", &"trash-2"), true))
-	var sheet: GameButton = _overlay_button(row, "OpenSheet", "Шторка")
-	sheet.pressed.connect(_open_sheet)
-	var toast: GameButton = _overlay_button(row, "ShowToast", "Тост")
+	var sheets: HBoxContainer = _row(box)
+	var top_sheet: GameButton = _overlay_button(sheets, "OpenSheetTop", "Шторка сверху")
+	top_sheet.pressed.connect(_open_settings_sheet)
+	var bottom_sheet: GameButton = _overlay_button(sheets, "OpenSheetBottom", "Шторка снизу")
+	bottom_sheet.pressed.connect(_open_small_sheet)
+	var toast: GameButton = _overlay_button(sheets, "ShowToast", "Тост")
 	toast.pressed.connect(func() -> void: Toast.show_message(self, "Настройки сохранены", &"check"))
 
 
@@ -274,9 +277,10 @@ func _overlay_button(row: HBoxContainer, button_name: String, label: String) -> 
 	return button
 
 
-## Шторка-пример: как будут выглядеть настройки
-func _open_sheet() -> void:
+## Шторка сверху — как будут выглядеть настройки и пауза
+func _open_settings_sheet() -> void:
 	var sheet: Sheet = Sheet.new()
+	sheet.edge = Sheet.Edge.TOP
 	sheet.title = "Настройки"
 	for setting: String in ["Музыка", "Звуки", "Вибрация", "Меньше анимаций"]:
 		var line: HBoxContainer = HBoxContainer.new()
@@ -291,4 +295,22 @@ func _open_sheet() -> void:
 	slider.step = 0.05
 	slider.value = 0.8
 	sheet.body.add_child(slider)
+	sheet.open(self)
+
+
+## Шторка снизу — мелкая панель выбора
+func _open_small_sheet() -> void:
+	var sheet: Sheet = Sheet.new()
+	sheet.edge = Sheet.Edge.BOTTOM
+	sheet.title = "Поделиться рекордом"
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override(&"separation", UiTokens.SPACE_3)
+	for choice: String in ["Скопировать", "Картинкой"]:
+		var button: GameButton = GameButton.new()
+		button.text = choice
+		button.variant = GameButton.Variant.SECONDARY
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.pressed.connect(sheet.close.bind(false))
+		row.add_child(button)
+	sheet.body.add_child(row)
 	sheet.open(self)
