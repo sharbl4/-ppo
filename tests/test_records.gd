@@ -14,6 +14,8 @@ const FAKE_LEVEL: String = "res://levels/fake_level.tscn"
 var failed: int = 0
 var game_state: Node
 var game_speed: float
+var save_store: Node
+var progress: Node
 
 
 func _initialize() -> void:
@@ -22,7 +24,9 @@ func _initialize() -> void:
 
 func run() -> void:
 	game_state = root.get_node("GameState")
-	game_state.save_path = SAVE
+	save_store = root.get_node("SaveStore")
+	progress = root.get_node("Progress")
+	save_store.save_path = SAVE
 	DirAccess.remove_absolute(SAVE)
 	# Скорость игры из командной строки (-- 1.4), иначе по умолчанию из GameState
 	var args: PackedStringArray = OS.get_cmdline_user_args()
@@ -117,7 +121,7 @@ func test_records() -> void:
 	print("Рекорды")
 	game_state.game_speed = game_state.DEFAULT_GAME_SPEED
 	game_state.run_speed_multiplier = 1.0
-	game_state.records = {}
+	progress.records = {}
 	game_state.reset_game()
 	# Бонус за жизни: на финише все 3 жизни
 	var life_bonus: int = game_state.MAX_LIVES * game_state.LIFE_BONUS
@@ -125,7 +129,7 @@ func test_records() -> void:
 	game_state.start_timer()
 	await frames(1)
 	finish(50.0, 30)
-	var record: Dictionary = game_state.get_record(FAKE_LEVEL)
+	var record: Dictionary = progress.get_record(FAKE_LEVEL)
 	check(game_state.last_new_time_record and game_state.last_new_score_record,
 			"первый финиш — оба рекорда новые")
 	check(is_equal_approx(record.get("time", 0.0), 50.0) and record.get("score", 0) == 30 + life_bonus,
@@ -133,7 +137,7 @@ func test_records() -> void:
 
 	game_state.start_timer()
 	finish(60.0, 10)
-	record = game_state.get_record(FAKE_LEVEL)
+	record = progress.get_record(FAKE_LEVEL)
 	check(not game_state.last_new_time_record and not game_state.last_new_score_record,
 			"хуже — рекордов нет")
 	check(is_equal_approx(record.get("time", 0.0), 50.0) and record.get("score", 0) == 30 + life_bonus,
@@ -141,7 +145,7 @@ func test_records() -> void:
 
 	game_state.start_timer()
 	finish(40.0, 0)
-	record = game_state.get_record(FAKE_LEVEL)
+	record = progress.get_record(FAKE_LEVEL)
 	check(game_state.last_new_time_record and not game_state.last_new_score_record,
 			"быстрее, но меньше очков — только рекорд времени")
 	check(is_equal_approx(record.get("time", 0.0), 40.0) and record.get("score", 0) == 30 + life_bonus,
@@ -155,7 +159,7 @@ func test_records() -> void:
 		await frames(1)
 		game_state.set(key, normal)
 		finish(5.0, 500)
-		record = game_state.get_record(FAKE_LEVEL)
+		record = progress.get_record(FAKE_LEVEL)
 		check(game_state.last_debug_tuned and not game_state.last_new_time_record
 				and not game_state.last_new_score_record and is_equal_approx(record.get("time", 0.0), 40.0),
 				"%s меняли за попытку — рекорд не засчитан: %s" % [key, record])
@@ -168,21 +172,20 @@ func test_records() -> void:
 			"без отладки рекорд снова пишется")
 
 	# Рекорды на диске: читаются обратно
-	var saved: Dictionary = game_state.records.duplicate(true)
-	game_state.records = {}
-	game_state.load_records()
-	check(game_state.records == saved, "рекорды прочитаны с диска: %s" % game_state.records)
+	var saved: Dictionary = progress.records.duplicate(true)
+	progress.records = {}
+	save_store.reload()
+	check(progress.records == saved, "рекорды прочитаны с диска: %s" % progress.records)
 
 
 ## Старое сохранение без рекордов и испорченные рекорды читаются без ошибок
 func test_old_save() -> void:
 	print("Старое сохранение")
 	write_save({"wallet_tokens": 7})
-	game_state.load_wallet()
-	game_state.load_records()
-	check(game_state.wallet_tokens == 7, "кошелёк прочитан: %d" % game_state.wallet_tokens)
-	check(game_state.records.is_empty() and game_state.get_record(FAKE_LEVEL).is_empty(),
-			"рекордов нет: %s" % game_state.records)
+	save_store.reload()
+	check(progress.wallet_tokens == 7, "кошелёк прочитан: %d" % progress.wallet_tokens)
+	check(progress.records.is_empty() and progress.get_record(FAKE_LEVEL).is_empty(),
+			"рекордов нет: %s" % progress.records)
 
 	# Рекорд сохраняется рядом с кошельком, кошелёк не теряется
 	game_state.start_timer()
@@ -192,12 +195,12 @@ func test_old_save() -> void:
 			"в файле и кошелёк, и рекорд: %s" % data)
 
 	write_save({"wallet_tokens": 2, "records": {"a": {"time": "быстро", "score": -1}, "b": 5}})
-	game_state.load_records()
-	check(game_state.records.is_empty(), "испорченные рекорды пропущены: %s" % game_state.records)
+	save_store.reload()
+	check(progress.records.is_empty(), "испорченные рекорды пропущены: %s" % progress.records)
 
 	write_save({"wallet_tokens": 2, "records": [1, 2]})
-	game_state.load_records()
-	check(game_state.records.is_empty(), "records не словарь — рекордов нет")
+	save_store.reload()
+	check(progress.records.is_empty(), "records не словарь — рекордов нет")
 
 
 func write_save(data: Dictionary) -> void:

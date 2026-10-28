@@ -20,6 +20,9 @@ var failed: int = 0
 var game_state: Node
 var player: CharacterBody2D
 var panel: Control
+var save_store: Node
+var settings: Node
+var progress: Node
 
 
 func _initialize() -> void:
@@ -28,11 +31,13 @@ func _initialize() -> void:
 
 func run() -> void:
 	game_state = root.get_node("GameState")
-	game_state.save_path = SAVE
+	save_store = root.get_node("SaveStore")
+	settings = root.get_node("Settings")
+	progress = root.get_node("Progress")
+	save_store.save_path = SAVE
 	DirAccess.remove_absolute(SAVE)
 	write_save({})
-	game_state.load_settings()
-	game_state.load_hints()
+	save_store.reload()
 
 	test_save()
 	await test_show_and_hide()
@@ -43,8 +48,7 @@ func run() -> void:
 
 	release_all()
 	write_save({})
-	game_state.load_settings()
-	game_state.load_hints()
+	save_store.reload()
 	DirAccess.remove_absolute(SAVE)
 	print("Итого провалов: ", failed)
 	quit(1 if failed > 0 else 0)
@@ -128,44 +132,43 @@ func hidden() -> bool:
 func test_save() -> void:
 	print("Флаги подсказок в save.json")
 	write_save({"wallet_tokens": 5, "records": {"x": {"time": 1.0, "score": 2}}})
-	game_state.load_wallet()
-	game_state.load_hints()
-	check(game_state.hints_done.is_empty(), "старое сохранение без hints_done читается, флагов нет")
+	save_store.reload()
+	check(progress.hints_done.is_empty(), "старое сохранение без hints_done читается, флагов нет")
 	var emitted: Array = []
 	var on_done: Callable = func(action: StringName) -> void: emitted.append(action)
-	game_state.hint_done.connect(on_done)
-	game_state.mark_done(&"jump")
-	game_state.mark_done(&"jump")
-	game_state.hint_done.disconnect(on_done)
+	progress.hint_done.connect(on_done)
+	progress.mark_done(&"jump")
+	progress.mark_done(&"jump")
+	progress.hint_done.disconnect(on_done)
 	check(emitted == [&"jump"], "mark_done сообщает о действии один раз")
 	var data: Dictionary = read_save()
 	check(data.get("hints_done", {}).get("jump") == true, "флаг jump записан в save.json")
 	check(data.get("wallet_tokens") == 5.0 and data.has("records"), "кошелёк и рекорды не потерялись")
 
 	write_save({"hints_done": {"jump": true, "token": "да", "coffee": 1, "run": false}})
-	game_state.load_hints()
-	check(game_state.is_done(&"jump") and game_state.hints_done.size() == 1,
+	save_store.reload()
+	check(progress.is_done(&"jump") and progress.hints_done.size() == 1,
 			"испорченные флаги пропущены, верный прочитан")
 	write_save({"hints_done": "сломано"})
-	game_state.load_hints()
-	check(game_state.hints_done.is_empty(), "hints_done не словарь — флагов нет")
+	save_store.reload()
+	check(progress.hints_done.is_empty(), "hints_done не словарь — флагов нет")
 
 	write_save({"wallet_tokens": 9})
-	game_state.load_wallet()
-	game_state.mark_done(&"stomp")
-	game_state.reset_hints()
+	save_store.reload()
+	progress.mark_done(&"stomp")
+	progress.reset_hints()
 	data = read_save()
 	check(data.get("hints_done", {}).is_empty() and data.get("wallet_tokens") == 9.0,
 			"«показать заново» стирает только флаги подсказок")
-	game_state.mark_done(&"stomp")
-	game_state.reset_progress()
-	check(read_save().get("hints_done", {}).is_empty() and not game_state.is_done(&"stomp"),
+	progress.mark_done(&"stomp")
+	progress.reset()
+	check(read_save().get("hints_done", {}).is_empty() and not progress.is_done(&"stomp"),
 			"«сбросить прогресс» стирает и флаги подсказок")
 
 
 func test_show_and_hide() -> void:
 	print("Показ и скрытие по входу и выходу")
-	game_state.reset_hints()
+	progress.reset_hints()
 	await load_level()
 	await teleport(NO_ZONE)
 	check(hidden(), "вне зон плашки нет")
@@ -198,7 +201,7 @@ func test_show_and_hide() -> void:
 
 func test_close_by_action() -> void:
 	print("Закрытие по действию")
-	game_state.reset_hints()
+	progress.reset_hints()
 	await load_level()
 	await stand_in("HintJump")
 	check(showing("HintJump"), "подсказка прыжка видна")
@@ -206,13 +209,13 @@ func test_close_by_action() -> void:
 	await frames(3)
 	Input.action_release("jump")
 	await frames(30)
-	check(game_state.is_done(&"jump"), "прыжок отмечен")
+	check(progress.is_done(&"jump"), "прыжок отмечен")
 	check(hidden(), "после прыжка подсказка спряталась")
 	check(read_save().get("hints_done", {}).get("jump") == true, "флаг прыжка на диске")
 	await frames(60)
 
 	# «Показать заново» прямо на уровне: эта зона молчит до перезапуска уровня
-	game_state.reset_hints()
+	progress.reset_hints()
 	await frames(10)
 	check(hidden(), "выполненная зона не открывается до перезапуска уровня")
 	await teleport(NO_ZONE)
@@ -223,7 +226,7 @@ func test_close_by_action() -> void:
 	check(showing("HintJump"), "после перезапуска уровня подсказка снова видна")
 
 	# Сделано раньше — подсказка не появляется вовсе (и на других уровнях)
-	game_state.mark_done(&"coffee")
+	progress.mark_done(&"coffee")
 	await stand_in("HintCoffee")
 	check(hidden(), "действие уже сделано — подсказки нет")
 	await teleport(NO_ZONE)
@@ -231,29 +234,29 @@ func test_close_by_action() -> void:
 
 func test_setting() -> void:
 	print("Настройка «Показывать подсказки»")
-	game_state.reset_hints()
+	progress.reset_hints()
 	await load_level()
-	check(game_state.get_setting("show_hints") == true, "по умолчанию включено")
+	check(settings.get_value("show_hints") == true, "по умолчанию включено")
 	await stand_in("HintJump")
 	check(showing("HintJump"), "включено — подсказка видна")
-	game_state.set_setting("show_hints", false)
+	settings.set_value("show_hints", false)
 	await frames(30)
 	check(hidden(), "выключил, стоя в зоне — подсказка спряталась")
 	await teleport(NO_ZONE)
 	await stand_in("HintCoffee")
 	check(hidden(), "выключено — в другой зоне подсказки тоже нет")
-	game_state.set_setting("show_hints", true)
+	settings.set_value("show_hints", true)
 	await frames(30)
 	check(showing("HintCoffee"), "включил снова — подсказка вернулась")
-	game_state.save_game()
+	save_store.save()
 	check(read_save().get("settings", {}).get("show_hints") == true, "настройка на диске")
 	await teleport(NO_ZONE)
 
 
 func test_icons() -> void:
 	print("Значки: телефон (левша) и ПК")
-	game_state.reset_hints()
-	game_state.set_setting("left_handed", false)
+	progress.reset_hints()
+	settings.set_value("left_handed", false)
 	await load_level()
 	var left_icons: Control = panel.get_node("Center/Panel/Row/LeftIcons")
 	var right_icons: Control = panel.get_node("Center/Panel/Row/RightIcons")
@@ -265,7 +268,7 @@ func test_icons() -> void:
 	await frames(2)
 	check(right_icons.get_child_count() == 1 and left_icons.get_child_count() == 0
 			and right_icons.get_child(0).action == &"jump", "телефон: кнопка прыжка справа, как на экране")
-	game_state.set_setting("left_handed", true)
+	settings.set_value("left_handed", true)
 	await frames(2)
 	check(left_icons.get_child_count() == 1 and right_icons.get_child_count() == 0,
 			"левша: кнопка прыжка слева, как на экране")
@@ -273,7 +276,7 @@ func test_icons() -> void:
 	await stand_in("HintRun")
 	check(right_icons.get_child_count() == 2 and left_icons.get_child_count() == 0,
 			"левша: стрелки справа")
-	game_state.set_setting("left_handed", false)
+	settings.set_value("left_handed", false)
 	await frames(2)
 	check(left_icons.get_child_count() == 2 and right_icons.get_child_count() == 0,
 			"обычно: стрелки слева")
@@ -295,59 +298,59 @@ func test_actions() -> void:
 	Input.action_press("move_right")
 	await frames(45)
 	Input.action_release("move_right")
-	check(game_state.is_done(&"run"), "run: пробежал полсекунды")
+	check(progress.is_done(&"run"), "run: пробежал полсекунды")
 
 	await action_start(NO_ZONE)
 	Input.action_press("jump")
 	await frames(3)
 	Input.action_release("jump")
 	await frames(40)
-	check(game_state.is_done(&"jump") and game_state.is_done(&"short_jump")
-			and not game_state.is_done(&"long_jump"), "jump и short_jump: короткое нажатие")
+	check(progress.is_done(&"jump") and progress.is_done(&"short_jump")
+			and not progress.is_done(&"long_jump"), "jump и short_jump: короткое нажатие")
 
 	await action_start(NO_ZONE)
 	Input.action_press("jump")
 	await frames(50)
 	Input.action_release("jump")
 	await frames(30)
-	check(game_state.is_done(&"long_jump") and not game_state.is_done(&"short_jump"),
+	check(progress.is_done(&"long_jump") and not progress.is_done(&"short_jump"),
 			"long_jump: держал прыжок до вершины")
 
 	await action_start(NO_ZONE)
 	var pigeon: Node2D = current_scene.get_node("Enemies/Pigeon1")
 	player.global_position = pigeon.global_position + Vector2(0, -40)
 	await frames(40)
-	check(game_state.is_done(&"stomp"), "stomp: упал голубю на голову")
+	check(progress.is_done(&"stomp"), "stomp: упал голубю на голову")
 
 	await action_start(current_scene.get_node("Pickups/Token1").global_position)
-	check(game_state.is_done(&"token"), "token: подобрал жетон")
+	check(progress.is_done(&"token"), "token: подобрал жетон")
 
 	await action_start(current_scene.get_node("Pickups/CoffeeCup").global_position)
-	check(game_state.is_done(&"coffee"), "coffee: подобрал кофе")
+	check(progress.is_done(&"coffee"), "coffee: подобрал кофе")
 
 	await action_start(current_scene.get_node("Pickups/OmskBird").global_position)
-	check(not game_state.is_done(&"glide"), "glide: подобрать птицу мало")
+	check(not progress.is_done(&"glide"), "glide: подобрать птицу мало")
 	Input.action_press("jump")
 	await frames(70)
 	Input.action_release("jump")
-	check(game_state.is_done(&"glide"), "glide: держал прыжок в воздухе с птицей")
+	check(progress.is_done(&"glide"), "glide: держал прыжок в воздухе с птицей")
 
 	await action_start(current_scene.get_node("Pickups/CoffeeShop").global_position + Vector2(0, -20))
-	check(game_state.is_done(&"checkpoint"), "checkpoint: прошёл кофейню")
+	check(progress.is_done(&"checkpoint"), "checkpoint: прошёл кофейню")
 
 	# Люк: упал в дыру — не считается, вышел из зоны вправо — считается
 	var manhole_zone: Area2D = zone("HintManhole")
 	await action_start(manhole_zone.global_position + Vector2(24, -20))
 	player.global_position = manhole_zone.global_position + Vector2(120, 100)
 	await frames(10)
-	check(not game_state.is_done(&"manhole"), "manhole: провалился — не считается")
+	check(not progress.is_done(&"manhole"), "manhole: провалился — не считается")
 	await load_level()
 	remove_enemies()
 	await action_start(manhole_zone_point(-8))
 	Input.action_press("move_right")
 	await frames(20)
 	Input.action_release("move_right")
-	check(game_state.is_done(&"manhole"), "manhole: прошёл зону люка вправо")
+	check(progress.is_done(&"manhole"), "manhole: прошёл зону люка вправо")
 
 	# Турист движется, но он не транспорт
 	var tourist: Node2D = current_scene.get_node("Enemies/Tourist1")
@@ -355,11 +358,11 @@ func test_actions() -> void:
 	await frames(40)
 	check(player.is_on_floor() and player.get_platform_velocity().length() > 1.0,
 			"стоим на идущем туристе")
-	check(not game_state.is_done(&"ride"), "ride: турист — не транспорт")
+	check(not progress.is_done(&"ride"), "ride: турист — не транспорт")
 	var gazelle: Node2D = current_scene.get_node("Platforms/Gazelle1")
 	await action_start(gazelle.global_position + Vector2(0, -30))
 	await frames(40)
-	check(game_state.is_done(&"ride"), "ride: едет на ГАЗели")
+	check(progress.is_done(&"ride"), "ride: едет на ГАЗели")
 
 
 ## Точка у правого края зоны люка (на земле за дырой), dx — сдвиг от края
@@ -379,7 +382,7 @@ func remove_enemies() -> void:
 func action_start(pos: Vector2) -> void:
 	release_all()
 	game_state.reset_lives()
-	game_state.hints_done = {}
+	progress.hints_done = {}
 	await frames(2)
-	game_state.hints_done = {}
+	progress.hints_done = {}
 	await teleport(pos)

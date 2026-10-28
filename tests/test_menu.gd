@@ -29,6 +29,9 @@ const SCREENS: Dictionary = {
 
 var failed: int = 0
 var game_state: Node
+var save_store: Node
+var settings: Node
+var progress: Node
 
 
 func _initialize() -> void:
@@ -37,12 +40,12 @@ func _initialize() -> void:
 
 func run() -> void:
 	game_state = root.get_node("GameState")
-	game_state.save_path = SAVE
+	save_store = root.get_node("SaveStore")
+	settings = root.get_node("Settings")
+	progress = root.get_node("Progress")
+	save_store.save_path = SAVE
 	DirAccess.remove_absolute(SAVE)
-	game_state.load_wallet()
-	game_state.load_records()
-	game_state.load_purchases()
-	game_state.load_settings()
+	save_store.reload()
 
 	await test_splash()
 	await test_main_menu_screens()
@@ -185,7 +188,7 @@ func card_text(card: Node) -> String:
 
 func test_level_select() -> void:
 	print("Выбор уровня")
-	game_state.records = {}
+	progress.records = {}
 	await open("res://ui/menus/level_select.tscn", "LevelSelect")
 	var cards: Node = current_scene.get_node("Margin/VBox/Scroll/Cards")
 	var list: Array = load("res://core/levels.gd").LIST
@@ -201,7 +204,7 @@ func test_level_select() -> void:
 	check(future_ok, "несделанные уровни — серые, «в разработке»")
 	check("Бонусный" in card_text(cards.get_child(cards.get_child_count() - 1)), "метро помечено бонусным")
 
-	game_state.records = {SANDBOX: {"time": 83.4, "score": 120}}
+	progress.records = {SANDBOX: {"time": 83.4, "score": 120}}
 	await open(MAIN_MENU, "MainMenu")
 	await open("res://ui/menus/level_select.tscn", "LevelSelect")
 	first = current_scene.get_node("Margin/VBox/Scroll/Cards").get_child(0)
@@ -215,7 +218,7 @@ func test_level_select() -> void:
 		if game_state.timer_running:
 			break
 	check(game_state.timer_running, "уровень пошёл")
-	game_state.records = {}
+	progress.records = {}
 
 
 func test_settings_from_menu() -> void:
@@ -231,17 +234,17 @@ func test_settings_from_menu() -> void:
 			"вкладки: " + ", ".join(names))
 	var controls: Dictionary = current_scene.get("controls")
 	controls["music"].value = 35.0
-	check(is_equal_approx(game_state.music_volume, 0.35), "ползунок музыки применился сразу")
+	check(is_equal_approx(settings.music_volume, 0.35), "ползунок музыки применился сразу")
 	controls["show_timer"].button_pressed = false
-	check(not game_state.show_timer, "флажок таймера применился сразу")
+	check(not settings.show_timer, "флажок таймера применился сразу")
 	await press_key(KEY_ESCAPE)
 	await wait_scene("MainMenu")
 	var file: FileAccess = FileAccess.open(SAVE, FileAccess.READ)
 	var data: Dictionary = JSON.parse_string(file.get_as_text())
 	check(is_equal_approx(data["settings"]["music"], 0.35) and data["settings"]["show_timer"] == false,
 			"настройки записаны в save.json")
-	game_state.set_setting("music", game_state.DEFAULT_MUSIC_VOLUME)
-	game_state.set_setting("show_timer", true)
+	settings.set_value("music", settings.DEFAULT_MUSIC_VOLUME)
+	settings.set_value("show_timer", true)
 
 
 func test_settings_over_pause() -> void:
@@ -260,14 +263,14 @@ func test_settings_over_pause() -> void:
 	for way in ["Escape", "«назад» телефона"]:
 		pause.get_node("Root/Center/VBox/Buttons/SettingsButton").pressed.emit()
 		await frames(1)
-		var settings: Node = pause.get("settings")
-		check(settings != null and settings.is_inside_tree(), "«Настройки» открылись поверх паузы")
+		var settings_screen: Node = pause.get("settings")
+		check(settings_screen != null and settings_screen.is_inside_tree(), "«Настройки» открылись поверх паузы")
 		if way == "Escape":
 			await press_key(KEY_ESCAPE)
 		else:
 			await go_back_request()
 		await frames(1)
-		check(pause.get("settings") == null and not is_instance_valid(settings),
+		check(pause.get("settings") == null and not is_instance_valid(settings_screen),
 				way + " закрывает настройки")
 		check(pause.visible and paused and game_state.paused_by_player, way + ": пауза осталась")
 	await press_key(KEY_ESCAPE)

@@ -53,7 +53,7 @@ func make_card(index: int) -> Button:
 		add_line(lines, "закрыт", 14, GREY)
 		add_line(lines, "купи в магазине" if bonus else "пройди предыдущий", 12, GREY)
 	else:
-		var record: Dictionary = GameState.get_record(level["path"])
+		var record: Dictionary = Progress.get_record(level["path"])
 		if record.is_empty():
 			add_line(lines, "не пройден", 14, GREY)
 		else:

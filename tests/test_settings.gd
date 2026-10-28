@@ -15,6 +15,9 @@ const SAVE: String = "user://test_settings_save.json"
 
 var failed: int = 0
 var game_state: Node
+var save_store: Node
+var settings: Node
+var progress: Node
 
 
 func _initialize() -> void:
@@ -23,7 +26,10 @@ func _initialize() -> void:
 
 func run() -> void:
 	game_state = root.get_node("GameState")
-	game_state.save_path = SAVE
+	save_store = root.get_node("SaveStore")
+	settings = root.get_node("Settings")
+	progress = root.get_node("Progress")
+	save_store.save_path = SAVE
 	DirAccess.remove_absolute(SAVE)
 
 	test_old_save()
@@ -37,7 +43,7 @@ func run() -> void:
 
 	# Настройки по умолчанию — чтобы ничего не осталось после теста
 	write_save({})
-	game_state.load_settings()
+	save_store.reload()
 	DirAccess.remove_absolute(SAVE)
 	print("Итого провалов: ", failed)
 	quit(1 if failed > 0 else 0)
@@ -70,11 +76,11 @@ func read_save() -> Dictionary:
 
 ## Все настройки — как по умолчанию, кроме перечисленных в except
 func all_default(except: Array) -> bool:
-	for key in game_state.SETTINGS:
+	for key in settings.SPECS:
 		if key in except:
 			continue
-		if game_state.get_setting(key) != game_state.SETTINGS[key][1]:
-			print("    не по умолчанию: ", key, " = ", game_state.get_setting(key))
+		if settings.get_value(key) != settings.SPECS[key][1]:
+			print("    не по умолчанию: ", key, " = ", settings.get_value(key))
 			return false
 	return true
 
@@ -91,12 +97,12 @@ func load_level() -> void:
 func test_old_save() -> void:
 	print("Старое сохранение (только музыка и звуки)")
 	write_save({"wallet_tokens": 7, "settings": {"music": 0.5, "sfx": 0.3}})
-	game_state.load_settings()
-	check(is_equal_approx(game_state.music_volume, 0.5) and is_equal_approx(game_state.sfx_volume, 0.3),
+	save_store.reload()
+	check(is_equal_approx(settings.music_volume, 0.5) and is_equal_approx(settings.sfx_volume, 0.3),
 			"громкость из старого сохранения прочиталась")
 	check(all_default(["music", "sfx"]), "остальные настройки — по умолчанию")
 	write_save({"wallet_tokens": 7})
-	game_state.load_settings()
+	save_store.reload()
 	check(all_default([]), "без settings — всё по умолчанию")
 
 
@@ -104,35 +110,35 @@ func test_broken_save() -> void:
 	print("Испорченные настройки")
 	write_save({"settings": {"brightness": 5.0, "touch_scale": 0.1, "left_handed": "да",
 			"show_timer": 1.0, "master": "громко", "touch_opacity": -3.0}})
-	game_state.load_settings()
-	check(is_equal_approx(game_state.brightness, 1.2), "яркость 5 → 1.2 (предел)")
-	check(is_equal_approx(game_state.touch_scale, 0.8), "размер кнопок 0.1 → 0.8 (предел)")
-	check(is_equal_approx(game_state.touch_opacity, 0.3), "непрозрачность −3 → 0.3 (предел)")
-	check(game_state.left_handed == false and game_state.show_timer == true,
+	save_store.reload()
+	check(is_equal_approx(settings.brightness, 1.2), "яркость 5 → 1.2 (предел)")
+	check(is_equal_approx(settings.touch_scale, 0.8), "размер кнопок 0.1 → 0.8 (предел)")
+	check(is_equal_approx(settings.touch_opacity, 0.3), "непрозрачность −3 → 0.3 (предел)")
+	check(settings.left_handed == false and settings.show_timer == true,
 			"флажки не того типа — по умолчанию")
-	check(is_equal_approx(game_state.master_volume, 1.0), "громкость-строка — по умолчанию")
+	check(is_equal_approx(settings.master_volume, 1.0), "громкость-строка — по умолчанию")
 	write_save({"settings": "сломано"})
-	game_state.load_settings()
+	save_store.reload()
 	check(all_default([]), "settings не словарь — всё по умолчанию")
 
 
 func test_round_trip() -> void:
 	print("Записать и прочитать")
 	write_save({"wallet_tokens": 3, "future_field": 42, "settings": {"future_setting": "x"}})
-	game_state.load_wallet()
+	save_store.reload()
 	var values: Dictionary = {
 		"master": 0.6, "music": 0.25, "sfx": 0.75, "mute": true, "brightness": 0.9,
 		"contrast": 1.15, "touch_scale": 1.3, "touch_opacity": 0.55, "left_handed": true,
 		"vibration": false, "show_timer": false, "reduce_flashes": true,
 	}
 	for key in values:
-		game_state.set_setting(key, values[key])
-	game_state.save_game()
+		settings.set_value(key, values[key])
+	save_store.save()
 	forget_settings()
-	game_state.load_settings()
+	save_store.reload()
 	var same: bool = true
 	for key in values:
-		var value: Variant = game_state.get_setting(key)
+		var value: Variant = settings.get_value(key)
 		if value is float:
 			same = same and is_equal_approx(value, values[key])
 		else:
@@ -146,43 +152,43 @@ func test_round_trip() -> void:
 
 ## Сбросить настройки в памяти (не на диске), чтобы проверить чтение
 func forget_settings() -> void:
-	for key in game_state.SETTINGS:
-		game_state.set(game_state.SETTINGS[key][0], game_state.SETTINGS[key][1])
+	for key in settings.SPECS:
+		settings.set(settings.SPECS[key][0], settings.SPECS[key][1])
 
 
 func test_apply_screen_and_sound() -> void:
 	print("Яркость, контраст и громкость применяются сразу")
 	write_save({})
-	game_state.load_settings()
-	var screen_filter: CanvasLayer = game_state.screen_filter
+	save_store.reload()
+	var screen_filter: CanvasLayer = settings.screen_filter
 	var material: ShaderMaterial = screen_filter.get_node("Rect").material
 	check(not screen_filter.visible, "при 100% слой яркости выключен")
-	game_state.set_setting("brightness", 1.1)
-	game_state.set_setting("contrast", 0.9)
+	settings.set_value("brightness", 1.1)
+	settings.set_value("contrast", 0.9)
 	check(screen_filter.visible, "яркость 110% — слой включён")
 	check(is_equal_approx(material.get_shader_parameter("brightness"), 1.1)
 			and is_equal_approx(material.get_shader_parameter("contrast"), 0.9),
 			"шейдер получил яркость и контраст")
 	check(screen_filter.layer > 100, "слой поверх всего (layer %d)" % screen_filter.layer)
-	game_state.set_setting("brightness", 1.0)
-	game_state.set_setting("contrast", 1.0)
+	settings.set_value("brightness", 1.0)
+	settings.set_value("contrast", 1.0)
 	check(not screen_filter.visible, "снова 100% — слой выключен")
 
 	var master: int = AudioServer.get_bus_index(&"Master")
-	game_state.set_setting("master", 0.5)
+	settings.set_value("master", 0.5)
 	check(is_equal_approx(AudioServer.get_bus_volume_db(master), linear_to_db(0.5))
 			and not AudioServer.is_bus_mute(master), "общая громкость 50% — на шине Master")
-	game_state.set_setting("mute", true)
+	settings.set_value("mute", true)
 	check(AudioServer.is_bus_mute(master), "«без звука» глушит Master")
-	game_state.set_setting("mute", false)
-	game_state.set_setting("master", 1.0)
+	settings.set_value("mute", false)
+	settings.set_value("master", 1.0)
 	check(not AudioServer.is_bus_mute(master), "звук вернулся")
 
 
 func test_touch_and_hud() -> void:
 	print("Сенсорные кнопки и таймер в HUD")
 	write_save({})
-	game_state.load_settings()
+	save_store.reload()
 	game_state.reset_game()
 	await load_level()
 	var touch: CanvasLayer = current_scene.get_node("TouchControls")
@@ -193,8 +199,8 @@ func test_touch_and_hud() -> void:
 	check(jump_button.global_position.x > left_button.global_position.x, "обычно прыжок справа")
 	var size_before: Vector2 = jump_button.get_global_transform().get_scale()
 
-	game_state.set_setting("touch_scale", 1.4)
-	game_state.set_setting("touch_opacity", 0.5)
+	settings.set_value("touch_scale", 1.4)
+	settings.set_value("touch_opacity", 0.5)
 	await frames(1)
 	var size_after: Vector2 = jump_button.get_global_transform().get_scale()
 	check(is_equal_approx(size_after.x / size_before.x, 1.4), "кнопки крупнее в 1.4 раза (и зона касания)")
@@ -205,32 +211,32 @@ func test_touch_and_hud() -> void:
 	check(jump_rect.end.x <= viewport_size.x + 0.5 and jump_rect.end.y <= viewport_size.y + 0.5,
 			"увеличенный прыжок не уходит за экран")
 
-	game_state.set_setting("left_handed", true)
+	settings.set_value("left_handed", true)
 	await frames(1)
 	check(jump_button.global_position.x < left_button.global_position.x, "для левши прыжок слева")
 	check(jump.get_global_rect().position.x >= -0.5
 			and arrows.get_global_rect().end.x <= viewport_size.x + 0.5, "для левши кнопки на экране")
-	game_state.set_setting("left_handed", false)
-	game_state.set_setting("touch_scale", 1.0)
-	game_state.set_setting("touch_opacity", 1.0)
+	settings.set_value("left_handed", false)
+	settings.set_value("touch_scale", 1.0)
+	settings.set_value("touch_opacity", 1.0)
 	await frames(1)
 	check(jump_button.global_position.x > left_button.global_position.x, "снова прыжок справа")
 
 	var level_time: Label = current_scene.get_node("HUD/LevelTime")
 	check(level_time.visible, "таймер в HUD виден")
-	game_state.set_setting("show_timer", false)
+	settings.set_value("show_timer", false)
 	check(not level_time.visible, "таймер можно спрятать")
 	var time_before: float = game_state.level_time
 	await frames(5)
 	check(game_state.level_time > time_before, "спрятанный таймер идёт дальше (рекорды считаются)")
-	game_state.set_setting("show_timer", true)
+	settings.set_value("show_timer", true)
 	check(level_time.visible, "таймер снова виден")
 
 
 func test_reduce_flashes() -> void:
 	print("«Меньше вспышек»")
 	write_save({})
-	game_state.load_settings()
+	save_store.reload()
 	game_state.reset_game()
 	await load_level()
 	var tourist: Node2D = load(TOURIST).instantiate()
@@ -241,7 +247,7 @@ func test_reduce_flashes() -> void:
 	tourist.call("take_photo")
 	check(flash.visible, "обычно турист фотографирует со вспышкой")
 	await frames(30)
-	game_state.set_setting("reduce_flashes", true)
+	settings.set_value("reduce_flashes", true)
 	tourist.call("take_photo")
 	check(not flash.visible, "с «меньше вспышек» — без вспышки")
 
@@ -270,7 +276,7 @@ func test_reduce_flashes() -> void:
 	check(not false in shown, "крылья не мигают")
 	check(fade[-1] < fade[0] and fade[-1] < 1.0, "крылья тускнеют к концу (%.2f → %.2f)" % [fade[0], fade[-1]])
 
-	game_state.set_setting("reduce_flashes", false)
+	settings.set_value("reduce_flashes", false)
 	game_state.add_bonus(&"glide", 1.4 * Engine.time_scale)
 	shown.clear()
 	for i in 30:
@@ -295,22 +301,20 @@ func test_bonus_warning() -> void:
 func test_reset_progress() -> void:
 	print("Сброс прогресса")
 	write_save({})
-	game_state.load_settings()
-	game_state.records = {"res://levels/sandbox/level_sandbox.tscn": {"time": 30.0, "score": 10}}
-	game_state.wallet_tokens = 25
-	game_state.purchases = {"res://levels/main/level_metro.tscn": true}
-	game_state.set_setting("music", 0.4)
-	game_state.set_setting("left_handed", true)
-	game_state.save_game()
-	game_state.reset_progress()
-	check(game_state.records.is_empty() and game_state.wallet_tokens == 0
-			and game_state.purchases.is_empty(), "рекорды, кошелёк и покупки очищены")
-	game_state.load_wallet()
-	game_state.load_records()
-	game_state.load_purchases()
-	check(game_state.records.is_empty() and game_state.wallet_tokens == 0
-			and game_state.purchases.is_empty(), "и на диске тоже")
+	save_store.reload()
+	progress.records = {"res://levels/sandbox/level_sandbox.tscn": {"time": 30.0, "score": 10}}
+	progress.wallet_tokens = 25
+	progress.purchases = {"res://levels/main/level_metro.tscn": true}
+	settings.set_value("music", 0.4)
+	settings.set_value("left_handed", true)
+	save_store.save()
+	progress.reset()
+	check(progress.records.is_empty() and progress.wallet_tokens == 0
+			and progress.purchases.is_empty(), "рекорды, кошелёк и покупки очищены")
+	save_store.reload()
+	check(progress.records.is_empty() and progress.wallet_tokens == 0
+			and progress.purchases.is_empty(), "и на диске тоже")
 	forget_settings()
-	game_state.load_settings()
-	check(is_equal_approx(game_state.music_volume, 0.4) and game_state.left_handed,
+	save_store.reload()
+	check(is_equal_approx(settings.music_volume, 0.4) and settings.left_handed,
 			"настройки остались")

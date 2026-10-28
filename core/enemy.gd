@@ -99,7 +99,7 @@ func die(player: Player) -> void:
 
 	GameState.add_score(stomp_score)
 	Sfx.play(death_sound)
-	GameState.mark_done(&"stomp")
+	Progress.mark_done(&"stomp")
 	player.bounce()
 
 	death_y = global_position.y

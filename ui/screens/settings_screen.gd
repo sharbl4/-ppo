@@ -2,13 +2,13 @@ extends MenuScreen
 
 # Настройки: вкладки «Звук», «Экран», «Управление», «Игра», «Доступность», «Данные».
 # Открываются из главного меню (как сцена) и из паузы (поверх неё, overlay).
-# Всё применяется сразу (GameState.set_setting), на диск пишется, когда ползунок
+# Всё применяется сразу (Settings.set_value), на диск пишется, когда ползунок
 # отпустили, флажок переключили или экран закрыли.
 # Строки собираются в коде: новая настройка — строка в build_tabs().
 
 const GREY: Color = Color(0.7, 0.74, 0.82)
 
-## Строки настроек: ключ из GameState.SETTINGS -> ползунок (HSlider) или флажок (CheckButton)
+## Строки настроек: ключ из Settings.SPECS -> ползунок (HSlider) или флажок (CheckButton)
 var controls: Dictionary = {}
 # Что-то меняли, а на диск ещё не записали
 var changed: bool = false
@@ -37,14 +37,14 @@ func build_tabs() -> void:
 	var screen: VBoxContainer = add_tab("Экран")
 	add_slider(screen, "brightness", "Яркость")
 	add_slider(screen, "contrast", "Контраст")
-	if GameState.can_fullscreen():
+	if Settings.can_fullscreen():
 		add_toggle(screen, "fullscreen", "Полный экран")
 
 	var controls_tab: VBoxContainer = add_tab("Управление")
 	add_slider(controls_tab, "touch_scale", "Размер кнопок")
 	add_slider(controls_tab, "touch_opacity", "Непрозрачность")
 	add_toggle(controls_tab, "left_handed", "Для левши (прыжок слева)")
-	if GameState.can_vibrate():
+	if Settings.can_vibrate():
 		add_toggle(controls_tab, "vibration", "Вибрация при уроне")
 
 	var game: VBoxContainer = add_tab("Игра")
@@ -92,7 +92,7 @@ func add_tab(title: String) -> VBoxContainer:
 
 ## Ползунок в процентах: подпись, ползунок, значение
 func add_slider(rows: VBoxContainer, key: String, text: String) -> void:
-	var info: Array = GameState.SETTINGS[key]
+	var info: Array = Settings.SPECS[key]
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	rows.add_child(row)
@@ -105,7 +105,7 @@ func add_slider(rows: VBoxContainer, key: String, text: String) -> void:
 	slider.min_value = info[2] * 100.0
 	slider.max_value = info[3] * 100.0
 	slider.step = 5.0
-	slider.value = GameState.get_setting(key) * 100.0
+	slider.value = Settings.get_value(key) * 100.0
 	slider.custom_minimum_size = Vector2(0, 36)
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -125,7 +125,7 @@ func add_toggle(rows: VBoxContainer, key: String, text: String) -> void:
 	var toggle: CheckButton = CheckButton.new()
 	toggle.name = key
 	toggle.text = text
-	toggle.button_pressed = GameState.get_setting(key)
+	toggle.button_pressed = Settings.get_value(key)
 	toggle.custom_minimum_size = Vector2(0, 40)
 	toggle.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	toggle.toggled.connect(_on_toggled.bind(key))
@@ -145,7 +145,7 @@ func add_note(rows: VBoxContainer, text: String) -> Label:
 
 
 func _on_slider_changed(value: float, key: String, value_label: Label) -> void:
-	GameState.set_setting(key, value / 100.0)
+	Settings.set_value(key, value / 100.0)
 	value_label.text = "%d%%" % roundi(value)
 	changed = true
 	# Громкость звуков слышно сразу — пробный щелчок
@@ -159,7 +159,7 @@ func _on_slider_released(_value_changed: bool) -> void:
 
 
 func _on_toggled(on: bool, key: String) -> void:
-	GameState.set_setting(key, on)
+	Settings.set_value(key, on)
 	changed = true
 	save_if_changed()
 
@@ -167,7 +167,7 @@ func _on_toggled(on: bool, key: String) -> void:
 func save_if_changed() -> void:
 	if changed:
 		changed = false
-		GameState.save_game()
+		SaveStore.save()
 
 
 ## Сброс прогресса — только после подтверждения
@@ -179,7 +179,7 @@ func _on_reset_pressed() -> void:
 
 
 func _on_reset_confirmed() -> void:
-	GameState.reset_progress()
+	Progress.reset()
 	update_progress_label()
 	progress_label.text += "\nПрогресс сброшен."
 
@@ -193,7 +193,7 @@ func _on_hints_again_pressed() -> void:
 
 
 func _on_hints_again_confirmed() -> void:
-	GameState.reset_hints()
+	Progress.reset_hints()
 	update_progress_label()
 	progress_label.text += "
 Подсказки покажутся заново."
@@ -205,4 +205,4 @@ func update_progress_label() -> void:
 		if Levels.is_completed(i):
 			done += 1
 	progress_label.text = "Жетонов в кошельке: %d. Пройдено уровней: %d из %d." \
-			% [GameState.wallet_tokens, done, Levels.LIST.size()]
+			% [Progress.wallet_tokens, done, Levels.LIST.size()]

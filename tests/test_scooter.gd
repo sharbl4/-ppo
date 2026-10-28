@@ -9,6 +9,7 @@ extends SceneTree
 var failed: int = 0
 var world: Node2D
 var game_state: Node
+var save_store: Node
 
 
 func _initialize() -> void:
@@ -17,8 +18,9 @@ func _initialize() -> void:
 
 func run() -> void:
 	var game_state_node: Node = root.get_node("GameState")
+	save_store = root.get_node("SaveStore")
 	# Своё сохранение: герой отмечает подсказки (save.json), настоящее не трогаем
-	game_state_node.save_path = "user://test_scooter_save.json"
+	save_store.save_path = "user://test_scooter_save.json"
 	# Скорость игры из командной строки (-- 1.4), иначе по умолчанию из GameState
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	if not args.is_empty():

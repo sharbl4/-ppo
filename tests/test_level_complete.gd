@@ -25,6 +25,9 @@ var failed: int = 0
 var game_state: Node
 # Звуки, сыгранные с последнего clear
 var sounds: Array[StringName] = []
+var save_store: Node
+var settings: Node
+var progress: Node
 
 
 func _initialize() -> void:
@@ -33,12 +36,13 @@ func _initialize() -> void:
 
 func run() -> void:
 	game_state = root.get_node("GameState")
-	game_state.save_path = SAVE
+	save_store = root.get_node("SaveStore")
+	settings = root.get_node("Settings")
+	progress = root.get_node("Progress")
+	save_store.save_path = SAVE
 	DirAccess.remove_absolute(SAVE)
 	make_other_level()
-	game_state.load_wallet()
-	game_state.load_records()
-	game_state.load_settings()
+	save_store.reload()
 	root.get_node("Sfx").played.connect(func(id: StringName) -> void: sounds.append(id))
 
 	await test_next_from_list()
@@ -52,7 +56,7 @@ func run() -> void:
 	await test_bonus_level()
 	await test_menu_and_back()
 
-	game_state.set_setting("reduce_flashes", false)
+	settings.set_value("reduce_flashes", false)
 	DirAccess.remove_absolute(SAVE)
 	DirAccess.remove_absolute(TEST_LEVEL)
 	print("Итого провалов: ", failed)
@@ -217,8 +221,8 @@ func test_next_from_list() -> void:
 
 func test_numbers_and_record() -> void:
 	print("Итоги: числа и первый рекорд")
-	game_state.records = {}
-	game_state.wallet_tokens = 10
+	progress.records = {}
+	progress.wallet_tokens = 10
 	game_state.reset_game()
 	await finish_sandbox(TEST_LEVEL, 50.0, 15, 3)
 	check(not buttons_shown(), "пока строки появляются, кнопки не нажать")
@@ -276,8 +280,8 @@ func test_skip() -> void:
 func test_record_pulse() -> void:
 	print("Рекорд мерцает, с «меньше вспышек» — нет")
 	for reduce in [false, true]:
-		game_state.set_setting("reduce_flashes", reduce)
-		game_state.records = {}
+		settings.set_value("reduce_flashes", reduce)
+		progress.records = {}
 		game_state.reset_game()
 		await finish_sandbox(TEST_LEVEL, 40.0, 0, 0)
 		var label: Label = current_scene.get_node(STATS + "TimeLabel")
@@ -296,7 +300,7 @@ func test_record_pulse() -> void:
 		else:
 			check(not always_gold, "рекорд мерцает")
 		await wait_reveal()
-	game_state.set_setting("reduce_flashes", false)
+	settings.set_value("reduce_flashes", false)
 
 
 func test_next_keeps_debug_speed() -> void:
@@ -321,7 +325,7 @@ func test_replay() -> void:
 	game_state.add_score(100)
 	game_state.start_level()
 	game_state.run_time = 20.0
-	var wallet_before: int = game_state.wallet_tokens
+	var wallet_before: int = progress.wallet_tokens
 	await finish_sandbox(TEST_LEVEL, 30.0, 7, 2)
 	await wait_reveal()
 	check(game_state.score > 100 and is_equal_approx(game_state.run_time, 50.0), "после финиша счёт и время выросли")
@@ -333,8 +337,8 @@ func test_replay() -> void:
 			break
 	check(game_state.score == 100, "счёт откатился к началу уровня (%d)" % game_state.score)
 	check(is_equal_approx(game_state.run_time, 20.0), "общее время тоже (%.1f)" % game_state.run_time)
-	check(game_state.wallet_tokens == wallet_before + 2, "жетоны остались в кошельке")
-	check(not game_state.get_record(SANDBOX).is_empty(), "рекорд на месте")
+	check(progress.wallet_tokens == wallet_before + 2, "жетоны остались в кошельке")
+	check(not progress.get_record(SANDBOX).is_empty(), "рекорд на месте")
 
 
 func test_final_and_win_screen() -> void:

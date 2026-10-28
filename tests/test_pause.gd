@@ -15,6 +15,7 @@ const SAVE: String = "user://test_pause_save.json"
 
 var failed: int = 0
 var game_state: Node
+var save_store: Node
 
 
 func _initialize() -> void:
@@ -23,7 +24,8 @@ func _initialize() -> void:
 
 func run() -> void:
 	game_state = root.get_node("GameState")
-	game_state.save_path = SAVE
+	save_store = root.get_node("SaveStore")
+	save_store.save_path = SAVE
 	DirAccess.remove_absolute(SAVE)
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	if not args.is_empty():

@@ -30,7 +30,7 @@ func _ready() -> void:
 	settings_button.pressed.connect(GameState.go_to_scene.bind(SETTINGS))
 	credits_button.pressed.connect(GameState.go_to_scene.bind(CREDITS))
 	exit_button.pressed.connect(go_back)
-	wallet_label.text = "Жетонов метро: %d" % GameState.wallet_tokens
+	wallet_label.text = "Жетонов метро: %d" % Progress.wallet_tokens
 	# На телефоне игру закрывают жестом системы, кнопка не нужна
 	exit_button.visible = not OS.has_feature("mobile")
 	play_button.grab_focus()
