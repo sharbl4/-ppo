@@ -1,6 +1,6 @@
 extends Node
 ## Состояние текущей игры: жизни, счёт, жетоны за уровень, бонусы, чекпоинт,
-## таймер прохождения, пауза и переходы между сценами.
+## таймер прохождения, пауза и переходы между сценами (сами анимации переходов — UiRouter).
 ##
 ## Что хранится между запусками (кошелёк, рекорды, подсказки) — в Progress,
 ## настройки — в Settings, файл сохранения — в SaveStore.
@@ -219,8 +219,8 @@ func restart_level() -> void:
 	clear_checkpoint()
 	clear_bonuses()
 	reset_lives()
-	# Откладываем перезапуск, чтобы не менять сцену посреди обработки
-	get_tree().reload_current_scene.call_deferred()
+	# Тот же уровень заново — под шторкой (UiRouter)
+	UiRouter.reload()
 
 
 ## Перейти на уровень дальше по игре (с экрана итогов). Отладочная скорость
@@ -228,7 +228,7 @@ func restart_level() -> void:
 func change_level(path: String) -> void:
 	get_tree().paused = false
 	paused_by_player = false
-	get_tree().change_scene_to_file.call_deferred(path)
+	UiRouter.go(path)
 
 
 ## «Заново» с экрана итогов: пройденный уровень ещё раз. Счёт и общее время
@@ -241,8 +241,9 @@ func replay_last_level() -> void:
 	change_level(last_level_path)
 
 
-## Перейти на другую сцену (меню, уровень). Пауза снимается
-func go_to_scene(path: String) -> void:
+## Перейти на другую сцену (меню, уровень) — с анимацией перехода (UiRouter).
+## back — это «Назад»: экран уезжает в обратную сторону. Пауза снимается
+func go_to_scene(path: String, back: bool = false) -> void:
 	get_tree().paused = false
 	paused_by_player = false
 	# Незачисленные жетоны и чекпоинт не уносим с собой (например, в меню)
@@ -252,7 +253,7 @@ func go_to_scene(path: String) -> void:
 	# Скорость, накрученную отладочными клавишами, тоже сбрасываем
 	game_speed = DEFAULT_GAME_SPEED
 	run_speed_multiplier = 1.0
-	get_tree().change_scene_to_file.call_deferred(path)
+	UiRouter.go(path, back)
 
 
 ## Снова полный запас жизней

@@ -24,6 +24,8 @@ func _initialize() -> void:
 
 func run() -> void:
 	game_state = root.get_node("GameState")
+	# Тест про таймер и рекорды, не про анимацию: «Заново» без шторки (её проверяет test_router)
+	root.get_node("UiRouter").instant = true
 	save_store = root.get_node("SaveStore")
 	progress = root.get_node("Progress")
 	save_store.save_path = SAVE

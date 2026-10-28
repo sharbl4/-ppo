@@ -135,6 +135,11 @@ func finish_sandbox(next_level: String, level_time: float, gained: int, tokens: 
 	if last:
 		game_state.last_next_level = ""
 	check(await wait_scene("LevelComplete"), "финиш открывает итоги уровня")
+	# Итоги открываются под шторкой (UiRouter): касания до экрана доходят, когда она поднялась
+	var router: Node = root.get_node("UiRouter")
+	var end: int = Time.get_ticks_msec() + 1000
+	while router.is_busy() and Time.get_ticks_msec() < end:
+		await process_frame
 
 
 ## Дождаться, пока появятся все строки и кнопки
