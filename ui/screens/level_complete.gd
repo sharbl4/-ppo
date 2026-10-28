@@ -21,119 +21,119 @@ const RECORD_COLOR: Color = Color(1.0, 0.85, 0.3)
 # Строки по порядку появления (только видимые)
 var rows: Array[Label] = []
 # Строки с новым рекордом
-var record_rows: Array[Label] = []
+var _record_rows: Array[Label] = []
 # Строки ещё появляются
 var revealing: bool = false
-var reveal_tween: Tween
+var _reveal_tween: Tween
 # Звук рекорда уже был (при пропуске играем его один раз)
-var record_sound_played: bool = false
+var _record_sound_played: bool = false
 # Куда ведёт первая кнопка
-var next_target: String = ""
+var _next_target: String = ""
 # После пропуска касанием ещё немного глотаем касания и клики: на телефоне одно
 # касание приходит и как касание, и как клик мыши — второе не должно нажать кнопку
-var swallow_pointer_until: int = 0
+var _swallow_pointer_until: int = 0
 
-@onready var level_title: Label = $Center/VBox/LevelTitle
+@onready var _level_title: Label = $Center/VBox/LevelTitle
 @onready var time_label: Label = $Center/VBox/Stats/TimeLabel
-@onready var level_score_label: Label = $Center/VBox/Stats/LevelScoreLabel
-@onready var life_bonus_label: Label = $Center/VBox/Stats/LifeBonusLabel
-@onready var level_tokens_label: Label = $Center/VBox/Stats/LevelTokensLabel
+@onready var _level_score_label: Label = $Center/VBox/Stats/LevelScoreLabel
+@onready var _life_bonus_label: Label = $Center/VBox/Stats/LifeBonusLabel
+@onready var _level_tokens_label: Label = $Center/VBox/Stats/LevelTokensLabel
 @onready var wallet_label: Label = $Center/VBox/Stats/WalletLabel
-@onready var debug_label: Label = $Center/VBox/Stats/DebugLabel
-@onready var buttons: HBoxContainer = $Center/VBox/Buttons
-@onready var next_button: Button = $Center/VBox/Buttons/NextButton
+@onready var _debug_label: Label = $Center/VBox/Stats/DebugLabel
+@onready var _buttons: HBoxContainer = $Center/VBox/Buttons
+@onready var _next_button: Button = $Center/VBox/Buttons/NextButton
 @onready var restart_button: Button = $Center/VBox/Buttons/RestartButton
 @onready var menu_button: Button = $Center/VBox/Buttons/MenuButton
 
 
 func _ready() -> void:
-	fill_labels()
-	setup_next_button()
-	next_button.pressed.connect(_on_next_pressed)
+	_fill_labels()
+	_setup_next_button()
+	_next_button.pressed.connect(_on_next_pressed)
 	restart_button.pressed.connect(GameState.replay_last_level)
 	menu_button.pressed.connect(go_back)
-	start_reveal()
+	_start_reveal()
 
 
 ## Тексты строк по итогам GameState.last_*
-func fill_labels() -> void:
+func _fill_labels() -> void:
 	var index: int = Levels.find(GameState.last_level_path)
 	if index >= 0:
-		level_title.text = Levels.LIST[index]["title"]
+		_level_title.text = Levels.LIST[index]["title"]
 	else:
-		level_title.text = GameState.last_level_path.get_file().get_basename()
+		_level_title.text = GameState.last_level_path.get_file().get_basename()
 
 	var record: Dictionary = Progress.get_record(GameState.last_level_path)
 	time_label.text = "Время: " + GameState.format_time(GameState.last_level_time)
 	if GameState.last_new_time_record:
 		time_label.text += " — новый рекорд!"
-		record_rows.append(time_label)
+		_record_rows.append(time_label)
 	elif record.has("time"):
 		time_label.text += " (лучшее %s)" % GameState.format_time(record["time"])
 
-	level_score_label.text = "Очки за уровень: %d" % GameState.last_level_score
+	_level_score_label.text = "Очки за уровень: %d" % GameState.last_level_score
 	if GameState.last_new_score_record:
-		level_score_label.text += " — новый рекорд!"
-		record_rows.append(level_score_label)
+		_level_score_label.text += " — новый рекорд!"
+		_record_rows.append(_level_score_label)
 	elif record.has("score"):
-		level_score_label.text += " (лучший %d)" % record["score"]
+		_level_score_label.text += " (лучший %d)" % record["score"]
 
-	life_bonus_label.text = "Бонус за жизни: +%d" % GameState.last_life_bonus
-	level_tokens_label.text = "Жетоны за уровень: %d" % GameState.last_level_tokens
+	_life_bonus_label.text = "Бонус за жизни: +%d" % GameState.last_life_bonus
+	_level_tokens_label.text = "Жетоны за уровень: %d" % GameState.last_level_tokens
 	wallet_label.text = "Всего жетонов: %d" % Progress.wallet_tokens
-	debug_label.visible = GameState.last_debug_tuned
-	for row: Label in [time_label, level_score_label, life_bonus_label, level_tokens_label,
-			wallet_label, debug_label]:
+	_debug_label.visible = GameState.last_debug_tuned
+	for row: Label in [time_label, _level_score_label, _life_bonus_label, _level_tokens_label,
+			wallet_label, _debug_label]:
 		if row.visible:
 			rows.append(row)
 
 
 ## «Дальше», «Финал» или «К уровням» — смотря что за уровень пройден
-func setup_next_button() -> void:
+func _setup_next_button() -> void:
 	var index: int = Levels.find(GameState.last_level_path)
 	if index >= 0 and Levels.LIST[index]["kind"] == "bonus":
-		next_button.text = "К уровням"
-		next_target = LEVEL_SELECT
+		_next_button.text = "К уровням"
+		_next_target = LEVEL_SELECT
 	elif GameState.last_next_level != "":
-		next_button.text = "Дальше"
-		next_target = GameState.last_next_level
+		_next_button.text = "Дальше"
+		_next_target = GameState.last_next_level
 	else:
-		next_button.text = "Финал"
-		next_target = WIN_SCREEN
+		_next_button.text = "Финал"
+		_next_target = WIN_SCREEN
 
 
 ## Строки по очереди, кнопки — в конце
-func start_reveal() -> void:
+func _start_reveal() -> void:
 	revealing = true
 	for row: Label in rows:
 		row.modulate.a = 0.0
-	set_buttons_shown(false)
-	reveal_tween = create_tween()
-	reveal_tween.tween_interval(first_delay)
+	_set_buttons_shown(false)
+	_reveal_tween = create_tween()
+	_reveal_tween.tween_interval(first_delay)
 	for row: Label in rows:
-		reveal_tween.tween_callback(show_row.bind(row))
-		reveal_tween.tween_interval(row_delay)
-	reveal_tween.tween_callback(finish_reveal)
+		_reveal_tween.tween_callback(_show_row.bind(row))
+		_reveal_tween.tween_interval(row_delay)
+	_reveal_tween.tween_callback(_finish_reveal)
 
 
-func show_row(row: Label) -> void:
-	if row in record_rows:
+func _show_row(row: Label) -> void:
+	if row in _record_rows:
 		row.modulate = RECORD_COLOR
-		play_record_sound()
-		pulse(row)
+		_play_record_sound()
+		_pulse(row)
 	else:
 		row.modulate = Color.WHITE
 		Sfx.play(&"tally")
 
 
-func play_record_sound() -> void:
-	if not record_sound_played:
-		record_sound_played = true
+func _play_record_sound() -> void:
+	if not _record_sound_played:
+		_record_sound_played = true
 		Sfx.play(&"new_record")
 
 
 ## Рекорд мерцает пару раз. С «меньше вспышек» — просто золотой
-func pulse(row: Label) -> void:
+func _pulse(row: Label) -> void:
 	if Settings.reduce_flashes:
 		return
 	var tween: Tween = create_tween().set_loops(3)
@@ -142,24 +142,24 @@ func pulse(row: Label) -> void:
 
 
 ## Показать всё сразу (пропуск касанием или конец появления)
-func finish_reveal() -> void:
+func _finish_reveal() -> void:
 	if not revealing:
 		return
 	revealing = false
-	if reveal_tween != null:
-		reveal_tween.kill()
+	if _reveal_tween != null:
+		_reveal_tween.kill()
 	for row: Label in rows:
-		row.modulate = RECORD_COLOR if row in record_rows else Color.WHITE
-	if not record_rows.is_empty():
-		play_record_sound()
-	set_buttons_shown(true)
-	next_button.grab_focus()
+		row.modulate = RECORD_COLOR if row in _record_rows else Color.WHITE
+	if not _record_rows.is_empty():
+		_play_record_sound()
+	_set_buttons_shown(true)
+	_next_button.grab_focus()
 
 
 ## Кнопки прячем прозрачностью, а не visible: так строки не прыгают
-func set_buttons_shown(shown: bool) -> void:
-	buttons.modulate.a = 1.0 if shown else 0.0
-	for button: Node in buttons.get_children():
+func _set_buttons_shown(shown: bool) -> void:
+	_buttons.modulate.a = 1.0 if shown else 0.0
+	for button: Node in _buttons.get_children():
 		button.disabled = not shown
 
 
@@ -167,7 +167,7 @@ func set_buttons_shown(shown: bool) -> void:
 func _input(event: InputEvent) -> void:
 	super(event)
 	var pointer: bool = event is InputEventMouseButton or event is InputEventScreenTouch
-	if pointer and Time.get_ticks_msec() < swallow_pointer_until:
+	if pointer and Time.get_ticks_msec() < _swallow_pointer_until:
 		get_viewport().set_input_as_handled()
 		return
 	if not revealing:
@@ -179,12 +179,12 @@ func _input(event: InputEvent) -> void:
 		pressed = event.pressed
 	if pressed:
 		get_viewport().set_input_as_handled()
-		swallow_pointer_until = Time.get_ticks_msec() + 200
-		finish_reveal()
+		_swallow_pointer_until = Time.get_ticks_msec() + 200
+		_finish_reveal()
 
 
 func _on_next_pressed() -> void:
-	if next_target == WIN_SCREEN or next_target == LEVEL_SELECT:
-		GameState.go_to_scene(next_target)
+	if _next_target == WIN_SCREEN or _next_target == LEVEL_SELECT:
+		GameState.go_to_scene(_next_target)
 	else:
-		GameState.change_level(next_target)
+		GameState.change_level(_next_target)

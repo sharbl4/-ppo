@@ -3,7 +3,7 @@ extends Area2D
 
 # Общий код всех врагов: урон при касании, смерть от прыжка сверху и падение.
 # Враг пишет «extends Enemy» и описывает своё движение в move(delta).
-# Другое поведение при прыжке сверху — переписать on_stomp, другую картинку гибели —
+# Другое поведение при прыжке сверху — переписать _handle_stomp, другую картинку гибели —
 # start_death_animation и fall (так сделан самокат: ломается пополам).
 
 ## Сколько очков за прыжок на врага
@@ -22,12 +22,12 @@ extends Area2D
 # Враг побеждён и падает
 var dead: bool = false
 # Высота врага в начале кадра — для проверки прыжка сверху
-var last_y: float = 0.0
+var _last_y: float = 0.0
 # Если враг двигается твином — сохрани его сюда, при смерти он остановится
-var move_tween: Tween
+var _move_tween: Tween
 # Скорость падения и точка смерти
-var fall_velocity: Vector2
-var death_y: float = 0.0
+var _fall_velocity: Vector2
+var _death_y: float = 0.0
 # Звёздочки над головой (создаются при смерти)
 var stars: Node2D
 
@@ -36,9 +36,9 @@ func _physics_process(delta: float) -> void:
 	if dead:
 		fall(delta)
 		return
-	last_y = global_position.y
+	_last_y = global_position.y
 	move(delta)
-	check_player_touch()
+	_check_player_touch()
 
 
 ## Своё движение врага. Переписывается в голубе, вороне, сороке
@@ -47,52 +47,52 @@ func move(_delta: float) -> void:
 
 
 ## Проверяем каждый кадр, чтобы урон прошёл и после неуязвимости
-func check_player_touch() -> void:
+func _check_player_touch() -> void:
 	for other: Node2D in get_overlapping_bodies():
 		if other is Player:
-			touch_player(other)
+			_touch_player(other)
 
 
-## Касание героя: сверху — on_stomp, иначе — on_side_touch
-func touch_player(player: Player) -> void:
+## Касание героя: сверху — _handle_stomp, иначе — _handle_side_touch
+func _touch_player(player: Player) -> void:
 	if dead:
 		return
-	if is_stomped_by(player):
-		on_stomp(player)
+	if _is_stomped_by(player):
+		_handle_stomp(player)
 	else:
-		on_side_touch(player)
+		_handle_side_touch(player)
 
 
 ## Герой прыгнул сверху: враг погибает
-func on_stomp(player: Player) -> void:
-	die(player)
+func _handle_stomp(player: Player) -> void:
+	_die(player)
 
 
 ## Герой коснулся сбоку или снизу: урон
-func on_side_touch(player: Player) -> void:
+func _handle_side_touch(player: Player) -> void:
 	player.hit_by_enemy(global_position.x)
 
 
 ## Герой падает сверху: кадр назад его середина была выше середины врага.
 ## Касание замечается с опозданием в кадр-два, поэтому сравниваем середины,
 ## а не низ героя: так хватает запаса и для быстрой пикирующей сороки
-func is_stomped_by(player: Player) -> bool:
+func _is_stomped_by(player: Player) -> bool:
 	if player.velocity.y <= 0.0:
 		return false
 	var delta: float = get_physics_process_delta_time()
 	var previous_y: float = player.global_position.y - player.velocity.y * delta
-	return previous_y < last_y
+	return previous_y < _last_y
 
 
 ## Враг побеждён: очки, отскок героя, звёздочки и картинка гибели
-func die(player: Player) -> void:
+func _die(player: Player) -> void:
 	dead = true
 	# Больше не задевает героя
 	$CollisionShape2D.set_deferred("disabled", true)
 	set_deferred("monitoring", false)
 	# Останавливаем всё, что могло двигать врага
-	if move_tween != null:
-		move_tween.kill()
+	if _move_tween != null:
+		_move_tween.kill()
 	for child: Node in get_children():
 		if child is Timer:
 			child.stop()
@@ -102,8 +102,8 @@ func die(player: Player) -> void:
 	Progress.mark_done(&"stomp")
 	player.bounce()
 
-	death_y = global_position.y
-	stars = make_stars()
+	_death_y = global_position.y
+	stars = _make_stars()
 	add_child(stars)
 	start_death_animation()
 
@@ -111,20 +111,20 @@ func die(player: Player) -> void:
 ## Картинка гибели: переворачиваемся вверх ногами (scale.x не трогаем — это направление)
 func start_death_animation() -> void:
 	$Body.scale.y = -1.0
-	fall_velocity = Vector2(death_velocity.x * randf_range(-1.0, 1.0), death_velocity.y)
+	_fall_velocity = Vector2(death_velocity.x * randf_range(-1.0, 1.0), death_velocity.y)
 
 
 ## Падение после смерти. Упал достаточно низко — удаляемся
 func fall(delta: float) -> void:
 	stars.rotation += stars_speed * delta
-	fall_velocity.y += death_gravity * delta
-	position += fall_velocity * delta
-	if global_position.y > death_y + death_fall_distance:
+	_fall_velocity.y += death_gravity * delta
+	position += _fall_velocity * delta
+	if global_position.y > _death_y + death_fall_distance:
 		queue_free()
 
 
 ## Три жёлтые звёздочки по кругу над головой
-func make_stars() -> Node2D:
+func _make_stars() -> Node2D:
 	var ring: Node2D = Node2D.new()
 	ring.position = Vector2(0.0, -14.0)
 	# Сплющиваем круг, чтобы звёзды кружились «нимбом»

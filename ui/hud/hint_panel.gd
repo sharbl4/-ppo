@@ -29,7 +29,7 @@ const BUTTON_ICON: Script = preload("res://ui/hud/hint_button_icon.gd")
 var touch_icons: bool = OS.has_feature("mobile")
 # Зона, чья подсказка сейчас на плашке (null — плашка пустая или прячется)
 var current_zone: Node = null
-var fade_tween: Tween
+var _fade_tween: Tween
 
 @onready var panel: PanelContainer = $Center/Panel
 @onready var label: Label = $Center/Panel/Row/Label
@@ -49,9 +49,9 @@ func _ready() -> void:
 ## Текст и значок обновляем всегда: могли переключить «левшу»
 func show_hint(zone: Node, text: String, icon: int) -> void:
 	current_zone = zone
-	set_text(text)
-	set_icon(icon)
-	fade_to(1.0)
+	_set_text(text)
+	_set_icon(icon)
+	_fade_to(1.0)
 
 
 ## Спрятать подсказку зоны (чужую не трогаем)
@@ -59,7 +59,7 @@ func hide_hint(zone: Node) -> void:
 	if zone != current_zone:
 		return
 	current_zone = null
-	fade_to(0.0)
+	_fade_to(0.0)
 	# Герой может стоять ещё в одной зоне — пусть она покажет свою
 	for other: Node in get_tree().get_nodes_in_group("hint_zones"):
 		if other != zone:
@@ -71,7 +71,7 @@ func is_showing() -> bool:
 	return current_zone != null
 
 
-func set_text(text: String) -> void:
+func _set_text(text: String) -> void:
 	label.text = text
 	var font: Font = label.get_theme_font("font")
 	var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
@@ -85,25 +85,25 @@ func set_text(text: String) -> void:
 
 
 ## Значок кнопки по HintZone.Icon
-func set_icon(icon: int) -> void:
+func _set_icon(icon: int) -> void:
 	for box: HBoxContainer in [left_icons, right_icons]:
 		for child: Node in box.get_children():
 			box.remove_child(child)
 			child.queue_free()
 	match icon:
 		HintZone.Icon.MOVE:
-			add_button(&"move_left", false)
-			add_button(&"move_right", false)
+			_add_button(&"move_left", false)
+			_add_button(&"move_right", false)
 		HintZone.Icon.JUMP:
-			add_button(&"jump", false)
+			_add_button(&"jump", false)
 		HintZone.Icon.JUMP_HOLD:
-			add_button(&"jump", true)
+			_add_button(&"jump", true)
 	left_icons.visible = left_icons.get_child_count() > 0
 	right_icons.visible = right_icons.get_child_count() > 0
 
 
 ## Добавить значок кнопки действия: сенсорную кнопку или клавишу
-func add_button(action: StringName, hold: bool) -> void:
+func _add_button(action: StringName, hold: bool) -> void:
 	if touch_icons:
 		var button: Control = BUTTON_ICON.new()
 		button.action = action
@@ -114,11 +114,11 @@ func add_button(action: StringName, hold: bool) -> void:
 		(left_icons if on_left else right_icons).add_child(button)
 	else:
 		# На ПК клавиша справа от текста: «Прыгай через яму [Пробел]»
-		right_icons.add_child(make_key(key_name(action)))
+		right_icons.add_child(_make_key(_key_name(action)))
 
 
 ## Название первой клавиши действия из InputMap (пусто — клавиши нет)
-func key_name(action: StringName) -> String:
+func _key_name(action: StringName) -> String:
 	for event: InputEvent in InputMap.action_get_events(action):
 		if event is InputEventKey:
 			var code: Key = event.keycode if event.keycode != KEY_NONE else event.physical_keycode
@@ -128,7 +128,7 @@ func key_name(action: StringName) -> String:
 
 
 ## Клавиша: надпись в рамке
-func make_key(text: String) -> Label:
+func _make_key(text: String) -> Label:
 	var key: Label = Label.new()
 	key.name = "Key"
 	key.text = text
@@ -146,11 +146,11 @@ func make_key(text: String) -> Label:
 
 
 ## Плавно показать (1.0) или спрятать (0.0)
-func fade_to(alpha: float) -> void:
-	if fade_tween != null:
-		fade_tween.kill()
+func _fade_to(alpha: float) -> void:
+	if _fade_tween != null:
+		_fade_tween.kill()
 	panel.visible = true
-	fade_tween = create_tween()
-	fade_tween.tween_property(panel, "modulate:a", alpha, FADE_TIME * absf(panel.modulate.a - alpha))
+	_fade_tween = create_tween()
+	_fade_tween.tween_property(panel, "modulate:a", alpha, FADE_TIME * absf(panel.modulate.a - alpha))
 	if alpha == 0.0:
-		fade_tween.tween_callback(panel.hide)
+		_fade_tween.tween_callback(panel.hide)

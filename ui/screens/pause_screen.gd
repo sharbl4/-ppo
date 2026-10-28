@@ -19,7 +19,7 @@ var quit_on_go_back_before: bool = true
 # Открытые поверх паузы настройки (или null)
 var settings: Control = null
 
-@onready var continue_button: Button = $Root/Center/VBox/Buttons/ContinueButton
+@onready var _continue_button: Button = $Root/Center/VBox/Buttons/ContinueButton
 @onready var restart_button: Button = $Root/Center/VBox/Buttons/RestartButton
 @onready var settings_button: Button = $Root/Center/VBox/Buttons/SettingsButton
 @onready var menu_button: Button = $Root/Center/VBox/Buttons/MenuButton
@@ -29,9 +29,9 @@ func _ready() -> void:
 	visible = false
 	GameState.game_paused.connect(_on_game_paused)
 	GameState.game_resumed.connect(_on_game_resumed)
-	continue_button.pressed.connect(GameState.resume_game)
+	_continue_button.pressed.connect(GameState.resume_game)
 	restart_button.pressed.connect(_on_restart_pressed)
-	settings_button.pressed.connect(open_settings)
+	settings_button.pressed.connect(_open_settings)
 	menu_button.pressed.connect(_on_menu_pressed)
 	# На телефоне «назад» по умолчанию закрывает игру. На уровне — это пауза
 	quit_on_go_back_before = get_tree().is_quit_on_go_back()
@@ -79,7 +79,7 @@ func toggle() -> void:
 func _on_game_paused() -> void:
 	MenuScreen.apply_focus_frame($Root)
 	visible = true
-	continue_button.grab_focus()
+	_continue_button.grab_focus()
 
 
 func _on_game_resumed() -> void:
@@ -95,7 +95,7 @@ func _on_menu_pressed() -> void:
 
 
 ## Настройки поверх паузы. «Назад» в них — снова пауза
-func open_settings() -> void:
+func _open_settings() -> void:
 	settings = SETTINGS_SCENE.instantiate()
 	settings.set("overlay", true)
 	settings.closed.connect(_on_settings_closed)

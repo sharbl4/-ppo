@@ -46,13 +46,13 @@ extends Camera2D
 # Куда смотрим: 1 — вправо, -1 — влево (look_ahead)
 var facing: float = 1.0
 # Текущее упреждение (со знаком), пикселей от героя (look_ahead)
-var ahead: float = 0.0
+var _ahead: float = 0.0
 # Высота героя, когда он последний раз стоял на земле (locked)
-var ground_y: float = 0.0
+var _ground_y: float = 0.0
 # Куда смотрит камера (центр экрана), глобальные координаты
 var center: Vector2 = Vector2.ZERO
 # Первый кадр — ставим камеру сразу на место, без проезда
-var started: bool = false
+var _started: bool = false
 
 @onready var player: Player = get_parent()
 
@@ -65,24 +65,24 @@ func _ready() -> void:
 # Камера — ребёнок героя, поэтому этот код идёт после того, как герой сдвинулся в этом шаге
 func _physics_process(delta: float) -> void:
 	if mode == "look_ahead":
-		follow_look_ahead(delta)
+		_follow_look_ahead(delta)
 	else:
-		follow_locked(delta)
+		_follow_locked(delta)
 	global_position = center
 
 
 ## Герой в центре по x, по y — к земле, на которой он стоял последней
-func follow_locked(delta: float) -> void:
+func _follow_locked(delta: float) -> void:
 	var hero: Vector2 = player.global_position
 	if player.is_on_floor():
-		ground_y = hero.y
-	if not started or center.distance_to(hero) > snap_distance:
-		started = true
-		ground_y = hero.y
+		_ground_y = hero.y
+	if not _started or center.distance_to(hero) > snap_distance:
+		_started = true
+		_ground_y = hero.y
 		center = hero
 	else:
 		# В прыжке (выше земли) камера стоит; упал ниже — догоняем героя
-		var target_y: float = maxf(ground_y, hero.y)
+		var target_y: float = maxf(_ground_y, hero.y)
 		# Вниз — быстро, чтобы герой не ушёл за нижний край; вверх — плавно
 		var speed_y: float = fall_smoothing if target_y > center.y else vertical_smoothing
 		center.y += (target_y - center.y) * minf(speed_y * delta, 1.0)
@@ -92,11 +92,11 @@ func follow_locked(delta: float) -> void:
 	var height: float = get_viewport_rect().size.y / zoom.y
 	center.y = clampf(center.y, hero.y - height * bottom_zone, hero.y + height * top_zone)
 	# У края уровня граница важнее: дальше края камера не едет
-	center = clamp_to_limits(center)
+	center = _clamp_to_limits(center)
 
 
 ## Камера смотрит вперёд по ходу бега, герой не выходит из безопасной зоны
-func follow_look_ahead(delta: float) -> void:
+func _follow_look_ahead(delta: float) -> void:
 	# Во время отброса от врага герой летит назад — разворотом это не считаем
 	if player.knockback_timer <= 0.0:
 		if player.velocity.x > 0.0:
@@ -108,13 +108,13 @@ func follow_look_ahead(delta: float) -> void:
 	var run_speed: float = player.get_run_speed()
 	var target_ahead: float = facing * minf(look_ahead * run_speed / player.speed, max_look_ahead)
 	var shift_speed: float = maxf(turn_speed, run_speed * turn_speed_factor)
-	ahead = move_toward(ahead, target_ahead, shift_speed * delta)
+	_ahead = move_toward(_ahead, target_ahead, shift_speed * delta)
 
-	var target: Vector2 = clamp_to_limits(player.global_position + Vector2(ahead, 0.0))
-	if not started or center.distance_to(target) > snap_distance:
-		started = true
-		ahead = target_ahead
-		center = clamp_to_limits(player.global_position + Vector2(ahead, 0.0))
+	var target: Vector2 = _clamp_to_limits(player.global_position + Vector2(_ahead, 0.0))
+	if not _started or center.distance_to(target) > snap_distance:
+		_started = true
+		_ahead = target_ahead
+		center = _clamp_to_limits(player.global_position + Vector2(_ahead, 0.0))
 	else:
 		# Догоняем цель; чем быстрее бежит герой, тем быстрее догоняем
 		var hero_speed: float = absf(player.velocity.x)
@@ -129,12 +129,12 @@ func follow_look_ahead(delta: float) -> void:
 	else:
 		center.x = minf(center.x, player.global_position.x + zone)
 	# У самого края уровня граница важнее зоны: дальше края камера не едет
-	center = clamp_to_limits(center)
+	center = _clamp_to_limits(center)
 
 
 ## Центр экрана не ближе половины экрана к границам уровня — как и сама Camera2D.
 ## Иначе у края уровня камера «копила» бы сдвиг и потом отъезжала с опозданием
-func clamp_to_limits(point: Vector2) -> Vector2:
+func _clamp_to_limits(point: Vector2) -> Vector2:
 	var half: Vector2 = get_viewport_rect().size / zoom / 2.0
 	if limit_right - limit_left > half.x * 2.0:
 		point.x = clampf(point.x, limit_left + half.x, limit_right - half.x)

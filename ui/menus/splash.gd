@@ -12,17 +12,17 @@ extends Control
 @export_file("*.tscn") var next_scene: String = "res://ui/menus/main_menu.tscn"
 
 # Уже уходим: касание и таймер могут сработать оба
-var leaving: bool = false
+var _leaving: bool = false
 
-@onready var content: Control = $Center
+@onready var _content: Control = $Center
 
 
 func _ready() -> void:
 	# «Назад» решают экраны игры сами (в главном меню — выход)
 	get_tree().set_quit_on_go_back(false)
-	content.modulate.a = 0.0
-	create_tween().tween_property(content, "modulate:a", 1.0, fade_time)
-	get_tree().create_timer(show_time).timeout.connect(leave)
+	_content.modulate.a = 0.0
+	create_tween().tween_property(_content, "modulate:a", 1.0, fade_time)
+	get_tree().create_timer(show_time).timeout.connect(_leave)
 
 
 func _input(event: InputEvent) -> void:
@@ -33,16 +33,16 @@ func _input(event: InputEvent) -> void:
 		pressed = event.pressed
 	if pressed:
 		get_viewport().set_input_as_handled()
-		leave()
+		_leave()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		leave()
+		_leave()
 
 
-func leave() -> void:
-	if leaving:
+func _leave() -> void:
+	if _leaving:
 		return
-	leaving = true
+	_leaving = true
 	GameState.go_to_scene(next_scene)

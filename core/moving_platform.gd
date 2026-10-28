@@ -17,7 +17,7 @@ extends AnimatableBody2D
 # Сколько секунд едет в одну сторону (считается по длине пути и скорости)
 var travel_time: float = 0.0
 
-@onready var visual: Node2D = $Visual
+@onready var _visual: Node2D = $Visual
 
 
 func _ready() -> void:
@@ -33,18 +33,18 @@ func _ready() -> void:
 	tween.set_trans(Tween.TRANS_SINE)
 	tween.set_ease(Tween.EASE_IN_OUT)
 	# Туда: разворачиваемся мордой по ходу и едем
-	tween.tween_callback(face.bind(offset.x))
+	tween.tween_callback(_face.bind(offset.x))
 	tween.tween_property(self, "position", start + offset, travel_time)
 	tween.tween_interval(pause_time)
 	# Обратно
-	tween.tween_callback(face.bind(-offset.x))
+	tween.tween_callback(_face.bind(-offset.x))
 	tween.tween_property(self, "position", start, travel_time)
 	tween.tween_interval(pause_time)
 
 
 ## Повернуть картинку мордой в сторону движения по x
-func face(move_x: float) -> void:
+func _face(move_x: float) -> void:
 	if move_x > 0.0:
-		visual.scale.x = 1.0
+		_visual.scale.x = 1.0
 	elif move_x < 0.0:
-		visual.scale.x = -1.0
+		_visual.scale.x = -1.0

@@ -35,7 +35,7 @@ func _ready() -> void:
 	# Тайлы получают коллизии с задержкой, и в первом физическом кадре
 	# голубь, самокат и турист не нашли бы землю под собой. Строим сразу
 	ground.update_internals()
-	var bounds: Rect2 = get_ground_bounds()
+	var bounds: Rect2 = _get_ground_bounds()
 	if bounds.size == Vector2.ZERO:
 		push_warning("На уровне не нарисована земля (Ground)")
 		return
@@ -55,7 +55,7 @@ func _exit_tree() -> void:
 
 
 ## Прямоугольник нарисованной земли в координатах уровня
-func get_ground_bounds() -> Rect2:
+func _get_ground_bounds() -> Rect2:
 	var used: Rect2i = ground.get_used_rect()
 	if used.size == Vector2i.ZERO:
 		return Rect2()
