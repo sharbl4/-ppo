@@ -79,6 +79,14 @@ func frames(count: int) -> void:
 
 
 ## Ждём сцену с таким корнем не дольше max_sec настоящих секунд. true — дождались
+## Ждать, пока узел удалится (окно доиграет уход), не дольше max_sec
+func wait_freed(node: Node, max_sec: float) -> bool:
+	var end: int = Time.get_ticks_msec() + int(max_sec * 1000.0)
+	while is_instance_valid(node) and Time.get_ticks_msec() < end:
+		await process_frame
+	return not is_instance_valid(node)
+
+
 func wait_scene(scene_name: String, max_sec: float = 1.0) -> bool:
 	var end: int = Time.get_ticks_msec() + int(max_sec * 1000.0)
 	while Time.get_ticks_msec() < end:
@@ -342,7 +350,7 @@ func test_quit_dialog() -> void:
 	await open(MAIN_MENU, "MainMenu")
 	await press_key(KEY_ESCAPE)
 	await frames(2)
-	var dialog: ConfirmationDialog = current_scene.get_node_or_null("QuitDialog")
+	var dialog: Control = current_scene.get_node_or_null("QuitDialog")
 	check(dialog != null and dialog.visible, "окно «Выйти из игры?» открылось, игра идёт")
 	if dialog == null:
 		return
@@ -354,16 +362,16 @@ func test_quit_dialog() -> void:
 	check(quits, "«Выйти» закрывает игру")
 	await press_key(KEY_ESCAPE)
 	await frames(2)
-	check(not is_instance_valid(dialog) and current_scene.name == "MainMenu",
+	check(not dialog.is_open and current_scene.name == "MainMenu",
 			"Escape ещё раз — окно закрылось, остались в меню")
+	check(await wait_freed(dialog, 1.0), "окно доиграло уход и удалилось")
 	await press_key(KEY_ESCAPE)
 	await frames(2)
 	dialog = current_scene.get_node_or_null("QuitDialog")
 	check(dialog != null, "окно открывается снова")
 	if dialog != null:
 		dialog.get_cancel_button().pressed.emit()
-		await frames(2)
-		check(not is_instance_valid(dialog), "«Отмена» закрывает окно")
+		check(await wait_freed(dialog, 1.0), "«Отмена» закрывает окно")
 
 
 func test_go_back_quits() -> void:

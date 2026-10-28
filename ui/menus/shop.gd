@@ -18,7 +18,7 @@ const GREY: Color = Color(0.7, 0.74, 0.82)
 const ACCENT: Color = Color(0.91, 0.46, 0.17)
 
 # Окно подтверждения покупки (пока открыто)
-var _buy_dialog: ConfirmationDialog
+var _buy_dialog: Dialog
 
 @onready var wallet_label: Label = $Margin/VBox/Header/Wallet
 @onready var tabs: TabContainer = $Margin/VBox/Tabs

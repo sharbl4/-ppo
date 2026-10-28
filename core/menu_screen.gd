@@ -10,7 +10,9 @@ extends Control
 ##   Enter) или пульта. Касание и мышь её прячут. Режим общий для всех экранов.
 ##   Экраны, которые не MenuScreen (пауза, проигрыш), зовут note_input() и
 ##   apply_focus_frame() сами.
-## - confirm() — окно «Да / Отмена» с крупными кнопками, фокус на «Отмена».
+## - confirm() — диалог «Да / Отмена» (Dialog), фокус на «Отмена».
+## - Открыто окно поверх экрана (диалог, шторка) — Escape и «назад» телефона
+##   закрывают сначала его (Overlay), экран остаётся.
 
 ## Экран закрылся (только если открыт поверх другого)
 signal closed
@@ -39,8 +41,10 @@ func _enter_tree() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if note_input(event):
-		apply_focus_frame(self)
+	# Режим мог поменять и окно поверх экрана (оно получает ввод раньше) — красим всегда,
+	# тема та же — это ничего не стоит
+	note_input(event)
+	apply_focus_frame(self)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -50,7 +54,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and not Overlay.close_top(get_tree()):
 		go_back()
 
 
@@ -74,20 +78,15 @@ func go_back() -> void:
 
 ## Окно подтверждения: заголовок, текст, кнопка «Да» с надписью ok_text и «Отмена».
 ## Фокус на «Отмена» — случайный Enter ничего не сделает. on_ok — по «Да».
-## Закрыли окно любым способом — оно удаляется само
-func confirm(title: String, text: String, ok_text: String, on_ok: Callable) -> ConfirmationDialog:
-	var dialog: ConfirmationDialog = ConfirmationDialog.new()
+## danger — «Да» красная (сброс, удаление). Закрыли окно любым способом — оно удаляется само
+func confirm(title: String, text: String, ok_text: String, on_ok: Callable, danger: bool = false) -> Dialog:
+	var dialog: Dialog = Dialog.new()
 	dialog.title = title
-	dialog.dialog_text = text
-	dialog.ok_button_text = ok_text
-	dialog.cancel_button_text = "Отмена"
-	dialog.get_ok_button().custom_minimum_size = Vector2(120, 40)
-	dialog.get_cancel_button().custom_minimum_size = Vector2(120, 40)
+	dialog.text = text
+	dialog.ok_text = ok_text
+	dialog.danger = danger
 	dialog.confirmed.connect(on_ok)
-	dialog.visibility_changed.connect(_on_dialog_visibility_changed.bind(dialog))
-	add_child(dialog)
-	dialog.popup_centered()
-	dialog.get_cancel_button().grab_focus()
+	dialog.open(self)
 	return dialog
 
 
@@ -133,8 +132,3 @@ static func _theme_without_focus(base: Theme) -> Theme:
 	copy.set_stylebox(&"tab_focus", &"TabContainer", empty)
 	_without_focus[base] = copy
 	return copy
-
-
-func _on_dialog_visibility_changed(dialog: ConfirmationDialog) -> void:
-	if not dialog.visible:
-		dialog.queue_free()

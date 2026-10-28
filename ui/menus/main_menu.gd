@@ -16,7 +16,7 @@ const GALLERY_ACTION: StringName = &"debug_component_gallery"
 const GALLERY_KEY: Key = KEY_G
 
 # Открытое окно «Выйти из игры?» (или null)
-var _quit_dialog: ConfirmationDialog = null
+var _quit_dialog: Dialog = null
 
 @onready var _play_button: Button = $Center/VBox/Buttons/PlayButton
 @onready var _shop_button: Button = $Center/VBox/Buttons/ShopButton
@@ -61,7 +61,7 @@ func go_back() -> void:
 
 ## Escape — сначала спросить
 func cancel_pressed() -> void:
-	if is_instance_valid(_quit_dialog):
+	if is_instance_valid(_quit_dialog) and _quit_dialog.is_open:
 		return
 	_quit_dialog = confirm("Выйти из игры?", "Прогресс сохранён.", "Выйти", get_tree().quit)
 	_quit_dialog.name = "QuitDialog"

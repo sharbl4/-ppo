@@ -173,9 +173,9 @@ func _save_if_changed() -> void:
 
 ## Сброс прогресса — только после подтверждения
 func _on_reset_pressed() -> void:
-	var dialog: ConfirmationDialog = confirm("Сбросить прогресс?",
+	var dialog: Dialog = confirm("Сбросить прогресс?",
 			"Рекорды, жетоны, покупки и пройденные подсказки сотрутся.
-Настройки останутся.", "Сбросить", _on_reset_confirmed)
+Настройки останутся.", "Сбросить", _on_reset_confirmed, true)
 	dialog.name = "ResetDialog"
 
 
@@ -187,7 +187,7 @@ func _on_reset_confirmed() -> void:
 
 ## «Показать подсказки заново» — тоже после подтверждения
 func _on_hints_again_pressed() -> void:
-	var dialog: ConfirmationDialog = confirm("Показать подсказки заново?",
+	var dialog: Dialog = confirm("Показать подсказки заново?",
 			"Подсказки снова появятся на уровнях.
 Рекорды, жетоны и покупки останутся.", "Показать", _on_hints_again_confirmed)
 	dialog.name = "HintsAgainDialog"
