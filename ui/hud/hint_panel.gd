@@ -61,7 +61,7 @@ func hide_hint(zone: Node) -> void:
 	current_zone = null
 	fade_to(0.0)
 	# Герой может стоять ещё в одной зоне — пусть она покажет свою
-	for other in get_tree().get_nodes_in_group("hint_zones"):
+	for other: Node in get_tree().get_nodes_in_group("hint_zones"):
 		if other != zone:
 			other.update_hint()
 
@@ -86,8 +86,8 @@ func set_text(text: String) -> void:
 
 ## Значок кнопки по HintZone.Icon
 func set_icon(icon: int) -> void:
-	for box in [left_icons, right_icons]:
-		for child in box.get_children():
+	for box: HBoxContainer in [left_icons, right_icons]:
+		for child: Node in box.get_children():
 			box.remove_child(child)
 			child.queue_free()
 	match icon:
@@ -119,7 +119,7 @@ func add_button(action: StringName, hold: bool) -> void:
 
 ## Название первой клавиши действия из InputMap (пусто — клавиши нет)
 func key_name(action: StringName) -> String:
-	for event in InputMap.action_get_events(action):
+	for event: InputEvent in InputMap.action_get_events(action):
 		if event is InputEventKey:
 			var code: Key = event.keycode if event.keycode != KEY_NONE else event.physical_keycode
 			var key: String = OS.get_keycode_string(code)

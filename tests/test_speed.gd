@@ -39,7 +39,7 @@ func run() -> void:
 	await test_jump_buffer()
 	await test_coyote()
 	await test_glide()
-	for path in ["res://characters/enemies/pigeon/pigeon.tscn", "res://characters/enemies/crow/crow.tscn", "res://characters/enemies/magpie/magpie.tscn"]:
+	for path: String in ["res://characters/enemies/pigeon/pigeon.tscn", "res://characters/enemies/crow/crow.tscn", "res://characters/enemies/magpie/magpie.tscn"]:
 		await test_stomps(path)
 	await test_magpie_dive()
 	await test_magpie_dive_running()
@@ -215,7 +215,7 @@ func test_coyote() -> void:
 	print("Прыжок после схода с края")
 	# Уступ x 2500..2700, верх на y 220
 	add_static(Vector2(2600, 236), Vector2(200, 32), false)
-	for late in [false, true]:
+	for late: bool in [false, true]:
 		var player: CharacterBody2D = add_player(Vector2(2660, 208))
 		await frames(10)
 		Input.action_press("move_right")
@@ -268,12 +268,12 @@ func test_stomps(path: String) -> void:
 	print("Топот: ", path.get_file())
 	var stomps: int = 0
 	var misses: Array[String] = []
-	for height in [4, 16, 40, 80, 160, 240, 320]:
-		for dx in [-14, -7, 0, 7, 14]:
+	for height: int in [4, 16, 40, 80, 160, 240, 320]:
+		for dx: int in [-14, -7, 0, 7, 14]:
 			game_state.reset_lives()
 			var enemy: Node2D = load(path).instantiate()
 			# Враг стоит на месте, чтобы мерить только топот
-			for key in ["speed_ratio", "patrol_distance", "wave_amplitude", "hover_height",
+			for key: String in ["speed_ratio", "patrol_distance", "wave_amplitude", "hover_height",
 					"detect_radius", "speed_spread", "floor_snap_distance"]:
 				if key in enemy:
 					enemy.set(key, 0.0)
@@ -306,7 +306,7 @@ func test_stomps(path: String) -> void:
 func test_magpie_dive() -> void:
 	print("Пике сороки")
 	var hits: int = 0
-	for dx in [-60, -30, 0, 30, 60]:
+	for dx: int in [-60, -30, 0, 30, 60]:
 		game_state.reset_lives()
 		var player: CharacterBody2D = add_player(Vector2(600, 308))
 		var magpie: Node2D = load("res://characters/enemies/magpie/magpie.tscn").instantiate()
@@ -328,7 +328,7 @@ func test_magpie_dive_running() -> void:
 	print("Пике сороки на бегущего героя")
 	var hits: int = 0
 	Input.action_press("move_right")
-	for dx in [0, 30, 60, 90, 120]:
+	for dx: int in [0, 30, 60, 90, 120]:
 		game_state.reset_lives()
 		var player: CharacterBody2D = add_player(Vector2(300, 308))
 		var magpie: Node2D = load("res://characters/enemies/magpie/magpie.tscn").instantiate()

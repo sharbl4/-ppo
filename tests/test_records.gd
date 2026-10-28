@@ -152,7 +152,7 @@ func test_records() -> void:
 			"время 40, счёт прежний: %s" % record)
 
 	# Отладочная скорость за попытку — рекорд не пишется
-	for key in ["game_speed", "run_speed_multiplier"]:
+	for key: String in ["game_speed", "run_speed_multiplier"]:
 		var normal: float = game_state.get(key)
 		game_state.start_timer()
 		game_state.set(key, normal + 0.2)

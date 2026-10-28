@@ -94,7 +94,7 @@ func add_player(pos: Vector2) -> CharacterBody2D:
 ## Сколько облачков пыли сейчас в мире
 func dust_count() -> int:
 	var count: int = 0
-	for child in world.get_children():
+	for child: Node in world.get_children():
 		if child.scene_file_path == DUST_PATH:
 			count += 1
 	return count
@@ -235,7 +235,7 @@ func add_enemy(path: String, pos: Vector2) -> Node2D:
 func rays_untouched(enemy: Node2D) -> bool:
 	var fresh: Node = load(enemy.scene_file_path).instantiate()
 	var ok: bool = true
-	for ray in enemy.get_node("Body").get_children():
+	for ray: Node in enemy.get_node("Body").get_children():
 		if ray is RayCast2D:
 			var original: RayCast2D = fresh.get_node("Body/" + ray.name)
 			ok = ok and ray.transform == original.transform 					and ray.target_position == original.target_position

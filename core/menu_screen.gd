@@ -103,7 +103,7 @@ static func note_input(event: InputEvent) -> bool:
 		if event.pressed:
 			keyboard = false
 	else:
-		for action in KEYBOARD_ACTIONS:
+		for action: StringName in KEYBOARD_ACTIONS:
 			if event.is_action_pressed(action):
 				keyboard = true
 	if keyboard == keyboard_used:
@@ -121,7 +121,7 @@ static func apply_focus_frame(root: Control) -> void:
 	if theme_without_focus == null:
 		theme_without_focus = MENU_THEME.duplicate()
 		var empty: StyleBoxEmpty = StyleBoxEmpty.new()
-		for type in ["Button", "CheckButton", "HSlider", "ScrollContainer"]:
+		for type: String in ["Button", "CheckButton", "HSlider", "ScrollContainer"]:
 			theme_without_focus.set_stylebox(&"focus", type, empty)
 		theme_without_focus.set_stylebox(&"tab_focus", &"TabContainer", empty)
 	root.theme = theme_without_focus

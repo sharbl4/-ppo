@@ -82,7 +82,7 @@ func fill_labels() -> void:
 	level_tokens_label.text = "Жетоны за уровень: %d" % GameState.last_level_tokens
 	wallet_label.text = "Всего жетонов: %d" % Progress.wallet_tokens
 	debug_label.visible = GameState.last_debug_tuned
-	for row in [time_label, level_score_label, life_bonus_label, level_tokens_label,
+	for row: Label in [time_label, level_score_label, life_bonus_label, level_tokens_label,
 			wallet_label, debug_label]:
 		if row.visible:
 			rows.append(row)
@@ -105,12 +105,12 @@ func setup_next_button() -> void:
 ## Строки по очереди, кнопки — в конце
 func start_reveal() -> void:
 	revealing = true
-	for row in rows:
+	for row: Label in rows:
 		row.modulate.a = 0.0
 	set_buttons_shown(false)
 	reveal_tween = create_tween()
 	reveal_tween.tween_interval(first_delay)
-	for row in rows:
+	for row: Label in rows:
 		reveal_tween.tween_callback(show_row.bind(row))
 		reveal_tween.tween_interval(row_delay)
 	reveal_tween.tween_callback(finish_reveal)
@@ -148,7 +148,7 @@ func finish_reveal() -> void:
 	revealing = false
 	if reveal_tween != null:
 		reveal_tween.kill()
-	for row in rows:
+	for row: Label in rows:
 		row.modulate = RECORD_COLOR if row in record_rows else Color.WHITE
 	if not record_rows.is_empty():
 		play_record_sound()
@@ -159,7 +159,7 @@ func finish_reveal() -> void:
 ## Кнопки прячем прозрачностью, а не visible: так строки не прыгают
 func set_buttons_shown(shown: bool) -> void:
 	buttons.modulate.a = 1.0 if shown else 0.0
-	for button in buttons.get_children():
+	for button: Node in buttons.get_children():
 		button.disabled = not shown
 
 

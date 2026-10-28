@@ -135,7 +135,7 @@ func time_says_closed() -> bool:
 
 ## Герой касается дыры (там, где встанет крышка)
 func player_inside() -> bool:
-	for body in detector.get_overlapping_bodies():
+	for body: Node2D in detector.get_overlapping_bodies():
 		if body is Player:
 			return true
 	return false

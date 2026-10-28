@@ -15,7 +15,7 @@ func _ready() -> void:
 	for i in Levels.LIST.size():
 		cards.add_child(make_card(i))
 	# Для клавиатуры и пульта — фокус на первом открытом уровне
-	for card in cards.get_children():
+	for card: Node in cards.get_children():
 		if not card.disabled:
 			card.grab_focus()
 			break

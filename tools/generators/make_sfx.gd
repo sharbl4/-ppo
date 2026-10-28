@@ -59,7 +59,7 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
 	# Имена после «--» — делаем только их, иначе все
 	var only: PackedStringArray = OS.get_cmdline_user_args()
-	for sound_name in only:
+	for sound_name: String in only:
 		if not SOUNDS.has(sound_name):
 			print("Нет такого звука: ", sound_name)
 			quit(1)
@@ -67,7 +67,7 @@ func _initialize() -> void:
 	var made: int = 0
 	# seed — номер звука в списке: один и тот же звук всегда получается одинаковым
 	var seed_value: int = 1
-	for sound_name in SOUNDS:
+	for sound_name: String in SOUNDS:
 		if only.is_empty() or sound_name in only:
 			var data: PackedByteArray = synth(SOUNDS[sound_name], seed_value)
 			save_wav(OUT_DIR + sound_name + ".wav", data)

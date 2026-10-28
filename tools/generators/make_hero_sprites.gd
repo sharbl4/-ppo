@@ -99,7 +99,7 @@ func _initialize() -> void:
 		{"name": "glide", "frames": glide_frames()},
 		{"name": "hurt", "frames": hurt_frames()},
 	]
-	for anim in anims:
+	for anim: Dictionary in anims:
 		save_sheet(anim["name"], anim["frames"])
 		print("  %s.png — %d кадр." % [anim["name"], anim["frames"].size()])
 	print("Готово: листы в ", OUT_DIR)
@@ -245,7 +245,7 @@ func draw_hero(pose: Dictionary) -> Image:
 
 
 func draw_rects(img: Image, rects: Array, shift: Vector2i) -> void:
-	for r in rects:
+	for r: Array in rects:
 		img.fill_rect(Rect2i(r[0] + shift.x, r[1] + shift.y, r[2], r[3]), r[4])
 
 

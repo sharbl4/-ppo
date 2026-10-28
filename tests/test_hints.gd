@@ -80,7 +80,7 @@ func read_save() -> Dictionary:
 
 
 func release_all() -> void:
-	for action in ["move_left", "move_right", "jump"]:
+	for action: String in ["move_left", "move_right", "jump"]:
 		Input.action_release(action)
 
 
@@ -373,7 +373,7 @@ func manhole_zone_point(dx: float) -> Vector2:
 
 ## Убрать врагов, которые могут сбить героя (голубь нужен для топота, турист — для ride)
 func remove_enemies() -> void:
-	for enemy in current_scene.get_node("Enemies").get_children():
+	for enemy: Node in current_scene.get_node("Enemies").get_children():
 		if enemy.name != "Pigeon1" and enemy.name != "Tourist1":
 			enemy.free()
 

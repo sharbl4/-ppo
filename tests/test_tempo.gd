@@ -83,7 +83,7 @@ func frames_for(sec: float) -> int:
 
 func add_scene(path: String, pos: Vector2, props: Dictionary = {}) -> Node2D:
 	var node: Node2D = load(path).instantiate()
-	for key in props:
+	for key: String in props:
 		node.set(key, props[key])
 	node.position = pos
 	world.add_child(node)

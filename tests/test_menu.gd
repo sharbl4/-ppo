@@ -129,8 +129,8 @@ func click(pos: Vector2) -> void:
 
 
 ## Видна ли рамка фокуса у кнопок на экране root
-func focus_frame_shown(root: Control) -> bool:
-	return not root.theme.get_stylebox(&"focus", &"Button") is StyleBoxEmpty
+func focus_frame_shown(screen_root: Control) -> bool:
+	return not screen_root.theme.get_stylebox(&"focus", &"Button") is StyleBoxEmpty
 
 
 func button(path: String) -> Button:
@@ -160,10 +160,10 @@ func test_main_menu_screens() -> void:
 	check(button("Center/VBox/Buttons/ExitButton").visible == not OS.has_feature("mobile"),
 			"«Выход» на ПК виден")
 	check(not is_quit_on_go_back(), "в меню «назад» решает игра, а не система")
-	for button_name in SCREENS:
+	for button_name: String in SCREENS:
 		var screen: String = SCREENS[button_name]
 		# Три способа вернуться: кнопка «Назад», Escape, «назад» телефона
-		for way in ["кнопка «Назад»", "Escape", "«назад» телефона"]:
+		for way: String in ["кнопка «Назад»", "Escape", "«назад» телефона"]:
 			button("Center/VBox/Buttons/" + button_name).pressed.emit()
 			if not await wait_scene(screen):
 				check(false, "%s открывает %s" % [button_name, screen])
@@ -181,7 +181,7 @@ func test_main_menu_screens() -> void:
 
 func card_text(card: Node) -> String:
 	var texts: PackedStringArray = []
-	for label in card.find_children("*", "Label", true, false):
+	for label: Node in card.find_children("*", "Label", true, false):
 		texts.append(label.text)
 	return " | ".join(texts)
 
@@ -260,7 +260,7 @@ func test_settings_over_pause() -> void:
 	game_state.pause_game()
 	await frames(1)
 	check(pause.visible and paused, "пауза открыта")
-	for way in ["Escape", "«назад» телефона"]:
+	for way: String in ["Escape", "«назад» телефона"]:
 		pause.get_node("Root/Center/VBox/Buttons/SettingsButton").pressed.emit()
 		await frames(1)
 		var settings_screen: Node = pause.get("settings")
@@ -335,7 +335,7 @@ func test_quit_dialog() -> void:
 		return
 	check(dialog.get_cancel_button().has_focus(), "фокус на «Отмена»")
 	var quits: bool = false
-	for connection in dialog.confirmed.get_connections():
+	for connection: Dictionary in dialog.confirmed.get_connections():
 		if connection["callable"].get_method() == &"quit":
 			quits = true
 	check(quits, "«Выйти» закрывает игру")
