@@ -18,8 +18,6 @@ const TEST_LEVEL: String = "user://test_level_complete_other.tscn"
 const METRO: String = "res://levels/main/level_metro.tscn"
 const LEVEL_COMPLETE: String = "res://ui/screens/level_complete.tscn"
 const SAVE: String = "user://test_level_complete_save.json"
-const STATS: String = "Center/VBox/Stats/"
-const BUTTONS: String = "Center/VBox/Buttons/"
 
 var failed: int = 0
 var game_state: Node
@@ -94,12 +92,17 @@ func wait_scene(scene_name: String, max_sec: float = 2.0) -> bool:
 	return false
 
 
-func text(path: String) -> String:
-	return current_scene.get_node(STATS + path).text
+## Надпись строки итогов (строки собираются в коде); нет такой строки — null
+func stat(label_name: String) -> Label:
+	return current_scene.find_child(label_name, true, false)
+
+
+func text(label_name: String) -> String:
+	return stat(label_name).text
 
 
 func button(name: String) -> Button:
-	return current_scene.get_node(BUTTONS + name)
+	return current_scene.get_node("%" + name)
 
 
 ## Пройти песочницу: level_time секунд, gained очков и tokens жетонов за уровень.
@@ -152,7 +155,7 @@ func wait_reveal() -> void:
 
 
 func rows_shown() -> bool:
-	for row: Label in current_scene.get("rows"):
+	for row: Control in current_scene.get("rows"):
 		if row.modulate.a < 1.0:
 			return false
 	return true
@@ -162,7 +165,7 @@ func buttons_shown() -> bool:
 	for name: String in ["NextButton", "RestartButton", "MenuButton"]:
 		if button(name).disabled:
 			return false
-	return current_scene.get_node("Center/VBox/Buttons").modulate.a == 1.0
+	return current_scene.get_node("%Buttons").modulate.a == 1.0
 
 
 ## Клик мышью в точку экрана (координаты экрана игры 640×360)
@@ -246,7 +249,7 @@ func test_numbers_and_record() -> void:
 	await finish_sandbox(TEST_LEVEL, 50.0, 15, 3)
 	check(not buttons_shown(), "пока строки появляются, кнопки не нажать")
 	check(not game_state.can_pause(), "на итогах пауза не открывается (таймер стоит)")
-	check(current_scene.get_node("Center/VBox/LevelTitle").text == "Песочница", "название уровня из списка")
+	check(current_scene.get_node("%LevelTitle").text == "Песочница", "название уровня из списка")
 	await wait_reveal()
 	var life_bonus: int = game_state.MAX_LIVES * game_state.LIFE_BONUS
 	check(text("TimeLabel") == "Время: 00:50.0 — новый рекорд!", text("TimeLabel"))
@@ -255,7 +258,7 @@ func test_numbers_and_record() -> void:
 	check(text("LifeBonusLabel") == "Бонус за жизни: +%d" % life_bonus, text("LifeBonusLabel"))
 	check(text("LevelTokensLabel") == "Жетоны за уровень: 3", text("LevelTokensLabel"))
 	check(text("WalletLabel") == "Всего жетонов: 13", text("WalletLabel"))
-	check(not current_scene.get_node(STATS + "DebugLabel").visible, "без отладки строки «отладка» нет")
+	check(stat("DebugLabel") == null, "без отладки строки «отладка» нет")
 	check(sounds.count(&"new_record") == 1, "звук new_record — один раз (%s)" % [sounds])
 	check(sounds.count(&"tally") >= 3, "остальные строки — со звуком tally (%d)" % sounds.count(&"tally"))
 	check(rows_shown() and buttons_shown(), "в конце видны все строки и кнопки")
@@ -276,7 +279,7 @@ func test_no_record() -> void:
 	game_state.reset_game()
 	await finish_sandbox(TEST_LEVEL, 10.0, 0, 0)
 	await wait_reveal()
-	check(current_scene.get_node(STATS + "DebugLabel").visible, "с отладочной скоростью — «рекорд не засчитан»")
+	check(stat("DebugLabel") != null, "с отладочной скоростью — «рекорд не засчитан»")
 	check(not "рекорд!" in text("TimeLabel"), "и рекорда нет")
 	game_state.game_speed = game_state.DEFAULT_GAME_SPEED
 
@@ -303,17 +306,22 @@ func test_record_pulse() -> void:
 		progress.records = {}
 		game_state.reset_game()
 		await finish_sandbox(TEST_LEVEL, 40.0, 0, 0)
-		var label: Label = current_scene.get_node(STATS + "TimeLabel")
-		var colors: Array = []
-		for i in 40:
-			await wait(0.02)
-			if label.modulate.a == 1.0:
-				colors.append(label.modulate)
-		var gold: Color = Color(1.0, 0.85, 0.3)
-		var always_gold: bool = not colors.is_empty()
-		for color: Color in colors:
-			if not color.is_equal_approx(gold):
-				always_gold = false
+		var label: Label = stat("TimeLabel")
+		var row: Control = label.get_parent()
+		# Строка появилась (непрозрачна) — потом смотрим, тускнеет ли она
+		var appeared: bool = false
+		var dimmed: bool = false
+		# Окно с запасом: под нагрузкой шторка поднимается дольше
+		var end: int = Time.get_ticks_msec() + 3000
+		while Time.get_ticks_msec() < end and not dimmed:
+			await process_frame
+			if row.modulate.a == 1.0:
+				appeared = true
+			elif appeared:
+				dimmed = true
+		var gold: Color = label.get_theme_color(&"font_color")
+		var always_gold: bool = appeared and not dimmed and gold.is_equal_approx(Color("b8860b"))
+		check(gold.is_equal_approx(Color("b8860b")), "рекорд — золотой")
 		if reduce:
 			check(always_gold, "с «меньше вспышек» рекорд просто золотой")
 		else:
@@ -385,7 +393,7 @@ func test_bonus_level() -> void:
 	game_state.last_next_level = ""
 	change_scene_to_file(LEVEL_COMPLETE)
 	await wait_scene("LevelComplete")
-	check(current_scene.get_node("Center/VBox/LevelTitle").text == "Омское метро", "название бонусного уровня")
+	check(current_scene.get_node("%LevelTitle").text == "Омское метро", "название бонусного уровня")
 	await wait_reveal()
 	check(button("NextButton").text == "К уровням", "кнопка «К уровням»")
 	button("NextButton").pressed.emit()
