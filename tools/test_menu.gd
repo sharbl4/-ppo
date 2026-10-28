@@ -190,11 +190,6 @@ func test_level_select() -> void:
 	var cards: Node = current_scene.get_node("Margin/VBox/Scroll/Cards")
 	var list: Array = load("res://globals/levels.gd").LIST
 	check(cards.get_child_count() == list.size(), "карточек столько же, сколько уровней (%d)" % list.size())
-	var has_test_level: bool = false
-	for level in list:
-		if level["path"] == "res://levels/test_level.tscn":
-			has_test_level = true
-	check(not has_test_level, "испытательного стенда в списке нет")
 	var first: Button = cards.get_child(0)
 	check(not first.disabled and "не пройден" in card_text(first), "песочница открыта, «не пройден»")
 	var future_ok: bool = true

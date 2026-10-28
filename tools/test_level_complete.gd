@@ -13,7 +13,8 @@ extends SceneTree
 # Сохранение пишется в отдельный файл, настоящее не трогаем.
 
 const SANDBOX: String = "res://levels/level_sandbox.tscn"
-const TEST_LEVEL: String = "res://levels/test_level.tscn"
+# Уровень не из Levels.LIST: простая сцена, которую тест сам кладёт в user://
+const TEST_LEVEL: String = "user://test_level_complete_other.tscn"
 const METRO: String = "res://levels/level_metro.tscn"
 const LEVEL_COMPLETE: String = "res://ui/level_complete.tscn"
 const SAVE: String = "user://test_level_complete_save.json"
@@ -34,6 +35,7 @@ func run() -> void:
 	game_state = root.get_node("GameState")
 	game_state.save_path = SAVE
 	DirAccess.remove_absolute(SAVE)
+	make_other_level()
 	game_state.load_wallet()
 	game_state.load_records()
 	game_state.load_settings()
@@ -52,6 +54,7 @@ func run() -> void:
 
 	game_state.set_setting("reduce_flashes", false)
 	DirAccess.remove_absolute(SAVE)
+	DirAccess.remove_absolute(TEST_LEVEL)
 	print("Итого провалов: ", failed)
 	quit(1 if failed > 0 else 0)
 
@@ -97,6 +100,16 @@ func button(name: String) -> Button:
 
 ## Пройти песочницу: level_time секунд, gained очков и tokens жетонов за уровень.
 ## next_level — переопределение у финиша (пусто — по Levels.LIST). Ждём экран итогов
+## Сцена «другого уровня» (не из Levels.LIST): на неё ведёт next_level финиша
+func make_other_level() -> void:
+	var other: Node2D = Node2D.new()
+	other.name = "OtherLevel"
+	var packed: PackedScene = PackedScene.new()
+	packed.pack(other)
+	ResourceSaver.save(packed, TEST_LEVEL)
+	other.free()
+
+
 func finish_sandbox(next_level: String, level_time: float, gained: int, tokens: int) -> void:
 	change_scene_to_file(SANDBOX)
 	await wait_scene("LevelSandbox")
@@ -257,7 +270,7 @@ func test_skip() -> void:
 	check(current_scene.name == "LevelComplete", "касание в месте «Дальше» кнопку не нажало")
 	await wait(0.3)
 	await click(next_center)
-	check(await wait_scene("TestLevel"), "следующее касание уже нажимает «Дальше»")
+	check(await wait_scene("OtherLevel"), "следующее касание уже нажимает «Дальше»")
 
 
 func test_record_pulse() -> void:
