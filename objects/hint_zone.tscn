@@ -1,0 +1,20 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://objects/hint_zone.gd" id="1_zone"]
+[ext_resource type="Script" path="res://objects/editor_hints/hint_zone_hint.gd" id="9_hint"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_zone"]
+resource_local_to_scene = true
+size = Vector2(128, 96)
+
+[node name="HintZone" type="Area2D"]
+collision_layer = 0
+monitorable = false
+script = ExtResource("1_zone")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(64, -48)
+shape = SubResource("RectangleShape2D_zone")
+
+[node name="EditorHint" type="Node2D" parent="."]
+script = ExtResource("9_hint")
