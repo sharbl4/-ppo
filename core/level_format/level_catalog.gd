@@ -62,10 +62,11 @@ const HINT_TYPE: String = "hint_zone"
 ## Старт — это герой шаблона уровня, его не создают, а переносят
 const START_TYPE: String = "start"
 
-## Группы для лимитов: min/max на уровень (min 1 и max 1 — ровно один)
+## Группы для лимитов: min/max на уровень (min 1 и max 1 — ровно один),
+## missing — что сказать, если меньше min
 const GROUPS: Dictionary = {
-	"start": {"title": "старт", "min": 1, "max": 1},
-	"finish": {"title": "финиш", "min": 1, "max": 1},
+	"start": {"title": "старт", "min": 1, "max": 1, "missing": "нет старта (героя)"},
+	"finish": {"title": "финиш", "min": 1, "max": 1, "missing": "нет финиша"},
 	"pickups": {"title": "жетоны и бонусы", "max": 200},
 	"enemies": {"title": "враги и люди", "max": 60},
 	"transport": {"title": "транспорт", "max": 16},

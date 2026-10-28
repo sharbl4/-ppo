@@ -45,6 +45,7 @@ func _build_tiles(ground: TileMapLayer, data: LevelData) -> void:
 		ground.set_cell(cell, LevelTiles.SOURCE_ID, LevelTiles.autotile(cells, cell))
 
 
+## Объект в свою папку (старт — перенос героя). counts — сколько уже есть каждого типа (для имён)
 func _build_object(level: Node2D, item: Dictionary, counts: Dictionary) -> void:
 	var type: String = item["type"]
 	var at: Vector2i = item["at"]
