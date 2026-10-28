@@ -17,6 +17,9 @@ config/icon="res://icon.svg"
 
 [autoload]
 
+SaveStore="*res://autoload/save_store.gd"
+Settings="*res://autoload/settings.gd"
+Progress="*res://autoload/progress.gd"
 GameState="*res://autoload/game_state.gd"
 Sfx="*res://autoload/sfx.gd"
 

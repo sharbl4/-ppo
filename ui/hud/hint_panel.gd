@@ -109,7 +109,7 @@ func add_button(action: StringName, hold: bool) -> void:
 		button.action = action
 		button.pressed = hold
 		# Значок — с той же стороны, где кнопка на экране
-		var jump_on_left: bool = GameState.left_handed
+		var jump_on_left: bool = Settings.left_handed
 		var on_left: bool = jump_on_left if action == &"jump" else not jump_on_left
 		(left_icons if on_left else right_icons).add_child(button)
 	else:

@@ -1,6 +1,6 @@
 extends CanvasLayer
 
-# Сенсорные кнопки подстраиваются под настройки: размер (GameState.touch_scale),
+# Сенсорные кнопки подстраиваются под настройки: размер (Settings.touch_scale),
 # непрозрачность (touch_opacity) и режим для левши (left_handed): стрелки справа,
 # прыжок слева. Меняются сразу, даже на паузе (сигнал settings_changed).
 # Зона касания TouchScreenButton масштабируется вместе с кнопкой.
@@ -19,12 +19,12 @@ const HEIGHT: float = 56.0
 
 
 func _ready() -> void:
-	GameState.settings_changed.connect(apply_settings)
+	Settings.changed.connect(apply_settings)
 	apply_settings()
 
 
 func apply_settings() -> void:
-	var left_handed: bool = GameState.left_handed
+	var left_handed: bool = Settings.left_handed
 	place(arrows, arrows_width, not left_handed)
 	place(jump, jump_width, left_handed)
 
@@ -46,5 +46,5 @@ func place(corner: Control, width: float, on_left: bool) -> void:
 	corner.offset_bottom = -MARGIN
 	# Растём от угла экрана, а не от середины
 	corner.pivot_offset = Vector2(0.0 if on_left else width, HEIGHT)
-	corner.scale = Vector2.ONE * GameState.touch_scale
-	corner.modulate.a = GameState.touch_opacity
+	corner.scale = Vector2.ONE * Settings.touch_scale
+	corner.modulate.a = Settings.touch_opacity

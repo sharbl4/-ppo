@@ -151,7 +151,7 @@ func _physics_process(delta: float) -> void:
 		jump_rising = true
 		pose.squash(jump_stretch)
 		Sfx.play(&"jump")
-		GameState.mark_done(&"jump")
+		Progress.mark_done(&"jump")
 	jump_buffer_timer -= delta
 	if not is_on_floor():
 		coyote_timer -= delta
@@ -162,11 +162,11 @@ func _physics_process(delta: float) -> void:
 		if velocity.y >= 0.0:
 			# Долетел до вершины с зажатой кнопкой — длинный прыжок
 			jump_rising = false
-			GameState.mark_done(&"long_jump")
+			Progress.mark_done(&"long_jump")
 		elif not Input.is_action_pressed("jump"):
 			velocity.y *= jump_cut_multiplier
 			jump_rising = false
-			GameState.mark_done(&"short_jump")
+			Progress.mark_done(&"short_jump")
 
 	if knockback_timer > 0.0:
 		# Пока летим от удара, управление не работает
@@ -188,12 +188,12 @@ func note_hint_actions(delta: float) -> void:
 	if is_on_floor() and velocity.x != 0.0:
 		run_hint_time += delta
 		if run_hint_time >= RUN_HINT_SECONDS:
-			GameState.mark_done(&"run")
+			Progress.mark_done(&"run")
 	if gliding:
-		GameState.mark_done(&"glide")
+		Progress.mark_done(&"glide")
 	# Едем на транспорте (турист тоже движется, но он не транспорт)
 	if is_on_floor() and get_platform_velocity().length() > 1.0 and on_transport():
-		GameState.mark_done(&"ride")
+		Progress.mark_done(&"ride")
 
 
 ## Стоим ли на транспорте (движущейся платформе из группы transport)
@@ -292,7 +292,7 @@ func _process(delta: float) -> void:
 	wings.modulate.a = 1.0
 	var time_left: float = GameState.get_bonus_time(&"glide")
 	if time_left < bonus_warning_time:
-		if GameState.reduce_flashes:
+		if Settings.reduce_flashes:
 			# Без мигания: крылья плавно тускнеют к концу бонуса
 			wings.modulate.a = lerpf(0.25, 1.0, time_left / bonus_warning_time)
 		else:
@@ -343,7 +343,7 @@ func start_invulnerability() -> void:
 	if invulnerable:
 		return
 	invulnerable = true
-	if GameState.reduce_flashes:
+	if Settings.reduce_flashes:
 		modulate.a = 0.5
 		return
 	blink_tween = create_tween().set_loops()

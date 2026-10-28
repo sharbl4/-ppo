@@ -47,7 +47,7 @@ func _on_body_entered(body_in: Node2D) -> void:
 		if pickup_sound != &"":
 			Sfx.play(pickup_sound)
 		if hint_action != &"":
-			GameState.mark_done(hint_action)
+			Progress.mark_done(hint_action)
 		set_collected(true)
 
 

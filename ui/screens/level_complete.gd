@@ -63,7 +63,7 @@ func fill_labels() -> void:
 	else:
 		level_title.text = GameState.last_level_path.get_file().get_basename()
 
-	var record: Dictionary = GameState.get_record(GameState.last_level_path)
+	var record: Dictionary = Progress.get_record(GameState.last_level_path)
 	time_label.text = "Время: " + GameState.format_time(GameState.last_level_time)
 	if GameState.last_new_time_record:
 		time_label.text += " — новый рекорд!"
@@ -80,7 +80,7 @@ func fill_labels() -> void:
 
 	life_bonus_label.text = "Бонус за жизни: +%d" % GameState.last_life_bonus
 	level_tokens_label.text = "Жетоны за уровень: %d" % GameState.last_level_tokens
-	wallet_label.text = "Всего жетонов: %d" % GameState.wallet_tokens
+	wallet_label.text = "Всего жетонов: %d" % Progress.wallet_tokens
 	debug_label.visible = GameState.last_debug_tuned
 	for row in [time_label, level_score_label, life_bonus_label, level_tokens_label,
 			wallet_label, debug_label]:
@@ -134,7 +134,7 @@ func play_record_sound() -> void:
 
 ## Рекорд мерцает пару раз. С «меньше вспышек» — просто золотой
 func pulse(row: Label) -> void:
-	if GameState.reduce_flashes:
+	if Settings.reduce_flashes:
 		return
 	var tween: Tween = create_tween().set_loops(3)
 	tween.tween_property(row, "modulate", Color.WHITE, 0.15)

@@ -28,7 +28,7 @@ func _ready() -> void:
 	GameState.bonus_started.connect(_on_bonus_started)
 	GameState.bonus_ended.connect(_on_bonus_ended)
 	pause_button.pressed.connect(GameState.pause_game)
-	GameState.settings_changed.connect(_on_settings_changed)
+	Settings.changed.connect(_on_settings_changed)
 	_on_settings_changed()
 	# Сразу показываем текущие значения
 	_on_lives_changed(GameState.lives)
@@ -54,7 +54,7 @@ func _process(_delta: float) -> void:
 
 ## Таймер прохождения можно спрятать в настройках (сам он идёт дальше)
 func _on_settings_changed() -> void:
-	level_time_label.visible = GameState.show_timer
+	level_time_label.visible = Settings.show_timer
 
 
 func _on_lives_changed(lives: int) -> void:

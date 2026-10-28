@@ -21,6 +21,8 @@ var game_state: Node
 var sfx: Node
 # Какие звуки запускались (сигнал Sfx.played)
 var heard: Array[StringName] = []
+var save_store: Node
+var settings: Node
 
 
 func _initialize() -> void:
@@ -29,8 +31,10 @@ func _initialize() -> void:
 
 func run() -> void:
 	game_state = root.get_node("GameState")
+	save_store = root.get_node("SaveStore")
+	settings = root.get_node("Settings")
 	sfx = root.get_node("Sfx")
-	game_state.save_path = SAVE
+	save_store.save_path = SAVE
 	DirAccess.remove_absolute(SAVE)
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	if not args.is_empty():
@@ -190,44 +194,46 @@ func test_volume_save() -> void:
 	print("Громкость и save.json")
 	var music: int = AudioServer.get_bus_index(&"Music")
 	var effects: int = AudioServer.get_bus_index(&"SFX")
-	game_state.set_music_volume(0.5)
-	game_state.set_sfx_volume(0.0)
+	settings.set_music_volume(0.5)
+	settings.set_sfx_volume(0.0)
 	check(is_equal_approx(AudioServer.get_bus_volume_db(music), linear_to_db(0.5)) \
 			and not AudioServer.is_bus_mute(music), "музыка 50%% — %.1f дБ" % AudioServer.get_bus_volume_db(music))
 	check(AudioServer.is_bus_mute(effects), "звуки 0% — шина выключена")
-	# Старые поля не теряются
+	# Старые поля не теряются: файл прочитан (как при запуске игры), громкость поменяли, записали
 	var file: FileAccess = FileAccess.open(SAVE, FileAccess.WRITE)
 	file.store_string('{"wallet_tokens": 7, "records": {}, "skins": ["cap"]}')
 	file.close()
-	game_state.set_sfx_volume(0.35)
-	game_state.save_game()
-	game_state.set_music_volume(1.0)
-	game_state.set_sfx_volume(1.0)
-	game_state.load_settings()
-	var data: Dictionary = game_state.read_save()
-	check(is_equal_approx(game_state.music_volume, 0.5) and is_equal_approx(game_state.sfx_volume, 0.35),
-			"громкость прочиталась (%.2f, %.2f)" % [game_state.music_volume, game_state.sfx_volume])
+	save_store.reload()
+	settings.set_music_volume(0.5)
+	settings.set_sfx_volume(0.35)
+	save_store.save()
+	settings.set_music_volume(1.0)
+	settings.set_sfx_volume(1.0)
+	save_store.reload()
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(save_store.save_path))
+	check(is_equal_approx(settings.music_volume, 0.5) and is_equal_approx(settings.sfx_volume, 0.35),
+			"громкость прочиталась (%.2f, %.2f)" % [settings.music_volume, settings.sfx_volume])
 	check(data.get("skins") == ["cap"] and data.has("records"), "старые поля на месте")
 	check(not AudioServer.is_bus_mute(effects), "после чтения звуки снова включены")
 	# Старый файл без настроек — по умолчанию
 	file = FileAccess.open(SAVE, FileAccess.WRITE)
 	file.store_string('{"wallet_tokens": 7}')
 	file.close()
-	game_state.load_settings()
-	check(game_state.music_volume == game_state.DEFAULT_MUSIC_VOLUME \
-			and game_state.sfx_volume == game_state.DEFAULT_SFX_VOLUME, "без settings — по умолчанию")
+	save_store.reload()
+	check(settings.music_volume == settings.DEFAULT_MUSIC_VOLUME \
+			and settings.sfx_volume == settings.DEFAULT_SFX_VOLUME, "без settings — по умолчанию")
 	# Испорченные значения: не число — по умолчанию, больше 1 — 1
 	file = FileAccess.open(SAVE, FileAccess.WRITE)
 	file.store_string('{"settings": {"music": "громко", "sfx": 5}}')
 	file.close()
-	game_state.load_settings()
-	check(game_state.music_volume == game_state.DEFAULT_MUSIC_VOLUME and game_state.sfx_volume == 1.0,
-			"испорченные значения (%.2f, %.2f)" % [game_state.music_volume, game_state.sfx_volume])
+	save_store.reload()
+	check(settings.music_volume == settings.DEFAULT_MUSIC_VOLUME and settings.sfx_volume == 1.0,
+			"испорченные значения (%.2f, %.2f)" % [settings.music_volume, settings.sfx_volume])
 	file = FileAccess.open(SAVE, FileAccess.WRITE)
 	file.store_string('{"settings": "abc"}')
 	file.close()
-	game_state.load_settings()
-	check(game_state.music_volume == game_state.DEFAULT_MUSIC_VOLUME, "settings не словарь — по умолчанию")
+	save_store.reload()
+	check(settings.music_volume == settings.DEFAULT_MUSIC_VOLUME, "settings не словарь — по умолчанию")
 
 
 ## Звучит ли id после того, как прошло count физических кадров

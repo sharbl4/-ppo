@@ -5,7 +5,7 @@ extends Area2D
 # с текстом и кнопкой (на телефоне — значок сенсорной кнопки, на ПК — клавиша).
 # Плашка пропадает, когда герой вышел из зоны или сделал нужное действие
 # (например, «прыжок» — после первого прыжка).
-# Сделанное действие запоминается в save.json (GameState.mark_done): больше эта
+# Сделанное действие запоминается в save.json (Progress.mark_done): больше эта
 # подсказка не показывается ни здесь, ни на других уровнях.
 # Выключены подсказки в настройках — не показывается ничего.
 # Точка зоны — левый нижний угол, ставится на землю; зона идёт вправо и вверх.
@@ -18,7 +18,7 @@ enum Preset { RUN, JUMP, SHORT_JUMP, LONG_JUMP, STOMP, TOKEN, COFFEE, GLIDE,
 enum Icon { AUTO, NONE, MOVE, JUMP, JUMP_HOLD }
 
 ## Готовые подсказки: текст, значок и действие, после которого подсказка не нужна.
-## Действия отмечают сами объекты (герой, жетон, кофейня…) через GameState.mark_done
+## Действия отмечают сами объекты (герой, жетон, кофейня…) через Progress.mark_done
 const PRESETS: Dictionary = {
 	Preset.RUN: ["Беги вправо — к выходу из Омска", Icon.MOVE, &"run"],
 	Preset.JUMP: ["Прыгай через яму", Icon.JUMP, &"jump"],
@@ -64,8 +64,9 @@ func _ready() -> void:
 	add_to_group("hint_zones")
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
-	GameState.hint_done.connect(_on_hint_done)
-	GameState.settings_changed.connect(update_hint)
+	Progress.hint_done.connect(_on_hint_done)
+	Settings.changed.connect(update_hint)
+	Progress.hints_reset.connect(update_hint)
 
 
 ## Текст подсказки (свой или готовый)
@@ -91,10 +92,10 @@ func get_action() -> StringName:
 
 ## Показывать ли сейчас: герой здесь, подсказки включены, действие ещё не сделано
 func should_show() -> bool:
-	if not player_inside or done_here or not GameState.show_hints:
+	if not player_inside or done_here or not Settings.show_hints:
 		return false
 	var hint_action: StringName = get_action()
-	return hint_action == &"" or not GameState.is_done(hint_action)
+	return hint_action == &"" or not Progress.is_done(hint_action)
 
 
 ## Показать или спрятать плашку по should_show()
@@ -120,7 +121,7 @@ func _on_body_exited(body: Node2D) -> void:
 	player_inside = false
 	var hint_action: StringName = get_action()
 	if hint_action in PASS_ACTIONS and body.global_position.x > global_position.x + size.x:
-		GameState.mark_done(hint_action)
+		Progress.mark_done(hint_action)
 	update_hint()
 
 

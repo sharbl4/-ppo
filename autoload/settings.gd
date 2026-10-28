@@ -1,0 +1,175 @@
+extends Node
+## Настройки игры: громкость, экран, управление, флажки. Хранятся в save.json
+## в разделе "settings" (через SaveStore), применяются сразу.
+##
+## Как пользоваться: Settings.set_value("music", 0.5) — поменять и применить;
+## Settings.get_value("music") или поле (Settings.music_volume) — прочитать.
+## На диск пишет SaveStore.save(). Экраны подстраиваются по сигналу changed.
+## Новая настройка — строка в SPECS и переменная ниже; читается, пишется и проверяется она сама.
+
+## Изменилась настройка (или сброшены подсказки) — экраны подстраиваются
+signal changed
+
+## Громкость музыки и звуков по умолчанию (0..1)
+const DEFAULT_MUSIC_VOLUME: float = 0.8
+const DEFAULT_SFX_VOLUME: float = 1.0
+## Настройки в save.json → "settings": ключ -> [переменная, по умолчанию, минимум, максимум].
+## У флажков (вкл/выкл) минимума и максимума нет
+const SPECS: Dictionary = {
+	"master": ["master_volume", 1.0, 0.0, 1.0],
+	"music": ["music_volume", DEFAULT_MUSIC_VOLUME, 0.0, 1.0],
+	"sfx": ["sfx_volume", DEFAULT_SFX_VOLUME, 0.0, 1.0],
+	"mute": ["muted", false],
+	"brightness": ["brightness", 1.0, 0.8, 1.2],
+	"contrast": ["contrast", 1.0, 0.8, 1.2],
+	"fullscreen": ["fullscreen", false],
+	"touch_scale": ["touch_scale", 1.0, 0.8, 1.4],
+	"touch_opacity": ["touch_opacity", 1.0, 0.3, 1.0],
+	"left_handed": ["left_handed", false],
+	"vibration": ["vibration", true],
+	"show_timer": ["show_timer", true],
+	"reduce_flashes": ["reduce_flashes", false],
+	"show_hints": ["show_hints", true],
+}
+## Раздел в save.json
+const SAVE_KEY: String = "settings"
+## Громкость, которую считаем тишиной (для перевода в децибелы)
+const MIN_VOLUME: float = 0.0001
+## Слой яркости и контраста поверх всего экрана
+const SCREEN_FILTER: PackedScene = preload("res://ui/components/screen_filter.tscn")
+
+# Громкость 0..1: общая, музыка, звуки; «без звука» глушит всё
+var master_volume: float = 1.0
+var music_volume: float = DEFAULT_MUSIC_VOLUME
+var sfx_volume: float = DEFAULT_SFX_VOLUME
+var muted: bool = false
+# Яркость и контраст картинки, 1.0 — как есть
+var brightness: float = 1.0
+var contrast: float = 1.0
+# Полный экран (только на ПК)
+var fullscreen: bool = false
+# Сенсорные кнопки: размер (1.0 — обычный), непрозрачность, кнопки зеркально для левши
+var touch_scale: float = 1.0
+var touch_opacity: float = 1.0
+var left_handed: bool = false
+# Вибрация при потере жизни (если телефон умеет)
+var vibration: bool = true
+# Таймер прохождения в HUD
+var show_timer: bool = true
+# «Меньше вспышек»: без вспышки туриста, без мигания героя и крыльев
+var reduce_flashes: bool = false
+# Обучающие подсказки (зоны hint_zone): показывать, пока действие не выполнено
+var show_hints: bool = true
+## Слой яркости и контраста (создаётся в _ready)
+var screen_filter: CanvasLayer
+
+
+func _ready() -> void:
+	screen_filter = SCREEN_FILTER.instantiate()
+	add_child(screen_filter)
+	SaveStore.loaded.connect(_on_save_loaded)
+	SaveStore.saving.connect(_on_save_saving)
+	_on_save_loaded()
+
+
+## Поменять настройку (ключ — как в SPECS) и сразу применить. На диск не пишет — для этого SaveStore.save()
+func set_value(key: String, value: Variant) -> void:
+	set(SPECS[key][0], _checked(key, value))
+	apply()
+
+
+## Текущее значение настройки по ключу из SPECS
+func get_value(key: String) -> Variant:
+	return get(SPECS[key][0])
+
+
+## Громкость музыки 0..1 (для ползунков и тестов)
+func set_music_volume(value: float) -> void:
+	set_value("music", value)
+
+
+## Громкость звуков 0..1
+func set_sfx_volume(value: float) -> void:
+	set_value("sfx", value)
+
+
+## Все настройки — по умолчанию (на диск не пишет)
+func reset_to_defaults() -> void:
+	for key in SPECS:
+		set(SPECS[key][0], SPECS[key][1])
+	apply()
+
+
+## Применить все настройки: громкость, полный экран, яркость; экраны узнают по сигналу changed
+func apply() -> void:
+	_apply_volumes()
+	_apply_fullscreen()
+	screen_filter.set_levels(brightness, contrast)
+	changed.emit()
+
+
+## Полный экран бывает только на ПК (на телефоне игра и так на весь экран)
+func can_fullscreen() -> bool:
+	return not OS.has_feature("mobile") and DisplayServer.get_name() != "headless"
+
+
+## Вибрация: Godot умеет её на Android, iOS и в браузере.
+## Про порт для Авроры не знаем — там пункт пока скрыт
+func can_vibrate() -> bool:
+	return OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("web")
+
+
+## Читаем раздел настроек. Чего нет или что испорчено — по умолчанию
+func _on_save_loaded() -> void:
+	var saved: Dictionary = SaveStore.get_dictionary(SAVE_KEY)
+	for key in SPECS:
+		set(SPECS[key][0], _checked(key, saved.get(key)))
+	apply()
+
+
+## Пишем настройки поверх старого раздела: незнакомые ключи не теряем
+func _on_save_saving() -> void:
+	var saved: Dictionary = SaveStore.get_dictionary(SAVE_KEY)
+	for key in SPECS:
+		saved[key] = get_value(key)
+	SaveStore.data[SAVE_KEY] = saved
+
+
+## Значение настройки: подходящего типа и в своих пределах, иначе — по умолчанию
+func _checked(key: String, value: Variant) -> Variant:
+	var spec: Array = SPECS[key]
+	var default_value: Variant = spec[1]
+	if default_value is bool:
+		return value if value is bool else default_value
+	if value is int:
+		value = float(value)
+	if value is float and not is_nan(value):
+		return clampf(value, spec[2], spec[3])
+	return default_value
+
+
+## Громкость на шины Master, Music и SFX (0 — шина выключена)
+func _apply_volumes() -> void:
+	_set_bus_volume(&"Master", 0.0 if muted else master_volume)
+	_set_bus_volume(&"Music", music_volume)
+	_set_bus_volume(&"SFX", sfx_volume)
+
+
+func _set_bus_volume(bus: StringName, value: float) -> void:
+	var index: int = AudioServer.get_bus_index(bus)
+	if index < 0:
+		return
+	AudioServer.set_bus_mute(index, value <= 0.0)
+	AudioServer.set_bus_volume_db(index, linear_to_db(maxf(value, MIN_VOLUME)))
+
+
+## Окно на весь экран или обратно. Трогаем, только если режим другой
+func _apply_fullscreen() -> void:
+	if not can_fullscreen():
+		return
+	var mode: DisplayServer.WindowMode = DisplayServer.window_get_mode()
+	var is_full: bool = mode == DisplayServer.WINDOW_MODE_FULLSCREEN \
+			or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+	if fullscreen != is_full:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen \
+				else DisplayServer.WINDOW_MODE_WINDOWED)

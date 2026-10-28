@@ -15,7 +15,7 @@ extends MenuScreen
 func _ready() -> void:
 	score_label.text = "Общий счёт: %d" % GameState.score
 	time_label.text = "Общее время: " + GameState.format_time(GameState.run_time)
-	wallet_label.text = "Жетонов метро: %d" % GameState.wallet_tokens
+	wallet_label.text = "Жетонов метро: %d" % Progress.wallet_tokens
 	restart_button.pressed.connect(_on_restart_pressed)
 	menu_button.pressed.connect(go_back)
 	restart_button.grab_focus()

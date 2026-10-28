@@ -76,7 +76,7 @@ static func exists(index: int) -> bool:
 
 ## Уровень пройден: на финише записан рекорд
 static func is_completed(index: int) -> bool:
-	return not GameState.get_record(LIST[index]["path"]).is_empty()
+	return not Progress.get_record(LIST[index]["path"]).is_empty()
 
 
 ## Можно ли играть: основной — если пройден предыдущий основной (первый открыт всегда),
@@ -86,7 +86,7 @@ static func is_unlocked(index: int) -> bool:
 		return true
 	var level: Dictionary = LIST[index]
 	if level["kind"] == "bonus":
-		return GameState.purchases.has(level["path"])
+		return Progress.purchases.has(level["path"])
 	for i in range(index - 1, -1, -1):
 		if LIST[i]["kind"] == "main":
 			return is_completed(i)
