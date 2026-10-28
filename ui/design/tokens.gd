@@ -1,0 +1,204 @@
+class_name UiTokens
+extends RefCounted
+
+## Дизайн-токены интерфейса — единственный источник правды для цветов, шрифтов,
+## отступов, скруглений, движения и звуков. Тема Godot (ui/theme/game_theme.tres)
+## генерируется из них: tools/generators/make_theme.gd. Руками тему не правим,
+## в экранах и компонентах — никаких Color(…), #hex, длительностей и размеров шрифта
+## мимо токенов (это проверяет tools/checks/check_ui.gd).
+##
+## Контраст (WCAG 2.1, проверено расчётом; AA — не ниже 4.5:1, крупный текст — 3:1):
+## ink на primary 5.8, ink на primary_light 11.6, ink на белом 13.3, белый на
+## primary_dark 5.4, белый на danger 5.4, белый на overlay 6.3, muted на surface_alt 5.3,
+## ink на gold 7.4, ink на warning 6.3. Белый на primary — 2.3, поэтому белого текста
+## на зелёном нет: на обычных кнопках текст ink, на крупных GD-надписях — белый
+## с толстой обводкой primary_dark. Выключенное: 4.3 (WCAG не требует, но читается).
+
+# ---------- Цвета: основа ----------
+
+## Основной зелёный: кнопки, активные элементы, индикаторы
+const PRIMARY: Color = Color("34c26b")
+## Тёмно-зелёный: обводки, «тень» кнопок, нажатие, белый текст поверх него
+const PRIMARY_DARK: Color = Color("1e7a44")
+## Светло-зелёный: панели, карточки, подложки
+const PRIMARY_LIGHT: Color = Color("dff5e7")
+## Кнопка под пальцем — чуть темнее основного
+const PRIMARY_PRESSED: Color = Color("2db362")
+## Белый: поверхности, текст на тёмном
+const WHITE: Color = Color("ffffff")
+## Основной текст (тёмно-зелёный, почти чёрный)
+const INK: Color = Color("16352a")
+## Затемнение под шторками, диалогами и паузой (тёмно-зелёный 55%)
+const OVERLAY: Color = Color(0.043, 0.165, 0.11, 0.55)
+## Тот же тёмно-зелёный без прозрачности — фон экранов-«ночи», текст на нём белый
+const DEEP: Color = Color("0b2a1c")
+
+# ---------- Цвета: роли ----------
+
+## Жетоны, рекорды, звёзды (заливка и иконки; текст поверх — ink)
+const GOLD: Color = Color("f5b700")
+## Обводка и «тень» золотого
+const GOLD_DARK: Color = Color("b8860b")
+## Жизни, удаление, ошибки (текст поверх — белый)
+const DANGER: Color = Color("c62f35")
+## Обводка и «тень» опасного
+const DANGER_DARK: Color = Color("8e1f24")
+## Опасная кнопка под пальцем (белый текст на ней — 6.8)
+const DANGER_PRESSED: Color = Color("ab2a30")
+## Предупреждение: бонус кончается, «скоро» (текст поверх — ink)
+const WARNING: Color = Color("f2a23a")
+## Выключенный элемент: заливка и текст
+const DISABLED: Color = Color("d3ded7")
+const DISABLED_TEXT: Color = Color("55695e")
+## Нейтральные серо-зелёные: вторая поверхность, рамки, приглушённый текст
+const SURFACE: Color = Color("ffffff")
+const SURFACE_ALT: Color = Color("eef6f1")
+const BORDER: Color = Color("b9d3c3")
+const TEXT_MUTED: Color = Color("4f6b5d")
+## Подсветка прозрачной кнопки под пальцем и в фокусе: primary с такой прозрачностью
+## (видна и на белом, и на primary_light)
+const GHOST_TINT_ALPHA: float = 0.2
+## Оранжевый героя — акцент только в игре (не для текста интерфейса: ink на нём 4.5)
+const HERO_ACCENT: Color = Color("e8762c")
+
+# ---------- Типографика ----------
+
+## «Игровой» шрифт: заголовки, большие кнопки, логотип (Russo One, OFL)
+const FONT_DISPLAY: String = "res://assets/fonts/RussoOne-Regular.ttf"
+## Шрифт интерфейса: округлый и читаемый мелко (Nunito, OFL, переменная насыщенность)
+const FONT_BODY: String = "res://assets/fonts/Nunito-Variable.ttf"
+## Насыщенность Nunito: обычный текст и выделение
+const WEIGHT_REGULAR: int = 600
+const WEIGHT_BOLD: int = 800
+
+## Размеры шрифта (логические px при экране 640×360; на телефоне 6" 11 px ≈ 1.6 мм)
+## Заголовок экрана
+const FONT_TITLE: int = 32
+## Подзаголовок, название карточки
+const FONT_SUBTITLE: int = 24
+## Надпись на кнопке
+const FONT_BUTTON: int = 20
+## Основной текст
+const FONT_BODY_SIZE: int = 16
+## Подпись (цена, статус, пояснение)
+const FONT_CAPTION: int = 13
+## Мелкий (сноски, отладка) — меньше не бывает
+const FONT_SMALL: int = 11
+## Логотип «Выбраться из Омска»
+const FONT_LOGO: int = 44
+
+## Обводка крупных GD-надписей (белый текст, обводка primary_dark), px
+const TEXT_OUTLINE: int = 6
+## Мягкая тень логотипа: сдвиг вниз, px
+const TEXT_SHADOW_OFFSET: int = 3
+
+# ---------- Отступы, скругления, обводки ----------
+
+## Шкала отступов на базе 4 px
+const SPACE_1: int = 4
+const SPACE_2: int = 8
+const SPACE_3: int = 12
+const SPACE_4: int = 16
+const SPACE_5: int = 24
+const SPACE_6: int = 32
+const SPACE_7: int = 48
+
+## Скругления
+const RADIUS_SMALL: int = 6
+const RADIUS_MEDIUM: int = 12
+const RADIUS_LARGE: int = 20
+## «Круг»: больше половины любой кнопки — углы сливаются в окружность
+const RADIUS_ROUND: int = 999
+
+## Обводка кнопок и карточек (GD-стиль — толстая), px
+const OUTLINE: int = 3
+## Высота «тени» кнопки снизу: на столько кнопка «вдавливается» при нажатии, px
+const BUTTON_DEPTH: int = 4
+## Рамка фокуса (клавиатура, пульт): толщина и отступ от кнопки, px
+const FOCUS_WIDTH: int = 3
+const FOCUS_GAP: int = 3
+
+## Минимальная зона касания, логических px. Экран 360 px по высоте на телефоне
+## 6–6.7" — 44 px ≈ 7–8 мм: близко к рекомендациям Apple (44 pt) и Material (48 dp ≈ 9 мм)
+const TOUCH_MIN: int = 44
+## Высота обычной кнопки и большой (главные действия)
+const BUTTON_HEIGHT: int = 44
+const BUTTON_HEIGHT_LARGE: int = 56
+## Круглые кнопки: большая «Играть» и маленькие с иконкой
+const ROUND_LARGE: int = 96
+const ROUND_SMALL: int = 52
+## Иконки: на кнопке и крупная
+const ICON_SIZE: int = 24
+const ICON_SIZE_LARGE: int = 40
+
+# ---------- Движение ----------
+
+## Длительности, секунд. Быстро — отклик (наведение, нажатие)
+const DURATION_FAST: float = 0.12
+## Обычно — смена состояния (тумблер, вкладка)
+const DURATION_NORMAL: float = 0.2
+## Плавно — появление экрана, карточек
+const DURATION_SMOOTH: float = 0.3
+## Шторка (выезд и уход)
+const DURATION_SHEET: float = 0.35
+## Самый долгий переход (в игру и обратно) — не больше
+const DURATION_TRANSITION: float = 0.45
+
+## Кривые: появление — ease out, уход — ease in, смена состояния — ease in-out
+const TRANS: Tween.TransitionType = Tween.TRANS_CUBIC
+const EASE_APPEAR: Tween.EaseType = Tween.EASE_OUT
+const EASE_LEAVE: Tween.EaseType = Tween.EASE_IN
+const EASE_CHANGE: Tween.EaseType = Tween.EASE_IN_OUT
+
+## Пружина для отклика (затухающее колебание): частота, Гц, и коэффициент затухания
+## (1 — без перелёта, меньше — пружинит). Длительность — пока не успокоится
+const SPRING_FREQUENCY: float = 3.0
+const SPRING_DAMPING: float = 0.45
+const SPRING_DURATION: float = 0.45
+
+## Отклик кнопок: наведение и фокус — подъём и масштаб, нажатие — масштаб
+const HOVER_SCALE: float = 1.05
+const HOVER_LIFT: int = 2
+const PRESS_SCALE: float = 0.95
+
+## «Лесенка»: задержка между появлением соседних элементов списка, секунд
+const STAGGER: float = 0.04
+## Пульсация (бонус кончается, «новый рекорд»), Гц
+const PULSE_FREQUENCY: float = 2.0
+## Сдвиг экранов при переходе (доля ширины экрана)
+const SCREEN_SHIFT: float = 0.12
+
+## Вибрация при нажатии кнопки (если включена и поддерживается), мс
+const HAPTIC_PRESS_MS: int = 12
+
+# ---------- Звуки интерфейса (имена файлов в assets/sounds/sfx) ----------
+
+## Фокус перешёл на элемент (клавиатура, пульт)
+const SOUND_FOCUS: StringName = &"ui_focus"
+## Нажатие кнопки
+const SOUND_PRESS: StringName = &"ui_press"
+## «Назад», закрыть экран
+const SOUND_BACK: StringName = &"ui_back"
+## Открылась шторка, диалог
+const SOUND_OPEN: StringName = &"ui_open"
+## Закрылась шторка, диалог
+const SOUND_CLOSE: StringName = &"ui_close"
+## Тумблер переключён
+const SOUND_TOGGLE: StringName = &"ui_toggle"
+## Ползунок сдвинулся на деление (не чаще SLIDER_TICK_INTERVAL)
+const SOUND_SLIDER_TICK: StringName = &"ui_tick"
+## Получилось (сохранено, надето)
+const SOUND_SUCCESS: StringName = &"ui_success"
+## Нельзя (не хватает жетонов)
+const SOUND_ERROR: StringName = &"ui_error"
+## Покупка
+const SOUND_PURCHASE: StringName = &"ui_purchase"
+## Жетон в кошельке (счётчик прокручивается)
+const SOUND_COIN: StringName = &"token"
+## Тик ползунка не чаще, чем раз в столько секунд
+const SLIDER_TICK_INTERVAL: float = 0.05
+
+
+## Цвет с другой прозрачностью (для подсветок и затемнений из тех же токенов)
+static func with_alpha(color: Color, alpha: float) -> Color:
+	return Color(color, alpha)
