@@ -14,7 +14,7 @@ extends SceneTree
 ##   SegmentTrack, SegmentIndicator (вкладки);
 ##   LabelTitle, LabelSubtitle, LabelCaption, LabelSmall, LabelDisplay (белый с обводкой),
 ##   LabelOnDark, LabelBadge, LabelBadgeOnDark; PanelLight, PanelDeep;
-##   PanelCard, PanelCardSelected, PanelChip, PanelDialog, PanelSheet, PanelToast,
+##   PanelCard, PanelCardSelected, PanelChip, PanelDialog, PanelSheet, PanelSheetTop, PanelToast,
 ##   SheetHandle, Badge, BadgeGold, BadgeDanger, BadgeWarning, BadgeNeutral;
 ## - окна и диалоги, вкладки, тумблеры, ползунки, полосы прокрутки, поле ввода.
 
@@ -223,12 +223,19 @@ func panels() -> void:
 	# Фишка (кошелёк в шапке): белая пилюля
 	panel_variation(&"PanelChip", box(T.SURFACE, T.BORDER, T.OUTLINE, T.RADIUS_ROUND, T.SPACE_3, T.SPACE_1))
 	panel_variation(&"PanelDialog", raised_panel(T.SURFACE, T.PRIMARY_DARK, T.SPACE_5))
-	# Шторка: скруглён только верх, снизу прилегает к краю экрана
+	# Шторка снизу: скруглён только верх, снизу прилегает к краю экрана
 	var sheet: StyleBoxFlat = box(T.SURFACE, T.PRIMARY_DARK, T.OUTLINE, T.RADIUS_LARGE, T.SPACE_5, T.SPACE_3)
 	sheet.border_width_bottom = 0
 	sheet.corner_radius_bottom_left = 0
 	sheet.corner_radius_bottom_right = 0
 	panel_variation(&"PanelSheet", sheet)
+	# Шторка сверху: наоборот, скруглён низ, а под ним — «тень», как у кнопок
+	var sheet_top: StyleBoxFlat = box(T.SURFACE, T.PRIMARY_DARK, T.OUTLINE, T.RADIUS_LARGE, T.SPACE_5, T.SPACE_3)
+	sheet_top.border_width_top = 0
+	sheet_top.border_width_bottom = T.OUTLINE + T.BUTTON_DEPTH
+	sheet_top.corner_radius_top_left = 0
+	sheet_top.corner_radius_top_right = 0
+	panel_variation(&"PanelSheetTop", sheet_top)
 	theme.set_type_variation(&"SheetHandle", &"Panel")
 	theme.set_stylebox(&"panel", &"SheetHandle", box(T.BORDER, Color.TRANSPARENT, 0, T.RADIUS_ROUND, 0, 0))
 	panel_variation(&"PanelToast", box(T.DEEP, T.PRIMARY_DARK, T.OUTLINE, T.RADIUS_ROUND, T.SPACE_4, T.SPACE_2))

@@ -1,13 +1,22 @@
 class_name Sheet
 extends Overlay
 
-## Шторка снизу (настройки, выбор): выезжает снизу, сверху ручка и заголовок с крестиком.
-## Содержимое кладут в body; длинное — прокручивается, шторка не выше SHEET_MAX_HEIGHT экрана.
-## Закрыть: крестик, касание по затемнению, Escape, «назад» телефона или смахнуть вниз за
-## ручку/заголовок (дальше SHEET_DISMISS_SHARE высоты или быстрее SHEET_FLING_SPEED —
-## закрывается, иначе плавно возвращается на место).
+## Шторка у края экрана. edge — откуда: TOP (по умолчанию: настройки, пауза) опускается
+## сверху, BOTTOM — выезжает снизу (мелкие панели). Наверху шторки — заголовок с крестиком,
+## у внутреннего края — ручка. Содержимое кладут в body; длинное — прокручивается,
+## шторка не выше SHEET_MAX_HEIGHT экрана.
+## Закрыть: крестик, касание по затемнению, Escape, «назад» телефона или смахнуть к её краю
+## (сверху — вверх, снизу — вниз) за ручку или заголовок: дальше SHEET_DISMISS_SHARE высоты
+## или быстрее SHEET_FLING_SPEED — закрывается, иначе плавно возвращается на место.
 ## «Меньше анимаций» — не выезжает, а проявляется.
 
+enum Edge { TOP, BOTTOM }
+
+## Откуда шторка: сверху или снизу. Ставить до open()
+var edge: Edge = Edge.TOP:
+	set(value):
+		edge = value
+		_arrange()
 ## Заголовок
 var title: String = "":
 	set(value):
@@ -19,16 +28,19 @@ var body: VBoxContainer
 var close_button: IconButton
 
 var _panel: PanelContainer
+var _column: VBoxContainer
+var _header: HBoxContainer
 var _grip: VBoxContainer
+var _scroll: ScrollContainer
 var _title_label: Label
-# На сколько px шторка сейчас ниже своего места (0 — открыта)
+# На сколько px шторка сейчас сдвинута за свой край экрана (0 — открыта)
 var _drop: float = 0.0:
 	set(value):
 		_drop = value
 		_place()
 var _drag_tween: Tween
 var _dragging: bool = false
-# Где был палец при касании относительно сдвига шторки, и скорость последнего движения
+# Где был палец при касании относительно сдвига шторки, и скорость последнего движения к краю
 var _drag_origin: float = 0.0
 var _drag_speed: float = 0.0
 
@@ -37,48 +49,52 @@ func _init() -> void:
 	super()
 	_panel = PanelContainer.new()
 	_panel.name = "Panel"
-	_panel.theme_type_variation = &"PanelSheet"
 	add_child(_panel)
-	var column: VBoxContainer = VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", UiTokens.SPACE_2)
-	_panel.add_child(column)
+	_column = VBoxContainer.new()
+	_column.add_theme_constant_override(&"separation", UiTokens.SPACE_2)
+	_panel.add_child(_column)
 
+	# Ручка: зона касания выше самой полоски
 	_grip = VBoxContainer.new()
 	_grip.name = "Grip"
+	_grip.alignment = BoxContainer.ALIGNMENT_CENTER
+	_grip.custom_minimum_size.y = UiTokens.SPACE_4
 	_grip.mouse_filter = Control.MOUSE_FILTER_STOP
 	_grip.gui_input.connect(_on_grip_input)
-	column.add_child(_grip)
 	var handle: Panel = Panel.new()
 	handle.theme_type_variation = &"SheetHandle"
 	handle.custom_minimum_size = Vector2(UiTokens.SHEET_HANDLE_WIDTH, UiTokens.SHEET_HANDLE_HEIGHT)
 	handle.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	handle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_grip.add_child(handle)
-	var header: HBoxContainer = HBoxContainer.new()
-	_grip.add_child(header)
+
+	_header = HBoxContainer.new()
+	_header.name = "Header"
+	_header.mouse_filter = Control.MOUSE_FILTER_STOP
+	_header.gui_input.connect(_on_grip_input)
 	_title_label = Label.new()
 	_title_label.theme_type_variation = &"LabelSubtitle"
 	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	header.add_child(_title_label)
+	_header.add_child(_title_label)
 	close_button = IconButton.new()
 	close_button.name = "CloseButton"
 	close_button.icon_name = &"x"
 	close_button.sound = UiTokens.SOUND_BACK
 	close_button.tooltip_text = "Закрыть"
 	close_button.pressed.connect(close.bind(false))
-	header.add_child(close_button)
+	_header.add_child(close_button)
 
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(scroll)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body = VBoxContainer.new()
 	body.name = "Body"
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override(&"separation", UiTokens.SPACE_3)
 	body.minimum_size_changed.connect(_layout)
-	scroll.add_child(body)
+	_scroll.add_child(body)
+	_arrange()
 	resized.connect(_layout)
 
 
@@ -90,6 +106,26 @@ func focus_target() -> Control:
 func sheet_height() -> float:
 	var wanted: float = _panel.get_combined_minimum_size().y + body.get_combined_minimum_size().y
 	return minf(wanted, size.y * UiTokens.SHEET_MAX_HEIGHT)
+
+
+## Порядок частей по направлению: ручка — у края, который смотрит в экран
+func _arrange() -> void:
+	if _column == null:
+		return
+	_panel.theme_type_variation = &"PanelSheetTop" if edge == Edge.TOP else &"PanelSheet"
+	var order: Array[Control] = [_header, _scroll, _grip]
+	if edge == Edge.BOTTOM:
+		order = [_grip, _header, _scroll]
+	for i: int in order.size():
+		if order[i].get_parent() == null:
+			_column.add_child(order[i])
+		_column.move_child(order[i], i)
+	_layout()
+
+
+## В какую сторону по y шторка уходит за край: снизу — вниз (+1), сверху — вверх (−1)
+func _away() -> float:
+	return -1.0 if edge == Edge.TOP else 1.0
 
 
 func _animate_in(parallel: Tween) -> void:
@@ -123,11 +159,12 @@ func _layout() -> void:
 	_place()
 
 
-## Шторка у нижнего края по центру, ниже на _drop
+## Шторка у своего края по центру, сдвинута за край на _drop
 func _place() -> void:
 	if _panel == null:
 		return
-	_panel.position = Vector2((size.x - _panel.size.x) / 2.0, size.y - _panel.size.y + _drop)
+	var y: float = -_drop if edge == Edge.TOP else size.y - _panel.size.y + _drop
+	_panel.position = Vector2((size.x - _panel.size.x) / 2.0, y)
 
 
 func _kill_drag_tween() -> void:
@@ -135,7 +172,7 @@ func _kill_drag_tween() -> void:
 		_drag_tween.kill()
 
 
-## Смахивание вниз за ручку или заголовок (мышь; касание телефон присылает как мышь)
+## Смахивание к краю за ручку или заголовок (мышь; касание телефон присылает как мышь)
 func _on_grip_input(event: InputEvent) -> void:
 	if not is_open:
 		return
@@ -144,21 +181,21 @@ func _on_grip_input(event: InputEvent) -> void:
 			_kill_drag_tween()
 			_dragging = true
 			_drag_speed = 0.0
-			_drag_origin = event.global_position.y - _drop
+			_drag_origin = event.global_position.y - _away() * _drop
 		elif _dragging:
 			_dragging = false
 			_release_drag()
 	elif event is InputEventMouseMotion and _dragging:
-		# Вверх шторка не тянется — она и так на месте
-		_drop = maxf(event.global_position.y - _drag_origin, 0.0)
-		_drag_speed = event.velocity.y
+		# От края шторка не тянется — она и так на месте
+		_drop = maxf(_away() * (event.global_position.y - _drag_origin), 0.0)
+		_drag_speed = _away() * event.velocity.y
 
 
 func _release_drag() -> void:
 	if _drop > sheet_height() * UiTokens.SHEET_DISMISS_SHARE or _drag_speed > UiTokens.SHEET_FLING_SPEED:
 		close()
 		return
-	# Без пружины: перелёт вверх оторвал бы шторку от края экрана
+	# Без пружины: перелёт оторвал бы шторку от края экрана
 	_drag_tween = UiMotion.restart(self, _drag_tween)
 	UiMotion.ease_property(_drag_tween, self, ^"_drop", 0.0, UiMotion.motion_time(UiTokens.DURATION_NORMAL),
 			UiTokens.EASE_APPEAR)
