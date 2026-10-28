@@ -21,6 +21,8 @@ var travel_time: float = 0.0
 
 
 func _ready() -> void:
+	# По группе герой узнаёт, что едет на транспорте (подсказка «ride»)
+	add_to_group("transport")
 	if offset == Vector2.ZERO:
 		return
 	var start: Vector2 = position

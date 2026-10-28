@@ -191,9 +191,19 @@ func note_hint_actions(delta: float) -> void:
 			GameState.mark_done(&"run")
 	if gliding:
 		GameState.mark_done(&"glide")
-	# Стоим на чём-то движущемся — это транспорт
-	if is_on_floor() and get_platform_velocity().length() > 1.0:
+	# Едем на транспорте (турист тоже движется, но он не транспорт)
+	if is_on_floor() and get_platform_velocity().length() > 1.0 and on_transport():
 		GameState.mark_done(&"ride")
+
+
+## Стоим ли на транспорте (движущейся платформе из группы transport)
+func on_transport() -> bool:
+	for i in get_slide_collision_count():
+		var collision: KinematicCollision2D = get_slide_collision(i)
+		var collider: Object = collision.get_collider()
+		if collision.get_normal().y < -0.7 and collider is Node and collider.is_in_group("transport"):
+			return true
+	return false
 
 
 ## Картинка героя: разворот, анимация, покачивание, наклон, сжатие, пыль.
