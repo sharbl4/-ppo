@@ -60,6 +60,8 @@ func _ready() -> void:
 	var shape: CollisionShape2D = $CollisionShape2D
 	shape.shape.size = size
 	shape.position = Vector2(size.x / 2.0, -size.y / 2.0)
+	# По группе плашка находит другие зоны, когда эта прячет подсказку
+	add_to_group("hint_zones")
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 	GameState.hint_done.connect(_on_hint_done)
