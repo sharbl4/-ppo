@@ -3,7 +3,7 @@
 # остальные — один раз. По каждому запуску — «ок» или «ПРОВАЛ», в конце итог.
 # Код выхода 0 — всё зелёное, 1 — есть провалы.
 # Тесты физики идут с --fixed-fps 60: кадры без ожидания настоящего времени, результат тот же, но быстрее.
-# Тесты, которые смотрят на настоящие часы (заставка, проявление строк), идут в реальном времени.
+# Тесты, которые смотрят на настоящие часы (заставка, проявление строк, пульс кольца бонуса), идут в реальном времени.
 # Если Godot висит дольше $TimeoutSeconds, завершается только его процесс (по PID).
 param([string[]]$Speeds = @('1.2', '1.6'), [string]$Only = '')
 
@@ -27,7 +27,7 @@ foreach ($test in $tests) {
     $text = Get-Content $test.FullName -Raw -Encoding UTF8
     $runs = @('')
     if ($text.Contains('get_cmdline_user_args')) { $runs = $Speeds }
-    $realTime = $text.Contains('Time.get_ticks_msec')
+    $realTime = $text.Contains('Time.get_ticks_msec') -or $test.BaseName -eq 'test_settings'
     foreach ($speed in $runs) {
         $arguments = @('--headless', '--path', "`"$project`"")
         if (-not $realTime) { $arguments += @('--fixed-fps', '60') }

@@ -40,12 +40,24 @@ unique_name_in_owner = true
 layout_mode = 2
 title = "Мои уровни"
 
-[node name="CreateButton" parent="Margin/Layout" instance=ExtResource("5_button")]
+[node name="ActionRow" type="HBoxContainer" parent="Margin/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CreateButton" parent="Margin/Layout/ActionRow" instance=ExtResource("5_button")]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 4
+size_flags_horizontal = 3
 text = "Создать уровень"
 icon_name = &"pencil-ruler"
+
+[node name="ImportButton" parent="Margin/Layout/ActionRow" instance=ExtResource("5_button")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+variant = 1
+text = "Импортировать"
+icon_name = &"layers"
 
 [node name="Content" type="HSplitContainer" parent="Margin/Layout"]
 layout_mode = 2

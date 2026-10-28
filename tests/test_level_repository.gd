@@ -52,6 +52,11 @@ func test_district_access() -> void:
 	check(repository.can_use_district("central"), "Центральный доступен бесплатно")
 	check(not repository.can_use_district("soviet"), "некупленный Советский недоступен")
 	check(not repository.can_use_district("student"), "скин не считается локацией")
+	var progress: Node = root.get_node("Progress")
+	var purchases: Dictionary = progress.purchases.duplicate(true)
+	progress.purchases["soviet"] = true
+	check(repository.can_use_district("soviet"), "купленный Советский доступен редактору")
+	progress.purchases = purchases
 
 
 func test_crud() -> void:

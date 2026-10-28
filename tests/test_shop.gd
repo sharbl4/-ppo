@@ -106,8 +106,10 @@ func test_catalog() -> void:
 	check(default["name"] == "Студент" and default["price"] == 0, "«Студент» бесплатный")
 	check(catalog.find("central")["price"] == 0 and not catalog.find("central").get("soon", false),
 			"«Центральный» открыт")
-	for id: String in ["soviet", "kirov", "metro"]:
-		check(catalog.find(id).get("soon", false) and catalog.find(id)["price"] > 0, "«скоро» с ценой: " + id)
+	for id: String in ["soviet", "kirov"]:
+		check(not catalog.find(id).get("soon", false) and catalog.find(id)["price"] > 0,
+				"локация редактора доступна для покупки: " + id)
+	check(catalog.find("metro").get("soon", false), "бонусный уровень ещё скоро")
 	check(catalog.items_of(catalog.SKIN).size() == 5, "скинов пять")
 
 
@@ -155,9 +157,9 @@ func test_repeat() -> void:
 	check(progress.wallet_tokens == 25, "второй раз не списано")
 	check(not progress.buy(catalog.DEFAULT_SKIN), "бесплатный не покупается")
 	progress.wallet_tokens = 1000
-	check(not progress.buy("soviet") and not progress.is_owned("soviet"), "«скоро» не покупается")
+	check(progress.buy("soviet") and progress.is_owned("soviet"), "купленная локация открывается редактору")
 	check(not progress.buy("nothing"), "несуществующий товар не покупается")
-	check(progress.wallet_tokens == 1000, "кошелёк не тронут")
+	check(progress.wallet_tokens == 900, "за локацию списано 100 жетонов")
 
 
 func test_equip() -> void:
@@ -245,10 +247,10 @@ func test_screen() -> void:
 	check(card_button(shop, 1, "Central").text == "Открыто", "«Центральный» открыт")
 	var editor_note: bool = true
 	for card_name: String in ["Central", "Soviet", "Kirov"]:
-		editor_note = editor_note and card(shop, 1, card_name).find_child("Hint", true, false).text 				== "Для редактора уровней — скоро"
-	check(editor_note, "у округов — пометка «для редактора уровней — скоро»")
-	check(card_button(shop, 1, "Soviet").text == "Скоро" and card_button(shop, 1, "Soviet").disabled,
-			"«Советский» — скоро")
+		editor_note = editor_note and card(shop, 1, card_name).find_child("Hint", true, false).text 				== "Локация редактора уровней"
+	check(editor_note, "у округов есть пометка о редакторе")
+	check(card_button(shop, 1, "Soviet").text == "Купить" and card_button(shop, 1, "Soviet").disabled,
+			"«Советский» доступен к покупке, но пока не хватает жетонов")
 	check(card_button(shop, 2, "Metro").disabled, "бонусный уровень — скоро")
 
 	buy.pressed.emit()

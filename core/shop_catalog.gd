@@ -11,12 +11,11 @@ extends RefCounted
 ##              (как district в Levels.LIST), у бонусного уровня — путь сцены
 ##   soon     — ещё не готово: на карточке «скоро», купить нельзя
 ##   note     — пометка на карточке вместо обычной подсказки
-## Округа (LOCATION) — локации для будущего редактора уровней: тайлы, фон и декор
-## округа. Пока редактора нет, они только видны в магазине.
+## Округа (LOCATION) — открывают локацию для редактора уровней (тайлы, фон и декор).
 ## Основные уровни не продаются: они открываются только прохождением (см. Levels).
 ##
 ## Цены (жетонов за забег по песочнице — до 6): первый скин — 15 (2–3 забега),
-## дальше дороже — 25, 40, 60; округа и метро — на будущее, когда будут уровни.
+## дальше дороже — 25, 40, 60; округа открывают локации редактора, метро пока «скоро».
 
 const SKIN: String = "skin"
 const LOCATION: String = "location"
@@ -25,8 +24,8 @@ const BONUS_LEVEL: String = "bonus_level"
 const DEFAULT_SKIN: String = "student"
 ## Первый кадр idle — превью скина
 const SKIN_PREVIEW: Rect2 = Rect2(0, 0, 32, 32)
-## Пометка на карточках округов, пока нет редактора уровней
-const EDITOR_NOTE: String = "Для редактора уровней — скоро"
+## Пометка на карточках округов
+const EDITOR_NOTE: String = "Локация редактора уровней"
 ## Одиночный блок земли из атласа тайлов — превью округа и уровня
 const TILE_PREVIEW: Rect2 = Rect2(48, 48, 16, 16)
 const TILES: String = "res://assets/sprites/tiles/tiles.png"
@@ -49,9 +48,9 @@ const ITEMS: Array[Dictionary] = [
 			"unlocks": "res://assets/sprites/characters/hero/chetkiy/"},
 	{"id": "central", "type": LOCATION, "name": "Центральный", "price": 0,
 			"note": EDITOR_NOTE, "preview": TILES, "region": TILE_PREVIEW, "unlocks": "Центральный округ"},
-	{"id": "soviet", "type": LOCATION, "name": "Советский", "price": 100, "soon": true,
+	{"id": "soviet", "type": LOCATION, "name": "Советский", "price": 100,
 			"note": EDITOR_NOTE, "preview": TILES, "region": TILE_PREVIEW, "unlocks": "Советский округ"},
-	{"id": "kirov", "type": LOCATION, "name": "Кировский", "price": 150, "soon": true,
+	{"id": "kirov", "type": LOCATION, "name": "Кировский", "price": 150,
 			"note": EDITOR_NOTE, "preview": TILES, "region": TILE_PREVIEW, "unlocks": "Кировский округ"},
 	{"id": "metro", "type": BONUS_LEVEL, "name": "Омское метро", "price": 200, "soon": true,
 			"preview": TILES, "region": TILE_PREVIEW, "unlocks": "res://levels/main/level_metro.tscn"},

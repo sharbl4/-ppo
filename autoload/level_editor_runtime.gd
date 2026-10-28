@@ -2,6 +2,8 @@ extends Node
 ## Общее состояние редактора между экраном «Мои уровни» и полотном.
 ## Уровни остаются в user://levels; здесь хранится только открытая сессия.
 
+const SHARE_CODE_SCRIPT: GDScript = preload("res://core/level_format/level_share_code.gd")
+
 signal level_opened(path: String)
 signal level_saved(path: String)
 signal playtest_finished(verified: bool)
@@ -15,6 +17,7 @@ var has_spawn_override: bool = false
 var spawn_override: Vector2 = Vector2.ZERO
 var is_playtest: bool = false
 var playtest_return_path: String = "res://ui/editor/editor_screen.tscn"
+var last_import_issues: Array[LevelIssue] = []
 var _playtest_hash: String = ""
 
 
@@ -50,6 +53,24 @@ func save_current() -> bool:
 	current_path = repository.path_for(session.data.id)
 	level_saved.emit(current_path)
 	return true
+
+
+## Импортировать код как новый локальный уровень; ошибки чтения доступны в last_import_issues
+func import_share_code(code: String) -> LevelData:
+	last_import_issues.clear()
+	var imported: LevelData = SHARE_CODE_SCRIPT.decode(code, last_import_issues)
+	if imported == null:
+		return null
+	var saved: LevelData = repository.import_level(imported)
+	if saved == null:
+		last_import_issues.append(LevelIssue.error(&"share_location_locked",
+				"Чтобы импортировать этот уровень, открой его локацию в магазине"))
+	return saved
+
+
+## Сформировать код обмена из канонических данных уровня
+func encode_share_code(data: LevelData) -> String:
+	return SHARE_CODE_SCRIPT.encode(data)
 
 
 ## Подготовить JSON-уровень к запуску через UiRouter

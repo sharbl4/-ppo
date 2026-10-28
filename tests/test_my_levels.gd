@@ -26,7 +26,8 @@ func run() -> void:
 	current_scene = screen
 	await process_frame
 	test_list()
-	test_duplicate()
+	await test_duplicate()
+	test_share_import()
 	screen.queue_free()
 	await process_frame
 	clean()
@@ -63,8 +64,8 @@ func test_list() -> void:
 	check(not screen.get_node("%EmptyState").visible, "пустое состояние скрыто")
 	check((screen.get_node("%DetailTitle") as Label).text in ["Первый", "Второй"],
 			"выбранный уровень показан справа")
-	check(screen.get_node("%Actions").get_child_count() == 5,
-			"есть игра, правка, переименование, копия и удаление")
+	check(screen.get_node("%Actions").get_child_count() == 6,
+			"есть игра, правка, переименование, копия, удаление и обмен кодом")
 	check(not (screen.get_node("%Actions").get_child(0) as GameButton).disabled,
 			"действия доступны для выбранного уровня")
 
@@ -75,3 +76,15 @@ func test_duplicate() -> void:
 	await process_frame
 	check(runtime.repository.list_levels().size() == 3, "создан третий уровень")
 	check(screen.get_node("%LevelList").get_child_count() == 3, "карточка копии появилась")
+
+
+func test_share_import() -> void:
+	print("Экспорт и импорт кода из библиотеки")
+	var source: RefCounted = runtime.repository.load_level(screen.get("selected_id"))
+	var code: String = runtime.call("encode_share_code", source)
+	check(code.begins_with("OMSK1."), "код экспорта сформирован")
+	var imported: RefCounted = runtime.call("import_share_code", code)
+	check(imported != null and imported.id != source.id, "код импортирован как новый локальный уровень")
+	if imported != null:
+		check(imported.content_hash() == source.content_hash() and not imported.verified,
+				"содержимое сохранено, чужой verify сброшен")
