@@ -9,13 +9,20 @@ extends SceneTree
 ## - шрифты: по умолчанию Nunito (WEIGHT_REGULAR), кнопки и заголовки — Russo One;
 ## - Button — основная зелёная кнопка в GD-стиле: толстая обводка, «тень» снизу
 ##   (нижняя обводка толще на BUTTON_DEPTH), при нажатии лицо опускается на неё;
-## - вариации (theme_type_variation): ButtonSecondary, ButtonGhost, ButtonDanger;
+## - вариации (theme_type_variation): ButtonSecondary, ButtonGhost, ButtonDanger и круглые
+##   ButtonRound, ButtonRoundSecondary, ButtonRoundGhost, ButtonRoundDanger;
+##   SegmentTrack, SegmentIndicator (вкладки);
 ##   LabelTitle, LabelSubtitle, LabelCaption, LabelSmall, LabelDisplay (белый с обводкой),
 ##   LabelOnDark; PanelLight, PanelDeep;
 ## - окна и диалоги, вкладки, тумблеры, ползунки, полосы прокрутки, поле ввода.
 
 const OUT_PATH: String = "res://ui/theme/game_theme.tres"
 const T: GDScript = preload("res://ui/design/tokens.gd")
+## Бегунок ползунка: доля радиуса под белое лицо, до края обводки и ширина мягкого
+## перехода между ними (около пикселя — это сглаживание края круга)
+const KNOB_FACE: float = 0.62
+const KNOB_EDGE: float = 0.9
+const KNOB_SOFT: float = 0.08
 
 var theme: Theme = Theme.new()
 var display_font: Font
@@ -107,35 +114,48 @@ func label_variation(type: StringName, font: Font, size: int, color: Color) -> v
 # ---------- Кнопки ----------
 
 func buttons() -> void:
-	button_type(&"Button", T.PRIMARY, T.PRIMARY_PRESSED, T.PRIMARY_DARK, T.INK)
-	button_type(&"ButtonSecondary", T.SURFACE, T.PRIMARY_LIGHT, T.PRIMARY_DARK, T.INK)
-	button_type(&"ButtonDanger", T.DANGER, T.DANGER_PRESSED, T.DANGER_DARK, T.WHITE)
-	ghost_button()
+	# Обычные (скругление RADIUS_MEDIUM) и круглые (ButtonRound…) — для RoundButton
+	for shape: Array in [[&"Button", T.RADIUS_MEDIUM], [&"ButtonRound", T.RADIUS_ROUND]]:
+		var prefix: StringName = shape[0]
+		var radius: int = shape[1]
+		button_type(prefix, radius, T.PRIMARY, T.PRIMARY_PRESSED, T.PRIMARY_DARK, T.INK)
+		button_type(prefix + "Secondary", radius, T.SURFACE, T.PRIMARY_LIGHT, T.PRIMARY_DARK, T.INK)
+		button_type(prefix + "Danger", radius, T.DANGER, T.DANGER_PRESSED, T.DANGER_DARK, T.WHITE)
+		ghost_button(prefix + "Ghost", radius)
+	segments()
 
 
 ## Кнопка GD-стиля: лицо fill с обводкой edge, снизу «тень» толщиной BUTTON_DEPTH.
 ## Нажата — лицо опускается на тень (текст тоже), заливка pressed_fill
-func button_type(type: StringName, fill: Color, pressed_fill: Color, edge: Color, text: Color) -> void:
+func button_type(type: StringName, radius: int, fill: Color, pressed_fill: Color, edge: Color,
+		text: Color) -> void:
 	if type != &"Button":
 		theme.set_type_variation(type, &"Button")
-	var normal: StyleBoxFlat = raised(fill, edge)
-	theme.set_stylebox(&"normal", type, normal)
-	theme.set_stylebox(&"hover", type, normal)
-	theme.set_stylebox(&"pressed", type, pressed(pressed_fill, edge))
-	theme.set_stylebox(&"hover_pressed", type, pressed(pressed_fill, edge))
-	theme.set_stylebox(&"disabled", type, raised(T.DISABLED, T.BORDER))
-	theme.set_stylebox(&"focus", type, focus_frame(T.RADIUS_MEDIUM))
+	theme.set_stylebox(&"normal", type, raised(fill, edge, radius))
+	theme.set_stylebox(&"hover", type, lifted(fill, edge, radius))
+	theme.set_stylebox(&"pressed", type, pressed(pressed_fill, edge, radius))
+	theme.set_stylebox(&"hover_pressed", type, pressed(pressed_fill, edge, radius))
+	theme.set_stylebox(&"disabled", type, raised(T.DISABLED, T.BORDER, radius))
+	theme.set_stylebox(&"focus", type, focus_frame(radius))
 	button_text(type, text)
 
 
-func raised(fill: Color, edge: Color) -> StyleBoxFlat:
-	var style: StyleBoxFlat = box(fill, edge, T.OUTLINE, T.RADIUS_MEDIUM, T.SPACE_4, T.SPACE_2)
+func raised(fill: Color, edge: Color, radius: int) -> StyleBoxFlat:
+	var style: StyleBoxFlat = box(fill, edge, T.OUTLINE, radius, T.SPACE_4, T.SPACE_2)
 	style.border_width_bottom = T.OUTLINE + T.BUTTON_DEPTH
 	return style
 
 
-func pressed(fill: Color, edge: Color) -> StyleBoxFlat:
-	var style: StyleBoxFlat = box(fill, edge, T.OUTLINE, T.RADIUS_MEDIUM, T.SPACE_4, T.SPACE_2)
+## Под курсором: лицо приподнято на HOVER_LIFT, «тень» под ним длиннее
+func lifted(fill: Color, edge: Color, radius: int) -> StyleBoxFlat:
+	var style: StyleBoxFlat = raised(fill, edge, radius)
+	style.expand_margin_top = T.HOVER_LIFT
+	style.border_width_bottom += T.HOVER_LIFT
+	return style
+
+
+func pressed(fill: Color, edge: Color, radius: int) -> StyleBoxFlat:
+	var style: StyleBoxFlat = box(fill, edge, T.OUTLINE, radius, T.SPACE_4, T.SPACE_2)
 	# Лицо опускается на высоту «тени»: верх ниже, текст ниже, низ на месте
 	style.expand_margin_top = -T.BUTTON_DEPTH
 	style.content_margin_top = T.SPACE_2 + T.BUTTON_DEPTH
@@ -143,19 +163,27 @@ func pressed(fill: Color, edge: Color) -> StyleBoxFlat:
 
 
 ## Прозрачная кнопка: только текст; под пальцем — полупрозрачная зелёная подложка
-func ghost_button() -> void:
-	var type: StringName = &"ButtonGhost"
+func ghost_button(type: StringName, radius: int) -> void:
 	theme.set_type_variation(type, &"Button")
-	var empty: StyleBoxFlat = box(Color.TRANSPARENT, Color.TRANSPARENT, 0, T.RADIUS_MEDIUM, T.SPACE_3, T.SPACE_2)
+	var empty: StyleBoxFlat = box(Color.TRANSPARENT, Color.TRANSPARENT, 0, radius, T.SPACE_3, T.SPACE_2)
 	var light: StyleBoxFlat = box(T.with_alpha(T.PRIMARY, T.GHOST_TINT_ALPHA), Color.TRANSPARENT, 0,
-			T.RADIUS_MEDIUM, T.SPACE_3, T.SPACE_2)
+			radius, T.SPACE_3, T.SPACE_2)
 	theme.set_stylebox(&"normal", type, empty)
 	theme.set_stylebox(&"hover", type, light)
 	theme.set_stylebox(&"pressed", type, light)
 	theme.set_stylebox(&"hover_pressed", type, light)
 	theme.set_stylebox(&"disabled", type, empty)
-	theme.set_stylebox(&"focus", type, focus_frame(T.RADIUS_MEDIUM))
+	theme.set_stylebox(&"focus", type, focus_frame(radius))
 	button_text(type, T.INK)
+
+
+## Вкладки SegmentedTabs: дорожка и скользящий индикатор (как лицо основной кнопки)
+func segments() -> void:
+	theme.set_type_variation(&"SegmentTrack", &"PanelContainer")
+	theme.set_stylebox(&"panel", &"SegmentTrack",
+			box(T.SURFACE_ALT, T.BORDER, T.OUTLINE, T.RADIUS_MEDIUM + T.SPACE_1, T.SPACE_1, T.SPACE_1))
+	theme.set_type_variation(&"SegmentIndicator", &"Panel")
+	theme.set_stylebox(&"panel", &"SegmentIndicator", raised(T.PRIMARY, T.PRIMARY_DARK, T.RADIUS_MEDIUM))
 
 
 func button_text(type: StringName, color: Color) -> void:
@@ -242,6 +270,9 @@ func inputs() -> void:
 	theme.set_stylebox(&"grabber_area", &"HSlider", fill)
 	theme.set_stylebox(&"grabber_area_highlight", &"HSlider", fill)
 	theme.set_stylebox(&"focus", &"HSlider", focus_frame(T.RADIUS_SMALL))
+	theme.set_icon(&"grabber", &"HSlider", knob(T.PRIMARY_DARK))
+	theme.set_icon(&"grabber_highlight", &"HSlider", knob(T.PRIMARY))
+	theme.set_icon(&"grabber_disabled", &"HSlider", knob(T.BORDER))
 
 	var field: StyleBoxFlat = box(T.SURFACE, T.BORDER, T.OUTLINE, T.RADIUS_MEDIUM, T.SPACE_3, T.SPACE_2)
 	theme.set_stylebox(&"normal", &"LineEdit", field)
@@ -252,6 +283,22 @@ func inputs() -> void:
 			box(T.SURFACE_ALT, T.BORDER, T.OUTLINE, T.RADIUS_ROUND, 0, 0))
 	theme.set_stylebox(&"fill", &"ProgressBar",
 			box(T.PRIMARY, T.PRIMARY_DARK, T.OUTLINE, T.RADIUS_ROUND, 0, 0))
+
+
+## Круглый бегунок: белый круг с обводкой ring (как ручка тумблера)
+func knob(ring: Color) -> GradientTexture2D:
+	var gradient: Gradient = Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, KNOB_FACE, KNOB_FACE + KNOB_SOFT, KNOB_EDGE,
+			KNOB_EDGE + KNOB_SOFT])
+	gradient.colors = PackedColorArray([T.WHITE, T.WHITE, ring, ring, T.with_alpha(ring, 0.0)])
+	var texture: GradientTexture2D = GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(0.5, 0.0)
+	texture.width = T.ICON_SIZE
+	texture.height = T.ICON_SIZE
+	return texture
 
 
 # ---------- Прокрутка ----------

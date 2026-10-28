@@ -130,6 +130,10 @@ const ROUND_SMALL: int = 52
 ## Иконки: на кнопке и крупная
 const ICON_SIZE: int = 24
 const ICON_SIZE_LARGE: int = 40
+## Тумблер: дорожка и ручка (зона касания — высота TOUCH_MIN)
+const TOGGLE_WIDTH: int = 52
+const TOGGLE_HEIGHT: int = 30
+const TOGGLE_KNOB: int = 22
 
 # ---------- Движение ----------
 
@@ -167,6 +171,8 @@ const STAGGER: float = 0.04
 const PULSE_FREQUENCY: float = 2.0
 ## Сдвиг экранов при переходе (доля ширины экрана)
 const SCREEN_SHIFT: float = 0.12
+## Сдвиг страницы при смене вкладки, px
+const PAGE_SHIFT: int = 32
 
 ## Вибрация при нажатии кнопки (если включена и поддерживается), мс
 const HAPTIC_PRESS_MS: int = 12
@@ -197,6 +203,10 @@ const SOUND_PURCHASE: StringName = &"ui_purchase"
 const SOUND_COIN: StringName = &"token"
 ## Тик ползунка не чаще, чем раз в столько секунд
 const SLIDER_TICK_INTERVAL: float = 0.05
+## Группа кнопок, которые звучат сами (компоненты): общий щелчок Sfx их пропускает
+const OWN_SOUND_GROUP: StringName = &"ui_own_sound"
+## Папка иконок (белые SVG; имя иконки — имя файла без .svg)
+const ICON_DIR: String = "res://assets/ui/icons/"
 
 
 ## Цвет с другой прозрачностью (для подсветок и затемнений из тех же токенов)
