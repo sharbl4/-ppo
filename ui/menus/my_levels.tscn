@@ -4,7 +4,7 @@
 [ext_resource type="Theme" path="res://ui/theme/game_theme.tres" id="2_theme"]
 [ext_resource type="PackedScene" path="res://ui/components/menu_background.tscn" id="3_background"]
 [ext_resource type="PackedScene" path="res://ui/components/screen_header.tscn" id="4_header"]
-[ext_resource type="Script" path="res://ui/components/badge.gd" id="5_badge"]
+[ext_resource type="PackedScene" path="res://ui/components/game_button.tscn" id="5_button"]
 
 [node name="MyLevels" type="Control"]
 layout_mode = 3
@@ -26,46 +26,90 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
 
 [node name="Layout" type="VBoxContainer" parent="Margin"]
 layout_mode = 2
+theme_override_constants/separation = 8
 
 [node name="Header" parent="Margin/Layout" instance=ExtResource("4_header")]
 unique_name_in_owner = true
 layout_mode = 2
 title = "Мои уровни"
 
-[node name="Center" type="CenterContainer" parent="Margin/Layout"]
+[node name="CreateButton" parent="Margin/Layout" instance=ExtResource("5_button")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Создать уровень"
+icon_name = &"plus"
+
+[node name="Content" type="HSplitContainer" parent="Margin/Layout"]
 layout_mode = 2
 size_flags_vertical = 3
+split_offset = -230
 
-[node name="Lines" type="VBoxContainer" parent="Margin/Layout/Center"]
+[node name="ListPanel" type="PanelContainer" parent="Margin/Layout/Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_type_variation = &"PanelCard"
+
+[node name="ListScroll" type="ScrollContainer" parent="Margin/Layout/Content/ListPanel"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="ListContent" type="VBoxContainer" parent="Margin/Layout/Content/ListPanel/ListScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="EmptyState" type="Label" parent="Margin/Layout/Content/ListPanel/ListScroll/ListContent"]
 unique_name_in_owner = true
-layout_mode = 2
-
-[node name="Icon" type="TextureRect" parent="Margin/Layout/Center/Lines"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 4
-expand_mode = 1
-stretch_mode = 5
-
-[node name="Soon" type="Label" parent="Margin/Layout/Center/Lines"]
-layout_mode = 2
-theme_type_variation = &"LabelTitle"
-text = "Скоро"
-horizontal_alignment = 1
-
-[node name="Badge" type="PanelContainer" parent="Margin/Layout/Center/Lines"]
-layout_mode = 2
-size_flags_horizontal = 4
-script = ExtResource("5_badge")
-text = "В разработке"
-tone = 3
-icon_name = &"timer"
-
-[node name="Text" type="Label" parent="Margin/Layout/Center/Lines"]
 layout_mode = 2
 theme_type_variation = &"LabelCaption"
-text = "Здесь будут уровни, которые ты соберёшь сам в редакторе."
+text = "Пока нет уровней. Создай первый!"
 horizontal_alignment = 1
+
+[node name="LevelList" type="VBoxContainer" parent="Margin/Layout/Content/ListPanel/ListScroll/ListContent"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="DetailPanel" type="PanelContainer" parent="Margin/Layout/Content"]
+custom_minimum_size = Vector2(184, 0)
+layout_mode = 2
+theme_type_variation = &"PanelCard"
+
+[node name="Detail" type="VBoxContainer" parent="Margin/Layout/Content/DetailPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="DetailTitle" type="Label" parent="Margin/Layout/Content/DetailPanel/Detail"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"LabelSubtitle"
+text = "Выбери уровень"
+autowrap_mode = 3
+
+[node name="DetailSubtitle" type="Label" parent="Margin/Layout/Content/DetailPanel/Detail"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"LabelCaption"
+
+[node name="DetailStatus" type="Label" parent="Margin/Layout/Content/DetailPanel/Detail"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"LabelSmall"
+text = "Создай уровень или выбери его в списке."
+autowrap_mode = 3
+
+[node name="Actions" type="VBoxContainer" parent="Margin/Layout/Content/DetailPanel/Detail"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
