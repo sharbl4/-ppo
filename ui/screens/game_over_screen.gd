@@ -25,8 +25,7 @@ var _tween: Tween
 
 func _ready() -> void:
 	visible = false
-	_apply_safe_area()
-	get_viewport().size_changed.connect(_apply_safe_area)
+	SafeArea.watch(self, _apply_safe_area)
 	_backdrop.color = UiTokens.OVERLAY
 	_lines.add_theme_constant_override(&"separation", UiTokens.SPACE_2)
 	(%Buttons as HBoxContainer).add_theme_constant_override(&"separation", UiTokens.SPACE_3)

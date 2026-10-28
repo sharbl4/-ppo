@@ -20,8 +20,8 @@ const HEIGHT: float = 56.0
 
 func _ready() -> void:
 	Settings.changed.connect(_apply_settings)
-	get_viewport().size_changed.connect(_apply_settings)
-	_apply_settings()
+	# Сразу и при повороте или смене окна: углы — с учётом выреза
+	SafeArea.watch(self, _apply_settings)
 
 
 func _apply_settings() -> void:

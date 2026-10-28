@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://ui/menus/shop.gd" id="1_screen"]
 [ext_resource type="Theme" path="res://ui/theme/game_theme.tres" id="2_theme"]
@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://ui/components/screen_header.tscn" id="4_header"]
 [ext_resource type="Script" path="res://ui/components/wallet_chip.gd" id="5_wallet"]
 [ext_resource type="PackedScene" path="res://ui/components/segmented_tabs.tscn" id="6_tabs"]
+[ext_resource type="Script" path="res://ui/components/safe_area_margin.gd" id="safe_area_margin"]
 
 [node name="Shop" type="Control"]
 layout_mode = 3
@@ -27,6 +28,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+script = ExtResource("safe_area_margin")
 
 [node name="Layout" type="VBoxContainer" parent="Margin"]
 layout_mode = 2
