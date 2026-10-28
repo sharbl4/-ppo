@@ -537,6 +537,8 @@ func reset_progress() -> void:
 	purchases = {}
 	hints_done = {}
 	save_game()
+	# Зоны подсказок на уровне (если сброс из паузы) проверят себя заново
+	settings_changed.emit()
 
 
 ## Действие из обучения выполнено (впервые — запоминаем на диске и сообщаем).
@@ -558,6 +560,7 @@ func is_done(action: StringName) -> bool:
 func reset_hints() -> void:
 	hints_done = {}
 	save_game()
+	settings_changed.emit()
 
 
 ## Прочитать выполненные подсказки. Испорченные записи пропускаем
