@@ -15,6 +15,8 @@ extends AnimatableBody2D
 @export var photo_interval_max: float = 7.0
 ## Сколько секунд горит вспышка
 @export var flash_time: float = 0.3
+## Сжатие картинки в момент фото (x — вширь, y — в высоту)
+@export var photo_squash: Vector2 = Vector2(1.08, 0.92)
 ## Сам встаёт на землю под собой, если она не дальше этого (0 — не искать)
 @export var floor_snap_distance: float = 200.0
 
@@ -118,5 +120,5 @@ func turn_around() -> void:
 func take_photo() -> void:
 	flash.visible = not Settings.reduce_flashes
 	_flash_timer = flash_time
-	pose.squash(Vector2(1.08, 0.92))
+	pose.squash(photo_squash)
 	_photo_timer = randf_range(photo_interval_min, photo_interval_max)

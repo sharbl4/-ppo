@@ -2,6 +2,9 @@ extends Area2D
 
 ## Жетон омского метро: герой касается — получает жетон, жетон исчезает
 
+## Наклон качается в 0.7 раза реже парения — чтобы не совпадал с ним
+const SWAY_FREQUENCY: float = 0.7
+
 ## Сколько жетонов даёт (не очков: жетоны — отдельная валюта)
 @export var value: int = 1
 ## На сколько пикселей жетон парит вверх-вниз
@@ -29,8 +32,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	time += delta
 	_coin.position.y = sin(time * bob_speed) * bob_height
-	# Другая частота, чтобы наклон не совпадал с парением
-	_coin.rotation = sin(time * bob_speed * 0.7) * deg_to_rad(sway_angle)
+	_coin.rotation = sin(time * bob_speed * SWAY_FREQUENCY) * deg_to_rad(sway_angle)
 
 
 func _on_body_entered(body: Node2D) -> void:

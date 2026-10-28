@@ -16,6 +16,8 @@ enum State { HOVER, DIVE, RETURN }
 @export var rest_time: float = 0.8
 ## На сколько пикселей покачивается, пока висит
 @export var hover_height: float = 3.0
+## Как часто покачивается в зависании (больше — чаще)
+@export var hover_speed: float = 3.0
 
 @export_group("Анимация")
 ## Скорость взмахов крыльями
@@ -80,7 +82,7 @@ func move(delta: float) -> void:
 	match state:
 		State.HOVER:
 			time += delta
-			position.y = _home.y + sin(time * 3.0) * hover_height
+			position.y = _home.y + sin(time * hover_speed) * hover_height
 			_rest_timer -= delta
 			var player: Player = get_tree().get_first_node_in_group("player") as Player
 			if _rest_timer <= 0.0 and player != null:

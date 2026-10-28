@@ -10,6 +10,8 @@ extends Area2D
 @export var dark_window_color: Color = Color(0.2, 0.22, 0.3, 1.0)
 ## Скорость, с которой поднимается пар
 @export var steam_speed: float = 3.0
+## На сколько пикселей поднимается пар, пока тает
+@export var steam_rise: float = 4.0
 
 var time: float = 0.0
 
@@ -36,7 +38,7 @@ func _process(delta: float) -> void:
 		return
 	time += delta
 	var phase: float = fmod(time * steam_speed, 1.0)
-	steam.position.y = _steam_start_y - phase * 4.0
+	steam.position.y = _steam_start_y - phase * steam_rise
 	steam.modulate.a = 1.0 - phase
 
 
