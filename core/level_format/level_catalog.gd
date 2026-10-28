@@ -44,6 +44,8 @@ const MAX_OBJECTS: int = 400
 const FLOAT_DECIMALS: int = 6
 ## Дробное число без дробной части меньше этого пишется как целое
 const MAX_EXACT_INT: float = 1e15
+## Точность, с которой шаг свойства считается целым числом сотых, тысячных…
+const STEP_PRECISION: float = 0.000001
 
 const CATEGORY_TITLES: Dictionary = {
 	Category.START: "Старт и финиш",
@@ -395,7 +397,8 @@ static func snapped_float(value: float, step: float) -> Variant:
 static func _decimals(step: float) -> int:
 	for digits: int in FLOAT_DECIMALS:
 		var scaled: float = step * pow(10.0, digits)
-		if is_equal_approx(scaled, roundf(scaled)):
+		# Не is_equal_approx: у малых чисел он считает 0.00001 равным нулю
+		if scaled >= 1.0 - STEP_PRECISION and absf(scaled - roundf(scaled)) < STEP_PRECISION:
 			return digits
 	return FLOAT_DECIMALS
 
