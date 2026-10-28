@@ -207,6 +207,16 @@ func test_level_select() -> void:
 	check(future_ok, "несделанные уровни — серые, «в разработке»")
 	check("Бонусный" in card_text(cards.get_child(cards.get_child_count() - 1)), "метро помечено бонусным")
 
+	# Отладочная клавиша U: «открыть все уровни» до выхода, повторно — выключить
+	var levels: GDScript = load("res://core/levels.gd")
+	var title: Label = current_scene.get_node("Margin/VBox/Header/Title")
+	await press_key(KEY_U)
+	check(levels.debug_unlock_all and "всё открыто" in title.text, "U — все уровни открыты (отладка)")
+	check(current_scene.get_node("Margin/VBox/Scroll/Cards").get_child_count() == list.size(),
+			"карточки перестроены")
+	await press_key(KEY_U)
+	check(not levels.debug_unlock_all and not "всё открыто" in title.text, "U ещё раз — как было")
+
 	progress.records = {SANDBOX: {"time": 83.4, "score": 120}}
 	await open(MAIN_MENU, "MainMenu")
 	await open("res://ui/menus/level_select.tscn", "LevelSelect")

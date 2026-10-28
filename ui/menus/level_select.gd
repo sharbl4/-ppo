@@ -3,22 +3,52 @@ extends MenuScreen
 ## Выбор уровня: карточки по списку Levels.LIST, в ряд с прокруткой.
 ## На карточке — название, округ, тип и лучшее время и очки (или «не пройден»).
 ## Закрытые и ещё не сделанные уровни — серые, нажать нельзя.
+## В отладочной сборке клавиша U (в русской раскладке «г») открывает все уровни
+## до выхода из игры (Levels.debug_unlock_all) — чтобы проверять с замками.
 
 const CARD_SIZE: Vector2 = Vector2(150, 236)
 const GREY: Color = Color(0.7, 0.74, 0.82)
 const ACCENT: Color = Color(0.91, 0.46, 0.17)
+const DEBUG_UNLOCK_ACTION: StringName = &"debug_unlock_all"
+const DEBUG_UNLOCK_KEY: Key = KEY_U
+const TITLE: String = "Выбор уровня"
 
 @onready var cards: HBoxContainer = $Margin/VBox/Scroll/Cards
+@onready var title: Label = $Margin/VBox/Header/Title
 
 
 func _ready() -> void:
-	for i in Levels.LIST.size():
-		cards.add_child(_make_card(i))
+	if OS.is_debug_build() and not InputMap.has_action(DEBUG_UNLOCK_ACTION):
+		# Действие создаём здесь, а не в project.godot, чтобы его не было в релизе
+		InputMap.add_action(DEBUG_UNLOCK_ACTION)
+		var key: InputEventKey = InputEventKey.new()
+		key.physical_keycode = DEBUG_UNLOCK_KEY
+		InputMap.action_add_event(DEBUG_UNLOCK_ACTION, key)
+	_make_cards()
 	# Для клавиатуры и пульта — фокус на первом открытом уровне
 	for card: Node in cards.get_children():
 		if not card.disabled:
 			card.grab_focus()
 			break
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if OS.is_debug_build() and event.is_action_pressed(DEBUG_UNLOCK_ACTION):
+		get_viewport().set_input_as_handled()
+		Levels.debug_unlock_all = not Levels.debug_unlock_all
+		_make_cards()
+		return
+	super(event)
+
+
+## Карточки по списку уровней (заново — после отладочного «открыть все»)
+func _make_cards() -> void:
+	for old: Node in cards.get_children():
+		cards.remove_child(old)
+		old.queue_free()
+	for i: int in Levels.LIST.size():
+		cards.add_child(_make_card(i))
+	title.text = TITLE + (" · отладка: всё открыто" if Levels.debug_unlock_all else "")
 
 
 ## Карточка уровня — большая кнопка с надписями внутри

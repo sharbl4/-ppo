@@ -28,6 +28,10 @@ const LIST: Array[Dictionary] = [
 			"district": "Секретный уровень", "kind": "bonus"},
 ]
 
+## Отладка: открыть все уровни до выхода из игры (клавиша U на выборе уровня,
+## только в отладочной сборке). Работает и при ALL_UNLOCKED = false
+static var debug_unlock_all: bool = false
+
 
 ## Номер уровня в списке по пути сцены. Нет в списке — −1
 static func find(path: String) -> int:
@@ -82,7 +86,7 @@ static func is_completed(index: int) -> bool:
 ## Можно ли играть: основной — если пройден предыдущий основной (первый открыт всегда),
 ## бонусный — если куплен
 static func is_unlocked(index: int) -> bool:
-	if ALL_UNLOCKED:
+	if ALL_UNLOCKED or debug_unlock_all:
 		return true
 	var level: Dictionary = LIST[index]
 	if level["kind"] == "bonus":
