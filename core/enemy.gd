@@ -21,6 +21,9 @@ extends Area2D
 
 # Враг побеждён и падает
 var dead: bool = false
+# Звёздочки над головой (создаются при смерти)
+var stars: Node2D
+
 # Высота врага в начале кадра — для проверки прыжка сверху
 var _last_y: float = 0.0
 # Если враг двигается твином — сохрани его сюда, при смерти он остановится
@@ -28,8 +31,6 @@ var _move_tween: Tween
 # Скорость падения и точка смерти
 var _fall_velocity: Vector2
 var _death_y: float = 0.0
-# Звёздочки над головой (создаются при смерти)
-var stars: Node2D
 
 
 func _physics_process(delta: float) -> void:
@@ -44,6 +45,21 @@ func _physics_process(delta: float) -> void:
 ## Своё движение врага. Переписывается в голубе, вороне, сороке
 func move(_delta: float) -> void:
 	pass
+
+
+## Картинка гибели: переворачиваемся вверх ногами (scale.x не трогаем — это направление)
+func start_death_animation() -> void:
+	$Body.scale.y = -1.0
+	_fall_velocity = Vector2(death_velocity.x * randf_range(-1.0, 1.0), death_velocity.y)
+
+
+## Падение после смерти. Упал достаточно низко — удаляемся
+func fall(delta: float) -> void:
+	stars.rotation += stars_speed * delta
+	_fall_velocity.y += death_gravity * delta
+	position += _fall_velocity * delta
+	if global_position.y > _death_y + death_fall_distance:
+		queue_free()
 
 
 ## Проверяем каждый кадр, чтобы урон прошёл и после неуязвимости
@@ -106,21 +122,6 @@ func _die(player: Player) -> void:
 	stars = _make_stars()
 	add_child(stars)
 	start_death_animation()
-
-
-## Картинка гибели: переворачиваемся вверх ногами (scale.x не трогаем — это направление)
-func start_death_animation() -> void:
-	$Body.scale.y = -1.0
-	_fall_velocity = Vector2(death_velocity.x * randf_range(-1.0, 1.0), death_velocity.y)
-
-
-## Падение после смерти. Упал достаточно низко — удаляемся
-func fall(delta: float) -> void:
-	stars.rotation += stars_speed * delta
-	_fall_velocity.y += death_gravity * delta
-	position += _fall_velocity * delta
-	if global_position.y > _death_y + death_fall_distance:
-		queue_free()
 
 
 ## Три жёлтые звёздочки по кругу над головой

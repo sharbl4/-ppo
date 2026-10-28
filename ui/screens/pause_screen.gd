@@ -9,10 +9,10 @@ extends CanvasLayer
 # когда приложение уходит в фон или окно теряет фокус. Назад игра сама не
 # продолжается — ждём «Продолжить». На экранах проигрыша и победы не открывается.
 
+const SETTINGS_SCENE: PackedScene = preload("res://ui/screens/settings_screen.tscn")
+
 ## Главное меню
 @export_file("*.tscn") var main_menu: String = "res://ui/menus/main_menu.tscn"
-
-const SETTINGS_SCENE: PackedScene = preload("res://ui/screens/settings_screen.tscn")
 
 # Как «назад» работал до уровня — вернём при выходе
 var quit_on_go_back_before: bool = true
@@ -38,11 +38,6 @@ func _ready() -> void:
 	get_tree().set_quit_on_go_back(false)
 
 
-## Ушли с уровня — «назад» снова работает как обычно (в меню закрывает игру)
-func _exit_tree() -> void:
-	get_tree().set_quit_on_go_back(quit_on_go_back_before)
-
-
 ## Escape: открыть паузу или закрыть, если открыта (открытые настройки закрываются сами)
 ## Рамка фокуса — только после клавиатуры (общая логика в MenuScreen)
 func _input(event: InputEvent) -> void:
@@ -66,6 +61,11 @@ func _notification(what: int) -> void:
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			if settings == null:
 				toggle()
+
+
+## Ушли с уровня — «назад» снова работает как обычно (в меню закрывает игру)
+func _exit_tree() -> void:
+	get_tree().set_quit_on_go_back(quit_on_go_back_before)
 
 
 ## Пауза открыта — продолжить, иначе — поставить на паузу (если сейчас можно)

@@ -20,10 +20,11 @@ const RECORD_COLOR: Color = Color(1.0, 0.85, 0.3)
 
 # Строки по порядку появления (только видимые)
 var rows: Array[Label] = []
-# Строки с новым рекордом
-var _record_rows: Array[Label] = []
 # Строки ещё появляются
 var revealing: bool = false
+
+# Строки с новым рекордом
+var _record_rows: Array[Label] = []
 var _reveal_tween: Tween
 # Звук рекорда уже был (при пропуске играем его один раз)
 var _record_sound_played: bool = false
@@ -53,6 +54,26 @@ func _ready() -> void:
 	restart_button.pressed.connect(GameState.replay_last_level)
 	menu_button.pressed.connect(go_back)
 	_start_reveal()
+
+
+## Касание, клик или клавиша (кроме Escape — это «В меню») пропускают появление
+func _input(event: InputEvent) -> void:
+	super(event)
+	var pointer: bool = event is InputEventMouseButton or event is InputEventScreenTouch
+	if pointer and Time.get_ticks_msec() < _swallow_pointer_until:
+		get_viewport().set_input_as_handled()
+		return
+	if not revealing:
+		return
+	var pressed: bool = false
+	if event is InputEventKey:
+		pressed = event.pressed and not event.echo and not event.is_action("ui_cancel")
+	elif pointer:
+		pressed = event.pressed
+	if pressed:
+		get_viewport().set_input_as_handled()
+		_swallow_pointer_until = Time.get_ticks_msec() + 200
+		_finish_reveal()
 
 
 ## Тексты строк по итогам GameState.last_*
@@ -161,26 +182,6 @@ func _set_buttons_shown(shown: bool) -> void:
 	_buttons.modulate.a = 1.0 if shown else 0.0
 	for button: Node in _buttons.get_children():
 		button.disabled = not shown
-
-
-## Касание, клик или клавиша (кроме Escape — это «В меню») пропускают появление
-func _input(event: InputEvent) -> void:
-	super(event)
-	var pointer: bool = event is InputEventMouseButton or event is InputEventScreenTouch
-	if pointer and Time.get_ticks_msec() < _swallow_pointer_until:
-		get_viewport().set_input_as_handled()
-		return
-	if not revealing:
-		return
-	var pressed: bool = false
-	if event is InputEventKey:
-		pressed = event.pressed and not event.echo and not event.is_action("ui_cancel")
-	elif pointer:
-		pressed = event.pressed
-	if pressed:
-		get_viewport().set_input_as_handled()
-		_swallow_pointer_until = Time.get_ticks_msec() + 200
-		_finish_reveal()
 
 
 func _on_next_pressed() -> void:

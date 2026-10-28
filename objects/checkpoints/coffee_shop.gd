@@ -11,9 +11,10 @@ extends Area2D
 ## Скорость, с которой поднимается пар
 @export var steam_speed: float = 3.0
 
+var time: float = 0.0
+
 # Кофейня уже зажжена
 var _active: bool = false
-var time: float = 0.0
 # Где пар стоит в сцене (от этой точки он поднимается)
 var _steam_start_y: float = 0.0
 

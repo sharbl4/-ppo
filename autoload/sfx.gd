@@ -22,13 +22,14 @@ const VARIED: Array[StringName] = [&"jump", &"step", &"token", &"land", &"stomp"
 ## Звуки интерфейса — играют и на паузе
 const UI_SOUNDS: Array[StringName] = [&"click"]
 
-# Загруженные звуки: имя -> AudioStream (null — файла нет, предупредили один раз)
-var _streams: Dictionary = {}
 var players: Array[AudioStreamPlayer] = []
 # Какой звук у какого плеера: плеер -> имя
 var player_ids: Dictionary = {}
 # Плеер для звуков интерфейса: работает и на паузе
 var ui_player: AudioStreamPlayer
+
+# Загруженные звуки: имя -> AudioStream (null — файла нет, предупредили один раз)
+var _streams: Dictionary = {}
 
 
 func _ready() -> void:
@@ -75,33 +76,6 @@ func play(id: StringName) -> void:
 	played.emit(id)
 
 
-## Какой плеер взять: одинаковых уже MAX_SAME — самый давний из них,
-## иначе свободный, а если свободных нет — самый давний вообще
-func _pick_player(id: StringName) -> AudioStreamPlayer:
-	var same: Array[AudioStreamPlayer] = []
-	var free: AudioStreamPlayer = null
-	for player: AudioStreamPlayer in players:
-		if player.playing:
-			if player_ids.get(player) == id:
-				same.append(player)
-		elif free == null:
-			free = player
-	if same.size() >= MAX_SAME:
-		return _oldest(same)
-	if free != null:
-		return free
-	return _oldest(players)
-
-
-## Плеер, который играет дольше всех
-func _oldest(list: Array[AudioStreamPlayer]) -> AudioStreamPlayer:
-	var result: AudioStreamPlayer = list[0]
-	for player: AudioStreamPlayer in list:
-		if player.get_playback_position() > result.get_playback_position():
-			result = player
-	return result
-
-
 ## Сколько сейчас звучит звуков с этим именем
 func count_playing(id: StringName) -> int:
 	var count: int = 0
@@ -127,6 +101,33 @@ func get_stream(id: StringName) -> AudioStream:
 		push_warning("Нет звука «%s» в %s" % [id, SFX_DIR])
 	_streams[id] = stream
 	return stream
+
+
+## Какой плеер взять: одинаковых уже MAX_SAME — самый давний из них,
+## иначе свободный, а если свободных нет — самый давний вообще
+func _pick_player(id: StringName) -> AudioStreamPlayer:
+	var same: Array[AudioStreamPlayer] = []
+	var free: AudioStreamPlayer = null
+	for player: AudioStreamPlayer in players:
+		if player.playing:
+			if player_ids.get(player) == id:
+				same.append(player)
+		elif free == null:
+			free = player
+	if same.size() >= MAX_SAME:
+		return _oldest(same)
+	if free != null:
+		return free
+	return _oldest(players)
+
+
+## Плеер, который играет дольше всех
+func _oldest(list: Array[AudioStreamPlayer]) -> AudioStreamPlayer:
+	var result: AudioStreamPlayer = list[0]
+	for player: AudioStreamPlayer in list:
+		if player.get_playback_position() > result.get_playback_position():
+			result = player
+	return result
 
 
 ## Любая кнопка интерфейса щёлкает при нажатии

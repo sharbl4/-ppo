@@ -93,14 +93,6 @@ func set_sfx_volume(value: float) -> void:
 	set_value("sfx", value)
 
 
-## Применить все настройки: громкость, полный экран, яркость; экраны узнают по сигналу changed
-func _apply() -> void:
-	_apply_volumes()
-	_apply_fullscreen()
-	screen_filter.set_levels(brightness, contrast)
-	changed.emit()
-
-
 ## Полный экран бывает только на ПК (на телефоне игра и так на весь экран)
 func can_fullscreen() -> bool:
 	return not OS.has_feature("mobile") and DisplayServer.get_name() != "headless"
@@ -110,6 +102,14 @@ func can_fullscreen() -> bool:
 ## Про порт для Авроры не знаем — там пункт пока скрыт
 func can_vibrate() -> bool:
 	return OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("web")
+
+
+## Применить все настройки: громкость, полный экран, яркость; экраны узнают по сигналу changed
+func _apply() -> void:
+	_apply_volumes()
+	_apply_fullscreen()
+	screen_filter.set_levels(brightness, contrast)
+	changed.emit()
 
 
 ## Читаем раздел настроек. Чего нет или что испорчено — по умолчанию

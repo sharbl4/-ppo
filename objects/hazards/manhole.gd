@@ -47,6 +47,7 @@ var time: float = 0.0
 # Люк сейчас закрыт (по нему можно бежать)
 var closed: bool = false
 var width: float = TILE
+
 # 0 — Степаныч высунут, 1 — нырнул целиком (только картинка, крышка закрывается сразу)
 var _hide_amount: float = 0.0
 # Время для рук и головы
@@ -80,20 +81,6 @@ func _ready() -> void:
 	_hide_amount = 0.0 if closed else 1.0
 
 
-func _physics_process(delta: float) -> void:
-	time = fmod(time + delta, up_time + down_time)
-	var want_closed: bool = _time_says_closed()
-	if want_closed and not closed:
-		# Пока герой внутри дыры, не закрываем: иначе крышка его вытолкнет или зажмёт
-		if not player_inside():
-			_set_closed(true)
-			# Вылез — «Хм!». Только если люк на экране, иначе дальние люки шумят
-			if _is_on_screen():
-				Sfx.play(&"stepanych")
-	elif not want_closed and closed:
-		_set_closed(false)
-
-
 ## Степаныч живой: перебирает руками, оглядывается, перед уходом трясётся
 ## всё сильнее, ныряет в люк и выныривает. Это только картинка
 func _process(delta: float) -> void:
@@ -122,6 +109,28 @@ func _process(delta: float) -> void:
 	head.position.x = sin(_anim_time * head_speed) * head_look_distance
 
 
+func _physics_process(delta: float) -> void:
+	time = fmod(time + delta, up_time + down_time)
+	var want_closed: bool = _time_says_closed()
+	if want_closed and not closed:
+		# Пока герой внутри дыры, не закрываем: иначе крышка его вытолкнет или зажмёт
+		if not player_inside():
+			_set_closed(true)
+			# Вылез — «Хм!». Только если люк на экране, иначе дальние люки шумят
+			if _is_on_screen():
+				Sfx.play(&"stepanych")
+	elif not want_closed and closed:
+		_set_closed(false)
+
+
+## Герой касается дыры (там, где встанет крышка)
+func player_inside() -> bool:
+	for body: Node2D in _detector.get_overlapping_bodies():
+		if body is Player:
+			return true
+	return false
+
+
 ## Люк виден на экране (с камерой)
 func _is_on_screen() -> bool:
 	var screen: Rect2 = get_viewport().get_canvas_transform().affine_inverse() * get_viewport().get_visible_rect()
@@ -131,14 +140,6 @@ func _is_on_screen() -> bool:
 ## По времени цикла люк должен быть закрыт
 func _time_says_closed() -> bool:
 	return fmod(time, up_time + down_time) < up_time
-
-
-## Герой касается дыры (там, где встанет крышка)
-func player_inside() -> bool:
-	for body: Node2D in _detector.get_overlapping_bodies():
-		if body is Player:
-			return true
-	return false
 
 
 ## Закрыть или открыть люк: коллизия крышки и Степаныч
