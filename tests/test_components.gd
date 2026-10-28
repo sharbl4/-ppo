@@ -402,12 +402,18 @@ func test_carousel() -> void:
 
 
 func test_menu_parts() -> void:
-	print("Точки страниц и фон меню")
+	print("Точки страниц, мягкие края, фон меню")
 	var dots: Control = load(DIR + "page_dots.gd").new()
 	dots.count = 5
 	check(dots.custom_minimum_size.x >= 5 * tokens.PAGE_DOT_CURRENT, "точки — место под все страницы")
 	check(dots.mouse_filter == Control.MOUSE_FILTER_IGNORE, "точки касаний не ловят")
 	dots.free()
+	var fade: Control = load(DIR + "edge_fade.gd").new()
+	check(fade.clip_children == CanvasItem.CLIP_CHILDREN_ONLY, "мягкие края — дети видны по маске")
+	var carousel: Control = load(DIR + "carousel.gd").new()
+	check(carousel.clip_children == CanvasItem.CLIP_CHILDREN_ONLY, "карусель — с мягкими краями")
+	fade.free()
+	carousel.free()
 	var background: Control = add("menu_background")
 	await frames(2)
 	check(background.mouse_filter == Control.MOUSE_FILTER_IGNORE, "фон касаний не ловит")
