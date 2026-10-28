@@ -570,7 +570,7 @@ func load_hints() -> void:
 	if not data is Dictionary:
 		return
 	for action in data:
-		if action is String and data[action] == true:
+		if action is String and data[action] is bool and data[action]:
 			hints_done[StringName(action)] = true
 
 
