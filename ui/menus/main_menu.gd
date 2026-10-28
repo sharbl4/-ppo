@@ -4,12 +4,16 @@ extends MenuScreen
 ## «Авторы», «Выход» (на телефоне кнопки нет). Внизу — жетоны в кошельке.
 ## Escape спрашивает «Выйти из игры?» (фокус на «Отмена»),
 ## кнопка «назад» на телефоне закрывает игру сразу, как принято на телефоне.
+## В отладочной сборке клавиша G открывает витрину компонентов (ui/debug).
 
 const LEVEL_SELECT: String = "res://ui/menus/level_select.tscn"
 const SHOP: String = "res://ui/menus/shop.tscn"
 const MY_LEVELS: String = "res://ui/menus/my_levels.tscn"
 const SETTINGS: String = "res://ui/screens/settings_screen.tscn"
 const CREDITS: String = "res://ui/menus/credits.tscn"
+const GALLERY: String = "res://ui/debug/component_gallery.tscn"
+const GALLERY_ACTION: StringName = &"debug_component_gallery"
+const GALLERY_KEY: Key = KEY_G
 
 # Открытое окно «Выйти из игры?» (или null)
 var _quit_dialog: ConfirmationDialog = null
@@ -34,6 +38,20 @@ func _ready() -> void:
 	# На телефоне игру закрывают жестом системы, кнопка не нужна
 	_exit_button.visible = not OS.has_feature("mobile")
 	_play_button.grab_focus()
+	if OS.is_debug_build() and not InputMap.has_action(GALLERY_ACTION):
+		# Действие создаём здесь, а не в project.godot, чтобы его не было в релизе
+		InputMap.add_action(GALLERY_ACTION)
+		var key: InputEventKey = InputEventKey.new()
+		key.physical_keycode = GALLERY_KEY
+		InputMap.action_add_event(GALLERY_ACTION, key)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if OS.is_debug_build() and event.is_action_pressed(GALLERY_ACTION):
+		get_viewport().set_input_as_handled()
+		GameState.go_to_scene(GALLERY)
+		return
+	super(event)
 
 
 ## «Назад» телефона и кнопка «Выход» — выход из игры
