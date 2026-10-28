@@ -14,8 +14,10 @@ extends SceneTree
 const SANDBOX: String = "res://levels/sandbox/level_sandbox.tscn"
 const SANDBOX_JSON: String = "res://levels/sandbox/level_sandbox.json"
 const TEXT_VALUE: String = "Проверка"
+const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
 
 var failed: int = 0
+var user_dir: RefCounted
 var data_script: GDScript
 var builder_script: GDScript
 var serializer_script: GDScript
@@ -29,6 +31,7 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	user_dir = USER_DIR_SCRIPT.new(self)
 	data_script = load("res://core/level_format/level_data.gd")
 	builder_script = load("res://core/level_format/level_builder.gd")
 	serializer_script = load("res://core/level_format/level_serializer.gd")
@@ -39,6 +42,7 @@ func run() -> void:
 	test_every_prop()
 	test_warnings()
 	print("Итого провалов: ", failed)
+	user_dir.cleanup()
 	quit(1 if failed > 0 else 0)
 
 
@@ -175,9 +179,9 @@ func test_every_prop() -> void:
 		data.add_object(type, Vector2i(x, 19), Vector2i(3, 5), props)
 		x += 16
 	var text: String = data.to_json()
-	var built: Array = build(data, "user://levels/every_prop.json")
+	var built: Array = build(data, user_dir.path("levels/every_prop.json"))
 	check((built[1] as Array).is_empty(), "собран без замечаний")
-	var again: Array = serialize(built[0], "user://levels/every_prop.json")
+	var again: Array = serialize(built[0], user_dir.path("levels/every_prop.json"))
 	print_issues(again[1])
 	again[0].id = data.id
 	check(again[0].to_json() == text, "тот же текст (все свойства и сдвиги дошли до сцены и обратно)")

@@ -11,8 +11,10 @@ extends SceneTree
 ## Хэш уровня из sample(). Поменялся — значит, поменялся канонический текст: старые
 ## уровни потеряют «пройден автором». Так можно только вместе с новой версией формата
 const SAMPLE_HASH: String = "4cc8a2bee989ff498c59a78fd5332d6881f46f250d23cd06456cf132f55f9253"
+const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
 
 var failed: int = 0
+var user_dir: RefCounted
 var data_script: GDScript
 var tiles: GDScript
 
@@ -22,6 +24,7 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	user_dir = USER_DIR_SCRIPT.new(self)
 	data_script = load("res://core/level_format/level_data.gd")
 	tiles = load("res://core/level_format/level_tiles.gd")
 	test_rle()
@@ -32,6 +35,7 @@ func run() -> void:
 	test_versions()
 	test_broken()
 	print("Итого провалов: ", failed)
+	user_dir.cleanup()
 	quit(1 if failed > 0 else 0)
 
 

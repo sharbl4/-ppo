@@ -13,13 +13,15 @@ extends SceneTree
 ## Сохранение пишется в отдельный файл, настоящее не трогаем.
 
 const SANDBOX: String = "res://levels/sandbox/level_sandbox.tscn"
-# Уровень не из Levels.LIST: простая сцена, которую тест сам кладёт в user://
-const TEST_LEVEL: String = "user://test_level_complete_other.tscn"
 const METRO: String = "res://levels/main/level_metro.tscn"
 const LEVEL_COMPLETE: String = "res://ui/screens/level_complete.tscn"
-const SAVE: String = "user://test_level_complete_save.json"
+const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
 
 var failed: int = 0
+var user_dir: RefCounted
+# Уровень не из Levels.LIST: простая сцена, которую тест сам кладёт в свою папку
+var other_level_path: String
+var save_file: String
 var game_state: Node
 # Звуки, сыгранные с последнего clear
 var sounds: Array[StringName] = []
@@ -33,12 +35,15 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	user_dir = USER_DIR_SCRIPT.new(self)
+	other_level_path = user_dir.path("test_level_complete_other.tscn")
+	save_file = user_dir.path("save.json")
 	game_state = root.get_node("GameState")
 	save_store = root.get_node("SaveStore")
 	settings = root.get_node("Settings")
 	progress = root.get_node("Progress")
-	save_store.save_path = SAVE
-	DirAccess.remove_absolute(SAVE)
+	save_store.save_path = save_file
+	DirAccess.remove_absolute(save_file)
 	make_other_level()
 	save_store.reload()
 	root.get_node("Sfx").played.connect(func(id: StringName) -> void: sounds.append(id))
@@ -55,9 +60,8 @@ func run() -> void:
 	await test_menu_and_back()
 
 	settings.set_value("reduce_flashes", false)
-	DirAccess.remove_absolute(SAVE)
-	DirAccess.remove_absolute(TEST_LEVEL)
 	print("Итого провалов: ", failed)
+	user_dir.cleanup()
 	quit(1 if failed > 0 else 0)
 
 
@@ -113,7 +117,7 @@ func make_other_level() -> void:
 	other.name = "OtherLevel"
 	var packed: PackedScene = PackedScene.new()
 	packed.pack(other)
-	ResourceSaver.save(packed, TEST_LEVEL)
+	ResourceSaver.save(packed, other_level_path)
 	other.free()
 
 
@@ -211,7 +215,7 @@ func test_next_from_list() -> void:
 	check(in_order, "за каждым основным — следующий основной по списку")
 	check(levels.next_in_list(mains[-1]) == "", "после последнего основного — пусто (финал)")
 	check(levels.next_in_list(METRO) == "" and levels.next_main(METRO) == "", "после бонусного — пусто")
-	check(levels.next_in_list(TEST_LEVEL) == "", "уровня нет в списке — пусто")
+	check(levels.next_in_list(other_level_path) == "", "уровня нет в списке — пусто")
 	# По умолчанию идём только на уровни, которые можно сыграть: сцена есть, а уровень
 	# в работе (wip) — только в отладочной сборке
 	var expected: String = ""
@@ -236,8 +240,8 @@ func test_next_from_list() -> void:
 	check(button("NextButton").text == ("Дальше" if expected != "" else "Финал"),
 			"кнопка — «%s»" % button("NextButton").text)
 	game_state.reset_game()
-	await finish_sandbox(TEST_LEVEL, 30.0, 0, 0)
-	check(game_state.last_next_level == TEST_LEVEL, "next_level у финиша переопределяет список")
+	await finish_sandbox(other_level_path, 30.0, 0, 0)
+	check(game_state.last_next_level == other_level_path, "next_level у финиша переопределяет список")
 	await wait_reveal()
 
 
@@ -246,7 +250,7 @@ func test_numbers_and_record() -> void:
 	progress.records = {}
 	progress.wallet_tokens = 10
 	game_state.reset_game()
-	await finish_sandbox(TEST_LEVEL, 50.0, 15, 3)
+	await finish_sandbox(other_level_path, 50.0, 15, 3)
 	check(not buttons_shown(), "пока строки появляются, кнопки не нажать")
 	check(not game_state.can_pause(), "на итогах пауза не открывается (таймер стоит)")
 	check(current_scene.get_node("%LevelTitle").text == "Песочница", "название уровня из списка")
@@ -269,7 +273,7 @@ func test_numbers_and_record() -> void:
 func test_no_record() -> void:
 	print("Итоги хуже рекорда")
 	game_state.reset_game()
-	await finish_sandbox(TEST_LEVEL, 70.0, 0, 0)
+	await finish_sandbox(other_level_path, 70.0, 0, 0)
 	await wait_reveal()
 	check(text("TimeLabel") == "Время: 01:10.0 (лучшее 00:50.0)", text("TimeLabel"))
 	check(text("LevelScoreLabel").ends_with("(лучший %d)" % (15 + game_state.MAX_LIVES * game_state.LIFE_BONUS)),
@@ -277,7 +281,7 @@ func test_no_record() -> void:
 	check(not &"new_record" in sounds, "без рекорда звука new_record нет")
 	game_state.game_speed = 1.5
 	game_state.reset_game()
-	await finish_sandbox(TEST_LEVEL, 10.0, 0, 0)
+	await finish_sandbox(other_level_path, 10.0, 0, 0)
 	await wait_reveal()
 	check(stat("DebugLabel") != null, "с отладочной скоростью — «рекорд не засчитан»")
 	check(not "рекорд!" in text("TimeLabel"), "и рекорда нет")
@@ -287,7 +291,7 @@ func test_no_record() -> void:
 func test_skip() -> void:
 	print("Касание пропускает появление и не нажимает кнопку")
 	game_state.reset_game()
-	await finish_sandbox(TEST_LEVEL, 90.0, 0, 0)
+	await finish_sandbox(other_level_path, 90.0, 0, 0)
 	var next_center: Vector2 = button("NextButton").get_global_rect().get_center()
 	check(not rows_shown(), "строки ещё появляются")
 	await click(next_center)
@@ -305,7 +309,7 @@ func test_record_pulse() -> void:
 		settings.set_value("reduce_flashes", reduce)
 		progress.records = {}
 		game_state.reset_game()
-		await finish_sandbox(TEST_LEVEL, 40.0, 0, 0)
+		await finish_sandbox(other_level_path, 40.0, 0, 0)
 		var label: Label = stat("TimeLabel")
 		var row: Control = label.get_parent()
 		# Строка появилась (непрозрачна) — потом смотрим, тускнеет ли она
@@ -353,7 +357,7 @@ func test_replay() -> void:
 	game_state.start_level()
 	game_state.run_time = 20.0
 	var wallet_before: int = progress.wallet_tokens
-	await finish_sandbox(TEST_LEVEL, 30.0, 7, 2)
+	await finish_sandbox(other_level_path, 30.0, 7, 2)
 	await wait_reveal()
 	check(game_state.score > 100 and is_equal_approx(game_state.run_time, 50.0), "после финиша счёт и время выросли")
 	button("RestartButton").pressed.emit()

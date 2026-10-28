@@ -2,7 +2,10 @@ extends SceneTree
 
 ## Текстовый обмен: переносимость, лимиты, контрольная сумма и отсутствие доверия чужому verify.
 
+const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
+
 var failed: int = 0
+var user_dir: RefCounted
 var data_script: GDScript
 var share_script: GDScript
 var tiles: GDScript
@@ -14,6 +17,7 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	user_dir = USER_DIR_SCRIPT.new(self)
 	data_script = load("res://core/level_format/level_data.gd")
 	share_script = load("res://core/level_format/level_share_code.gd")
 	tiles = load("res://core/level_format/level_tiles.gd")
@@ -21,6 +25,7 @@ func run() -> void:
 	test_round_trip()
 	test_invalid_codes()
 	print("Итого провалов: ", failed)
+	user_dir.cleanup()
 	quit(1 if failed > 0 else 0)
 
 

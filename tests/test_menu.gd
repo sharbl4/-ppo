@@ -16,7 +16,6 @@ const SPLASH: String = "res://ui/menus/splash.tscn"
 const MAIN_MENU: String = "res://ui/menus/main_menu.tscn"
 const WIN_SCREEN: String = "res://ui/screens/win_screen.tscn"
 const SANDBOX: String = "res://levels/sandbox/level_sandbox.tscn"
-const SAVE: String = "user://test_menu_save.json"
 
 # Кнопка главного меню -> корень экрана, который она открывает
 const SCREENS: Dictionary = {
@@ -25,8 +24,11 @@ const SCREENS: Dictionary = {
 	"MyLevelsButton": "MyLevels",
 	"CreditsButton": "Credits",
 }
+const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
 
 var failed: int = 0
+var user_dir: RefCounted
+var save_file: String
 var game_state: Node
 var save_store: Node
 var settings: Node
@@ -38,12 +40,14 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	user_dir = USER_DIR_SCRIPT.new(self)
+	save_file = user_dir.path("save.json")
 	game_state = root.get_node("GameState")
 	save_store = root.get_node("SaveStore")
 	settings = root.get_node("Settings")
 	progress = root.get_node("Progress")
-	save_store.save_path = SAVE
-	DirAccess.remove_absolute(SAVE)
+	save_store.save_path = save_file
+	DirAccess.remove_absolute(save_file)
 	save_store.reload()
 
 	await test_splash()
@@ -55,7 +59,8 @@ func run() -> void:
 	await test_focus_frame()
 	await test_quit_dialog()
 
-	DirAccess.remove_absolute(SAVE)
+	# Дальше игра закрывается сама — убираем папку теста заранее
+	user_dir.cleanup()
 	print("Итого провалов: ", failed)
 	if failed > 0:
 		quit(1)
@@ -330,7 +335,7 @@ func test_settings_from_menu() -> void:
 	await press_key(KEY_ESCAPE)
 	check(not sheet.is_open and current_scene.name == "MainMenu", "Escape ещё раз — шторка закрылась, меню на месте")
 	check(await wait_freed(sheet, 1.0), "шторка ушла и удалилась")
-	var file: FileAccess = FileAccess.open(SAVE, FileAccess.READ)
+	var file: FileAccess = FileAccess.open(save_file, FileAccess.READ)
 	var data: Dictionary = JSON.parse_string(file.get_as_text())
 	check(is_equal_approx(data["settings"]["music"], 0.35) and data["settings"]["show_timer"] == false,
 			"настройки записаны в save.json")

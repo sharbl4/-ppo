@@ -10,8 +10,10 @@ extends SceneTree
 
 const TEMPLATE: String = "res://levels/template/level_template.tscn"
 const ICONS_DIR: String = "res://assets/ui/icons/"
+const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
 
 var failed: int = 0
+var user_dir: RefCounted
 var catalog: GDScript
 var metrics: GDScript
 
@@ -21,6 +23,7 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	user_dir = USER_DIR_SCRIPT.new(self)
 	catalog = load("res://core/level_format/level_catalog.gd")
 	metrics = load("res://core/level_format/object_metrics.gd")
 	test_entries()
@@ -29,6 +32,7 @@ func run() -> void:
 	test_placement()
 	test_values()
 	print("Итого провалов: ", failed)
+	user_dir.cleanup()
 	quit(1 if failed > 0 else 0)
 
 

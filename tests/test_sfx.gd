@@ -11,12 +11,14 @@ extends SceneTree
 ## class_name проекта здесь не используем (см. CLAUDE.md), только сцены и get().
 ## Сохранение пишется в отдельный файл, настоящее не трогаем.
 
-const SAVE: String = "user://test_sfx_save.json"
 const SOUNDS: Array[StringName] = [&"jump", &"land", &"step", &"token", &"bonus_bird",
 		&"bonus_coffee", &"stomp", &"scooter_break", &"hurt", &"fall", &"checkpoint",
 		&"finish", &"click", &"stepanych", &"tally", &"new_record"]
+const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
 
 var failed: int = 0
+var user_dir: RefCounted
+var save_file: String
 var world: Node2D
 var game_state: Node
 var sfx: Node
@@ -31,12 +33,14 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	user_dir = USER_DIR_SCRIPT.new(self)
+	save_file = user_dir.path("save.json")
 	game_state = root.get_node("GameState")
 	save_store = root.get_node("SaveStore")
 	settings = root.get_node("Settings")
 	sfx = root.get_node("Sfx")
-	save_store.save_path = SAVE
-	DirAccess.remove_absolute(SAVE)
+	save_store.save_path = save_file
+	DirAccess.remove_absolute(save_file)
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	if not args.is_empty():
 		game_state.game_speed = float(args[0])
@@ -57,8 +61,8 @@ func run() -> void:
 	await test_game_events()
 	await test_level_music()
 
-	DirAccess.remove_absolute(SAVE)
 	print("Итого провалов: ", failed)
+	user_dir.cleanup()
 	quit(1 if failed > 0 else 0)
 
 
@@ -238,7 +242,7 @@ func test_volume_save() -> void:
 			and not AudioServer.is_bus_mute(music), "музыка 50%% — %.1f дБ" % AudioServer.get_bus_volume_db(music))
 	check(AudioServer.is_bus_mute(effects), "звуки 0% — шина выключена")
 	# Старые поля не теряются: файл прочитан (как при запуске игры), громкость поменяли, записали
-	var file: FileAccess = FileAccess.open(SAVE, FileAccess.WRITE)
+	var file: FileAccess = FileAccess.open(save_file, FileAccess.WRITE)
 	file.store_string('{"wallet_tokens": 7, "records": {}, "skins": ["cap"]}')
 	file.close()
 	save_store.reload()
@@ -254,20 +258,20 @@ func test_volume_save() -> void:
 	check(data.get("skins") == ["cap"] and data.has("records"), "старые поля на месте")
 	check(not AudioServer.is_bus_mute(effects), "после чтения звуки снова включены")
 	# Старый файл без настроек — по умолчанию
-	file = FileAccess.open(SAVE, FileAccess.WRITE)
+	file = FileAccess.open(save_file, FileAccess.WRITE)
 	file.store_string('{"wallet_tokens": 7}')
 	file.close()
 	save_store.reload()
 	check(settings.music_volume == settings.DEFAULT_MUSIC_VOLUME \
 			and settings.sfx_volume == settings.DEFAULT_SFX_VOLUME, "без settings — по умолчанию")
 	# Испорченные значения: не число — по умолчанию, больше 1 — 1
-	file = FileAccess.open(SAVE, FileAccess.WRITE)
+	file = FileAccess.open(save_file, FileAccess.WRITE)
 	file.store_string('{"settings": {"music": "громко", "sfx": 5}}')
 	file.close()
 	save_store.reload()
 	check(settings.music_volume == settings.DEFAULT_MUSIC_VOLUME and settings.sfx_volume == 1.0,
 			"испорченные значения (%.2f, %.2f)" % [settings.music_volume, settings.sfx_volume])
-	file = FileAccess.open(SAVE, FileAccess.WRITE)
+	file = FileAccess.open(save_file, FileAccess.WRITE)
 	file.store_string('{"settings": "abc"}')
 	file.close()
 	save_store.reload()

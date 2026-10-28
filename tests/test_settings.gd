@@ -11,9 +11,11 @@ extends SceneTree
 
 const LEVEL: String = "res://levels/sandbox/level_sandbox.tscn"
 const TOURIST: String = "res://characters/enemies/tourist/tourist.tscn"
-const SAVE: String = "user://test_settings_save.json"
+const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
 
 var failed: int = 0
+var user_dir: RefCounted
+var save_file: String
 var game_state: Node
 var save_store: Node
 var settings: Node
@@ -25,12 +27,14 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	user_dir = USER_DIR_SCRIPT.new(self)
+	save_file = user_dir.path("save.json")
 	game_state = root.get_node("GameState")
 	save_store = root.get_node("SaveStore")
 	settings = root.get_node("Settings")
 	progress = root.get_node("Progress")
-	save_store.save_path = SAVE
-	DirAccess.remove_absolute(SAVE)
+	save_store.save_path = save_file
+	DirAccess.remove_absolute(save_file)
 
 	test_old_save()
 	test_broken_save()
@@ -44,8 +48,8 @@ func run() -> void:
 	# Настройки по умолчанию — чтобы ничего не осталось после теста
 	write_save({})
 	save_store.reload()
-	DirAccess.remove_absolute(SAVE)
 	print("Итого провалов: ", failed)
+	user_dir.cleanup()
 	quit(1 if failed > 0 else 0)
 
 
@@ -64,13 +68,13 @@ func frames(count: int) -> void:
 
 
 func write_save(data: Dictionary) -> void:
-	var file: FileAccess = FileAccess.open(SAVE, FileAccess.WRITE)
+	var file: FileAccess = FileAccess.open(save_file, FileAccess.WRITE)
 	file.store_string(JSON.stringify(data))
 	file.close()
 
 
 func read_save() -> Dictionary:
-	var file: FileAccess = FileAccess.open(SAVE, FileAccess.READ)
+	var file: FileAccess = FileAccess.open(save_file, FileAccess.READ)
 	return JSON.parse_string(file.get_as_text())
 
 
