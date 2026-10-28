@@ -191,7 +191,7 @@ func test_transport() -> void:
 	await frames(1)
 
 
-## Герой падает на едущий самокат: отскок, жизнь на месте, урона сбоку потом нет
+## Герой падает на едущий самокат: отскок, самокат сломан, жизнь на месте
 func test_bounce_on_moving_scooter() -> void:
 	print("Отскок от едущего самоката")
 	game_state.reset_lives()
@@ -206,7 +206,10 @@ func test_bounce_on_moving_scooter() -> void:
 		if player.velocity.y < -150.0:
 			bounced = true
 	check(bounced, "отскочил")
+	# Сломанный самокат удаляется сам, когда части упадут
+	check(not is_instance_valid(scooter) or scooter.dead, "самокат сломан")
 	check(game_state.lives == game_state.MAX_LIVES, "жизни на месте: %d" % game_state.lives)
 	player.queue_free()
-	scooter.queue_free()
+	if is_instance_valid(scooter):
+		scooter.queue_free()
 	await frames(1)
