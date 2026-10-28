@@ -22,6 +22,7 @@ const CUP_SCENE: String = "res://objects/coffee_cup.tscn"
 const BIRD_SCENE: String = "res://objects/omsk_bird.tscn"
 const TRANSPORT_SCRIPT: String = "res://objects/moving_platform.gd"
 const SCOOTER_SCENE: String = "res://enemies/scooter.tscn"
+const PIGEON_SCENE: String = "res://enemies/pigeon.tscn"
 const TOURIST_SCENE: String = "res://enemies/tourist.tscn"
 const MANHOLE_SCENE: String = "res://objects/manhole.tscn"
 const HINT_ZONE_SCENE: String = "res://objects/hint_zone.tscn"
@@ -266,6 +267,7 @@ func check_level() -> void:
 	var birds: Array[Node] = []
 	var transports: Array[Node] = []
 	var scooters: Array[Node] = []
+	var pigeons: Array[Node] = []
 	var manholes: Array[Node] = []
 	var tourists: Array[Node] = []
 	for node in objects:
@@ -277,12 +279,14 @@ func check_level() -> void:
 			transports.append(node)
 		elif has_scene(node, SCOOTER_SCENE):
 			scooters.append(node)
+		elif has_scene(node, PIGEON_SCENE):
+			pigeons.append(node)
 		elif has_scene(node, TOURIST_SCENE):
 			tourists.append(node)
 		elif has_scene(node, MANHOLE_SCENE):
 			manholes.append(node)
 
-	# Самокаты: где ездят и на что с них можно запрыгнуть
+	# Туристы: весь путь по ровной земле
 	for tourist in tourists:
 		check_tourist(tourist, climb, cells, used, origin, tile)
 	# Люки: стоят ровно над своей дырой. Закрытый люк для самоката — дорога
@@ -291,6 +295,7 @@ func check_level() -> void:
 		print("  Люк: бегущий герой точно падает в дыру от %d тайл." % manhole_min)
 	for manhole in manholes:
 		check_manhole(manhole, gaps, top_of, cells, origin, tile, manhole_min)
+	# Наземные враги (самокат, голубь): где ездят и на что с отскока от них можно запрыгнуть
 	var bounce: float = jump_height(player, player.stomp_bounce_high, false)
 	# Докуда в сторону долетает герой, пока взлетает с отскока (+ тайл запаса).
 	# При скорости 120 это 4 тайла, при 192 — 6
@@ -298,6 +303,8 @@ func check_level() -> void:
 	var side_tiles: int = ceili((speed * rise_time + tile) / tile)
 	for scooter in scooters:
 		check_scooter(scooter, cells, used, origin, tile, bounce, side_tiles)
+	for pigeon in pigeons:
+		check_pigeon(pigeon, cells, used, origin, tile, bounce, side_tiles)
 	for t in transports:
 		check_transport(t, ground, origin, tile, speed)
 
@@ -436,8 +443,34 @@ func check_scooter(scooter: Node, cells: Dictionary, used: Rect2i, origin: Vecto
 		warning("%s: путь x %.0f..%.0f короче 3 тайлов, самокат будет дёргаться на месте" \
 				% [scooter.name, from_x, to_x])
 
-	# Уступы рядом с путём (до side_tiles тайлов в стороны)
-	var height: float = scooter.get_node("CollisionShape2D").shape.size.y
+	check_ledges(scooter, from_x, to_x, path_left, path_right, floor_row,
+			cells, used, origin, tile, bounce, side_tiles)
+
+
+## Голубь ходит ±patrol_distance от точки старта (и встаёт на землю под ней)
+func check_pigeon(pigeon: Node, cells: Dictionary, used: Rect2i, origin: Vector2,
+		tile: float, bounce: float, side_tiles: int) -> void:
+	var pos: Vector2 = level_pos(pigeon)
+	var floor_row: int = find_floor_row(cells, used, origin, tile, pos)
+	var floor_y: float = origin.y + floor_row * tile
+	# Не над землёй — уступы не считаем
+	if floor_row == -1 or floor_y - pos.y > pigeon.floor_snap_distance:
+		return
+	var half_width: float = pigeon.get_node("CollisionShape2D").shape.size.x / 2.0
+	var from_x: float = pos.x - pigeon.patrol_distance - half_width
+	var to_x: float = pos.x + pigeon.patrol_distance + half_width
+	var path_left: int = floori((from_x - origin.x) / tile)
+	var path_right: int = floori((to_x - origin.x) / tile)
+	check_ledges(pigeon, from_x, to_x, path_left, path_right, floor_row,
+			cells, used, origin, tile, bounce, side_tiles)
+
+
+## Наземный враг (самокат, голубь): с отскока от него герой взлетает на его высоту + отскок.
+## Предупреждаем, если рядом с путём (до side_tiles тайлов в стороны) есть такой уступ выше 2 тайлов
+func check_ledges(enemy: Node, from_x: float, to_x: float, path_left: int, path_right: int,
+		floor_row: int, cells: Dictionary, used: Rect2i, origin: Vector2,
+		tile: float, bounce: float, side_tiles: int) -> void:
+	var height: float = enemy.get_node("CollisionShape2D").shape.size.y
 	var reach: float = height + bounce
 	var highest: int = 0
 	var highest_x: float = 0.0
@@ -451,8 +484,8 @@ func check_scooter(scooter: Node, cells: Dictionary, used: Rect2i, origin: Vecto
 				highest = above
 				highest_x = origin.x + x * tile
 	if highest > 0:
-		warning("%s: у пути x %.0f..%.0f уступ на %d тайл. выше (x %.0f). С отскока от самоката можно подняться на %.0f px — проверь, что так и задумано" \
-				% [scooter.name, from_x, to_x, highest, highest_x, reach])
+		warning("%s: у пути x %.0f..%.0f уступ на %d тайл. выше (x %.0f). С отскока от врага можно подняться на %.0f px — проверь, что так и задумано" \
+				% [enemy.name, from_x, to_x, highest, highest_x, reach])
 
 
 ## Люк ставится точкой в левый верхний угол дыры: под ним провал ровно
