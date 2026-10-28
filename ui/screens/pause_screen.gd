@@ -1,8 +1,12 @@
 extends CanvasLayer
 
-## Экран паузы поверх уровня: «Продолжить», «Заново», «Настройки», «В меню».
-## Настройки — шторка сверху поверх паузы (та же, что в главном меню, SettingsSheet);
-## пока она открыта, Escape и «назад» закрывают её, а не паузу.
+## Пауза поверх уровня — шторка сверху (Sheet) над размытым кадром игры:
+## «Продолжить», ниже в ряд «Заново», «Настройки», «В меню». Закрыть шторку (смахнуть
+## вверх, крестик, касание по затемнению, Escape, «назад» телефона) — тоже «Продолжить».
+## Размытие дешёвое: при открытии один снимок кадра, уменьшенный в PAUSE_BLUR_DOWNSCALE
+## раз и растянутый обратно (без шейдера на каждый кадр).
+## Настройки — шторка поверх паузы (SettingsSheet); пока она открыта, Escape и «назад»
+## закрывают её, а не паузу.
 ## Работает всегда (process_mode = Always): ловит Escape и уход приложения в фон
 ## и на паузе, и без неё. Сама пауза — в GameState (pause_game / resume_game).
 ## Открывается кнопкой в HUD, Escape, кнопкой «назад» на телефоне и сама,
@@ -17,32 +21,31 @@ var quit_on_go_back_before: bool = true
 # Открытая поверх паузы шторка настроек (или null)
 var settings: SettingsSheet = null
 
-@onready var _continue_button: Button = $Root/Center/VBox/Buttons/ContinueButton
-@onready var restart_button: Button = $Root/Center/VBox/Buttons/RestartButton
-@onready var settings_button: Button = $Root/Center/VBox/Buttons/SettingsButton
-@onready var menu_button: Button = $Root/Center/VBox/Buttons/MenuButton
+# Шторка паузы, пока пауза открыта (или null)
+var _sheet: Sheet = null
+var _buttons: Dictionary[String, GameButton] = {}
+var _blur_tween: Tween
+
+@onready var _root: Control = $Root
+@onready var _blur: TextureRect = $Root/Blur
 
 
 func _ready() -> void:
-	visible = false
 	GameState.game_paused.connect(_on_game_paused)
 	GameState.game_resumed.connect(_on_game_resumed)
-	_continue_button.pressed.connect(GameState.resume_game)
-	restart_button.pressed.connect(_on_restart_pressed)
-	settings_button.pressed.connect(_open_settings)
-	menu_button.pressed.connect(_on_menu_pressed)
 	# На телефоне «назад» по умолчанию закрывает игру. На уровне — это пауза
 	quit_on_go_back_before = get_tree().is_quit_on_go_back()
 	get_tree().set_quit_on_go_back(false)
 
 
-## Escape: открыть паузу или закрыть, если открыта (открытые настройки закрываются сами)
-## Рамка фокуса — только после клавиатуры (общая логика в MenuScreen)
+## Рамка фокуса — только после клавиатуры (общая логика в MenuScreen). Режим могла
+## поменять и шторка (она получает ввод раньше) — красим всегда, это ничего не стоит
 func _input(event: InputEvent) -> void:
-	if MenuScreen.note_input(event):
-		MenuScreen.apply_focus_frame($Root)
+	MenuScreen.note_input(event)
+	MenuScreen.apply_focus_frame(_root)
 
 
+## Escape: открыть паузу (открытую закрывает сама шторка, открытые настройки — тоже сами)
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and settings == null:
 		toggle()
@@ -76,18 +79,102 @@ func toggle() -> void:
 		GameState.pause_game()
 
 
+## Шторка паузы открыта (во время ухода — уже нет)
+func is_shown() -> bool:
+	return _sheet != null
+
+
+## Кнопка шторки паузы по имени (ContinueButton, RestartButton, SettingsButton,
+## MenuButton). Пауза закрыта — null
+func get_button(button_name: String) -> GameButton:
+	return _buttons.get(button_name) if is_shown() else null
+
+
 func _on_game_paused() -> void:
-	MenuScreen.apply_focus_frame($Root)
-	visible = true
-	_continue_button.grab_focus()
+	MenuScreen.apply_focus_frame(_root)
+	_show_blur()
+	_sheet = _make_sheet()
+	_sheet.closed.connect(_on_sheet_closed)
+	_sheet.open(_root)
+	_buttons["ContinueButton"].grab_focus()
 
 
 func _on_game_resumed() -> void:
-	visible = false
+	if _sheet != null:
+		var sheet: Sheet = _sheet
+		_sheet = null
+		sheet.close(false)
+	_hide_blur()
 
 
-func _on_restart_pressed() -> void:
-	GameState.restart_level()
+## Шторку закрыли сами (смахнули, крестик, Escape) — продолжаем
+func _on_sheet_closed() -> void:
+	_sheet = null
+	GameState.resume_game()
+
+
+func _make_sheet() -> Sheet:
+	var sheet: Sheet = Sheet.new()
+	sheet.name = "PauseSheet"
+	sheet.title = "Пауза"
+	_buttons.clear()
+	var resume: GameButton = _add_button(sheet.body, "ContinueButton", "Продолжить", &"play",
+			GameButton.Variant.PRIMARY)
+	resume.size_preset = GameButton.Size.LARGE
+	resume.pressed.connect(GameState.resume_game)
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override(&"separation", UiTokens.SPACE_2)
+	sheet.body.add_child(row)
+	_add_button(row, "RestartButton", "Заново", &"rotate-ccw",
+			GameButton.Variant.SECONDARY).pressed.connect(GameState.restart_level)
+	_add_button(row, "SettingsButton", "Настройки", &"settings",
+			GameButton.Variant.SECONDARY).pressed.connect(_open_settings)
+	var menu: GameButton = _add_button(row, "MenuButton", "В меню", &"house", GameButton.Variant.GHOST)
+	menu.sound = UiTokens.SOUND_BACK
+	menu.pressed.connect(_on_menu_pressed)
+	return sheet
+
+
+func _add_button(parent: Control, button_name: String, text: String, icon: StringName,
+		variant: GameButton.Variant) -> GameButton:
+	var button: GameButton = GameButton.new()
+	button.name = button_name
+	button.text = text
+	button.icon_name = icon
+	button.variant = variant
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(button)
+	_buttons[button_name] = button
+	return button
+
+
+## Размытый кадр игры под шторкой: снимок, уменьшенный и растянутый обратно.
+## Без снимка (нет экрана — тесты без окна) — только затемнение шторки
+func _show_blur() -> void:
+	var image: Image = null
+	if DisplayServer.get_name() != "headless":
+		image = get_viewport().get_texture().get_image()
+	if image == null or image.is_empty():
+		return
+	var scale_down: int = UiTokens.PAUSE_BLUR_DOWNSCALE
+	image.resize(maxi(int(image.get_width() / float(scale_down)), 1),
+			maxi(int(image.get_height() / float(scale_down)), 1),
+			Image.INTERPOLATE_BILINEAR)
+	_blur.texture = ImageTexture.create_from_image(image)
+	_blur.visible = true
+	_blur.modulate.a = 0.0
+	_blur_tween = UiMotion.restart(self, _blur_tween)
+	UiMotion.ease_property(_blur_tween, _blur, ^"modulate:a", 1.0,
+			UiMotion.fade_time(UiTokens.DURATION_NORMAL), UiTokens.EASE_APPEAR)
+
+
+func _hide_blur() -> void:
+	if not _blur.visible:
+		return
+	_blur_tween = UiMotion.restart(self, _blur_tween)
+	UiMotion.ease_property(_blur_tween, _blur, ^"modulate:a", 0.0,
+			UiMotion.fade_time(UiTokens.DURATION_SMOOTH), UiTokens.EASE_LEAVE)
+	_blur_tween.tween_callback(_blur.hide)
 
 
 func _on_menu_pressed() -> void:
@@ -96,10 +183,11 @@ func _on_menu_pressed() -> void:
 
 ## Настройки поверх паузы. Закрыли — снова пауза
 func _open_settings() -> void:
-	settings = SettingsSheet.show_over($Root)
+	settings = SettingsSheet.show_over(_root)
 	settings.closed.connect(_on_settings_closed)
 
 
 func _on_settings_closed() -> void:
 	settings = null
-	settings_button.grab_focus()
+	if is_shown():
+		_buttons["SettingsButton"].grab_focus()

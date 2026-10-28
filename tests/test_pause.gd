@@ -97,7 +97,7 @@ func press_escape() -> void:
 
 ## Пауза открыта: игра стоит, экран паузы виден
 func is_paused_by_player() -> bool:
-	return paused and game_state.paused_by_player and pause_screen().visible
+	return paused and game_state.paused_by_player and pause_screen().is_shown()
 
 
 ## Таймер стоит, пока идут count физических кадров
@@ -131,9 +131,9 @@ func test_auto_pause() -> void:
 		await system(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
 		await system(Node.NOTIFICATION_WM_WINDOW_FOCUS_IN)
 		check(is_paused_by_player(), text + " — после возврата пауза осталась")
-		pause_screen().get_node("Root/Center/VBox/Buttons/ContinueButton").pressed.emit()
+		pause_screen().get_button("ContinueButton").pressed.emit()
 		await frames(1)
-		check(not paused and not pause_screen().visible, text + " — «Продолжить» снимает паузу")
+		check(not paused and not pause_screen().is_shown(), text + " — «Продолжить» снимает паузу")
 		check(not await timer_stands(30), text + " — таймер снова идёт")
 
 
@@ -143,12 +143,12 @@ func test_escape_back_and_button() -> void:
 	await press_escape()
 	check(is_paused_by_player(), "Escape открывает паузу")
 	await press_escape()
-	check(not paused and not pause_screen().visible, "Escape закрывает паузу")
+	check(not paused and not pause_screen().is_shown(), "Escape закрывает паузу")
 	check(not is_quit_on_go_back(), "на уровне «назад» не закрывает игру")
 	await system(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	check(is_paused_by_player(), "«назад» открывает паузу")
 	await system(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-	check(not paused and not pause_screen().visible, "«назад» на паузе — как «Продолжить»")
+	check(not paused and not pause_screen().is_shown(), "«назад» на паузе — как «Продолжить»")
 	var button: Button = current_scene.get_node("HUD/PauseButton")
 	check(button.size == Vector2(48, 48), "зона касания кнопки 48×48 (%s)" % button.size)
 	check(button.get_node("Icon").size == Vector2(32, 32), "видно 32×32")
@@ -168,14 +168,14 @@ func test_restart_from_pause() -> void:
 	await frames(30)
 	game_state.pause_game()
 	await frames(1)
-	pause_screen().get_node("Root/Center/VBox/Buttons/RestartButton").pressed.emit()
+	pause_screen().get_button("RestartButton").pressed.emit()
 	await frames(5)
 	check(not paused and not game_state.paused_by_player, "игра идёт")
 	check(game_state.score == start_score and game_state.level_tokens == 0,
 			"счёт и жетоны уровня откатились (%d, %d)" % [game_state.score, game_state.level_tokens])
 	check(game_state.timer_running and game_state.level_time < 0.2,
 			"таймер с нуля (%.2f)" % game_state.level_time)
-	check(not pause_screen().visible, "экран паузы скрыт")
+	check(not pause_screen().is_shown(), "экран паузы скрыт")
 
 
 func test_menu_from_pause() -> void:
@@ -183,7 +183,7 @@ func test_menu_from_pause() -> void:
 	await load_level()
 	game_state.pause_game()
 	await frames(1)
-	pause_screen().get_node("Root/Center/VBox/Buttons/MenuButton").pressed.emit()
+	pause_screen().get_button("MenuButton").pressed.emit()
 	await frames(5)
 	check(not paused and not game_state.paused_by_player, "в меню игра не на паузе")
 	check(not game_state.timer_running, "таймер остановлен")
@@ -205,7 +205,7 @@ func test_no_pause_on_game_over() -> void:
 	await system(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	current_scene.get_node("HUD/PauseButton").pressed.emit()
 	await frames(1)
-	check(not game_state.paused_by_player and not pause_screen().visible,
+	check(not game_state.paused_by_player and not pause_screen().is_shown(),
 			"ни автопауза, ни Escape, ни «назад», ни кнопка")
 	check(paused and current_scene.get_node("GameOverScreen").visible, "экран проигрыша на месте")
 	game_state.restart_level()
