@@ -3,8 +3,9 @@ extends SceneTree
 ## Тест окон и поверхностей интерфейса (ui/components): диалог, шторка, тост, карточка,
 ## значок, кошелёк, кольцо прогресса. Проверяет: confirm() открывает диалог с фокусом
 ## на «Отмена»; Escape и «назад» телефона закрывают верхнее окно, а не экран; фокус
-## не уходит за окно и возвращается после закрытия; касания по затемнению; смахивание
-## шторки; закрытое окно удаляется само; «Меньше анимаций»; кошелёк следит за жетонами.
+## не уходит за окно и возвращается после закрытия; касания по затемнению; шторка сверху и
+## снизу и её смахивание; закрытое окно удаляется само; «Меньше анимаций»; кошелёк следит
+## за жетонами.
 ## Запуск:
 ##   timeout 90 <godot> --headless --path . --fixed-fps 60 -s tests/test_overlays.gd
 ## Код выхода 0 — всё хорошо, 1 — что-то сломалось (смотри строки «ПРОВАЛ»).
@@ -99,8 +100,10 @@ func open_dialog(danger: bool = false) -> Control:
 	return screen.confirm("Купить?", "Спишется 5 жетонов.", "Купить", func() -> void: pass, danger)
 
 
-func open_sheet() -> Control:
+## Шторка с тремя строками; edge — 0 сверху (как в Sheet.Edge), 1 снизу
+func open_sheet(edge: int = 0) -> Control:
 	var sheet: Control = load(DIR + "sheet.gd").new()
+	sheet.edge = edge
 	sheet.title = "Шторка"
 	for i: int in 3:
 		var label: Label = Label.new()
@@ -263,37 +266,68 @@ func test_backdrop() -> void:
 
 
 func test_sheet_drag() -> void:
-	print("Шторку смахивают вниз: коротко — возвращается, далеко или быстро — закрывается")
+	await sheet_drag(0, "сверху", "вверх")
+	await sheet_drag(1, "снизу", "вниз")
+
+
+## Смахивание шторки с края edge: away — куда она уходит за экран (−1 вверх, 1 вниз)
+func sheet_drag(edge: int, edge_name: String, away_name: String) -> void:
+	print("Шторку %s смахивают %s: коротко — возвращается, далеко или быстро — закрывается" % [edge_name, away_name])
+	var away: float = -1.0 if edge == 0 else 1.0
 	await fresh_screen()
-	var sheet: Control = open_sheet()
+	var sheet: Control = open_sheet(edge)
 	await wait(0.5)
 	var panel: Control = sheet.get_node("Panel")
-	check(is_equal_approx(panel.position.y + panel.size.y, sheet.size.y), "открытая шторка — у нижнего края")
+	if edge == 0:
+		check(is_equal_approx(panel.position.y, 0.0), "открытая шторка — у верхнего края")
+		check(panel.theme_type_variation == &"PanelSheetTop", "своя вариация: скруглён низ")
+	else:
+		check(is_equal_approx(panel.position.y + panel.size.y, sheet.size.y), "открытая шторка — у нижнего края")
+		check(panel.theme_type_variation == &"PanelSheet", "своя вариация: скруглён верх")
 	var grip: Control = panel.find_child("Grip", true, false)
+	var header: Control = panel.find_child("Header", true, false)
+	var body: Control = panel.find_child("Body", true, false)
+	if edge == 0:
+		check(grip.get_index() > header.get_index() and header.get_parent() == grip.get_parent(),
+				"ручка внизу, под содержимым")
+	else:
+		check(grip.get_index() < header.get_index(), "ручка наверху, над заголовком")
+	check(header.get_global_rect().position.y < body.get_global_rect().position.y, "заголовок над содержимым")
 	var start: Vector2 = Vector2(100, panel.position.y + 10)
 	grip.gui_input.emit(mouse_button(true, start))
-	grip.gui_input.emit(mouse_motion(start + Vector2(0, 10), 50.0))
-	check(is_equal_approx(sheet._drop, 10.0), "шторка едет за пальцем")
-	grip.gui_input.emit(mouse_motion(start + Vector2(0, -30), -50.0))
-	check(sheet._drop == 0.0, "вверх не тянется")
-	grip.gui_input.emit(mouse_motion(start + Vector2(0, 12), 50.0))
-	grip.gui_input.emit(mouse_button(false, start + Vector2(0, 12)))
+	grip.gui_input.emit(mouse_motion(start + Vector2(0, 10 * away), 50.0 * away))
+	check(is_equal_approx(sheet._drop, 10.0), "шторка едет за пальцем %s" % away_name)
+	check(is_equal_approx(panel.position.y, -10.0) if edge == 0
+			else is_equal_approx(panel.position.y + panel.size.y, sheet.size.y + 10.0), "и уходит за край")
+	grip.gui_input.emit(mouse_motion(start - Vector2(0, 30 * away), -50.0 * away))
+	check(sheet._drop == 0.0, "от края не тянется")
+	grip.gui_input.emit(mouse_motion(start + Vector2(0, 12 * away), 50.0 * away))
+	grip.gui_input.emit(mouse_button(false, start + Vector2(0, 12 * away)))
 	await wait(0.4)
 	check(sheet.is_open and sheet._drop == 0.0, "коротко и медленно — вернулась на место")
 	var far: float = panel.size.y * tokens.SHEET_DISMISS_SHARE + 5.0
-	grip.gui_input.emit(mouse_button(true, start))
-	grip.gui_input.emit(mouse_motion(start + Vector2(0, far), 50.0))
-	grip.gui_input.emit(mouse_button(false, start + Vector2(0, far)))
-	check(not sheet.is_open, "утащили дальше доли высоты — закрылась")
+	header.gui_input.emit(mouse_button(true, start))
+	header.gui_input.emit(mouse_motion(start + Vector2(0, far * away), 50.0 * away))
+	header.gui_input.emit(mouse_button(false, start + Vector2(0, far * away)))
+	check(not sheet.is_open, "утащили за заголовок дальше доли высоты — закрылась")
 	await wait(0.5)
 	check(not is_instance_valid(sheet), "и удалилась")
-	sheet = open_sheet()
+	sheet = open_sheet(edge)
 	await wait(0.5)
 	grip = sheet.find_child("Grip", true, false)
 	grip.gui_input.emit(mouse_button(true, start))
-	grip.gui_input.emit(mouse_motion(start + Vector2(0, 8), tokens.SHEET_FLING_SPEED + 100.0))
-	grip.gui_input.emit(mouse_button(false, start + Vector2(0, 8)))
-	check(not sheet.is_open, "быстрый взмах вниз — закрылась")
+	grip.gui_input.emit(mouse_motion(start + Vector2(0, 8 * away), (tokens.SHEET_FLING_SPEED + 100.0) * away))
+	grip.gui_input.emit(mouse_button(false, start + Vector2(0, 8 * away)))
+	check(not sheet.is_open, "быстрый взмах %s — закрылась" % away_name)
+	await wait(0.5)
+	sheet = open_sheet(edge)
+	await wait(0.5)
+	grip = sheet.find_child("Grip", true, false)
+	grip.gui_input.emit(mouse_button(true, start))
+	grip.gui_input.emit(mouse_motion(start - Vector2(0, 8 * away), -(tokens.SHEET_FLING_SPEED + 100.0) * away))
+	grip.gui_input.emit(mouse_button(false, start - Vector2(0, 8 * away)))
+	check(sheet.is_open, "быстрый взмах в другую сторону — не закрывает")
+	sheet.close()
 	await wait(0.5)
 
 
@@ -468,12 +502,17 @@ func test_gallery() -> void:
 	var gallery: Control = load(GALLERY).instantiate()
 	root.add_child(gallery)
 	await frames(2)
-	for button_name: String in ["OpenDialog", "OpenDangerDialog", "OpenSheet", "ShowToast"]:
+	for button_name: String in ["OpenDialog", "OpenDangerDialog", "OpenSheetTop", "OpenSheetBottom", "ShowToast"]:
 		check(gallery.find_child(button_name, true, false) != null, "кнопка %s" % button_name)
 	check(gallery.find_child("Wallet", true, false) != null, "кошелёк на витрине")
-	gallery.find_child("OpenSheet", true, false).pressed.emit()
+	gallery.find_child("OpenSheetBottom", true, false).pressed.emit()
 	await wait(0.4)
-	check(open_overlays().size() == 1, "шторка открывается с витрины")
+	check(open_overlays().size() == 1 and open_overlays()[0].edge == 1, "шторка снизу открывается с витрины")
+	await press_escape()
+	await wait(0.4)
+	gallery.find_child("OpenSheetTop", true, false).pressed.emit()
+	await wait(0.4)
+	check(open_overlays().size() == 1 and open_overlays()[0].edge == 0, "шторка сверху открывается с витрины")
 	await press_escape()
 	check(open_overlays().is_empty() and is_instance_valid(gallery), "Escape закрыл шторку, витрина на месте")
 	gallery.free()
