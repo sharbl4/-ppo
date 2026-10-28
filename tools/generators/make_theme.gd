@@ -15,7 +15,7 @@ extends SceneTree
 ##   LabelTitle, LabelSubtitle, LabelCaption, LabelSmall, LabelDisplay (белый с обводкой),
 ##   LabelOnDark, LabelBadge, LabelBadgeOnDark; PanelLight, PanelDeep;
 ##   PanelCard, PanelCardSelected, PanelChip, PanelDialog, PanelSheet, PanelSheetTop, PanelToast,
-##   SheetHandle, Badge, BadgeGold, BadgeDanger, BadgeWarning, BadgeNeutral;
+##   PanelCurtain, SheetHandle, Badge, BadgeGold, BadgeDanger, BadgeWarning, BadgeNeutral;
 ## - окна и диалоги, вкладки, тумблеры, ползунки, полосы прокрутки, поле ввода.
 
 const OUT_PATH: String = "res://ui/theme/game_theme.tres"
@@ -238,6 +238,10 @@ func panels() -> void:
 	panel_variation(&"PanelSheetTop", sheet_top)
 	theme.set_type_variation(&"SheetHandle", &"Panel")
 	theme.set_stylebox(&"panel", &"SheetHandle", box(T.BORDER, Color.TRANSPARENT, 0, T.RADIUS_ROUND, 0, 0))
+	# Шторка перехода в игру: зелёная во весь экран, снизу — «тень» как у кнопок
+	var curtain: StyleBoxFlat = box(T.PRIMARY, T.PRIMARY_DARK, 0, 0, T.SPACE_5, T.SPACE_5)
+	curtain.border_width_bottom = T.OUTLINE + T.BUTTON_DEPTH
+	panel_variation(&"PanelCurtain", curtain)
 	panel_variation(&"PanelToast", box(T.DEEP, T.PRIMARY_DARK, T.OUTLINE, T.RADIUS_ROUND, T.SPACE_4, T.SPACE_2))
 	# Значки: заливка роли, обводка её тёмного; текст — ink (на красном — белый)
 	badge(&"Badge", T.PRIMARY, T.PRIMARY_DARK)
