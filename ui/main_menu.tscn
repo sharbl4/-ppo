@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3 uid="uid://tf71po8a30yg"]
 
 [ext_resource type="Script" uid="uid://b4it51ttuic0i" path="res://ui/main_menu.gd" id="1_menu"]
-[ext_resource type="Theme" path="res://ui/theme/menu_theme.tres" id="2_theme"]
+[ext_resource type="Theme" uid="uid://csb6cjbsdgub" path="res://ui/theme/menu_theme.tres" id="2_theme"]
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
