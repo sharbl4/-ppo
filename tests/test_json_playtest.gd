@@ -101,8 +101,19 @@ func test_routed_playtest(level_id: String) -> void:
 		return
 	var player: Node2D = level.get_node("Player")
 	check(player.get("start_position").is_equal_approx(SPAWN), "стартовая точка переопределена для плейтеста")
-	var finish: Node = level.get_node("FinishFlag1")
-	finish.call("_on_body_entered", player)
+	runtime.call("cancel_playtest")
+	await frames_until(func() -> bool: return current_scene != null \
+			and current_scene.scene_file_path == "res://tests/fixtures/route_return.tscn")
+	var canceled: RefCounted = repository.load_level(level_id)
+	check(canceled != null and not canceled.verified, "выход без финиша не ставит отметку")
+	check(not runtime.get("is_playtest"), "отмена плейтеста сбрасывает режим")
+	check(runtime.call("start_playtest", true, SPAWN, "res://tests/fixtures/route_return.tscn"),
+			"повторный плейтест запускается")
+	await frames_until(func() -> bool: return current_scene != null and current_scene.name == "RuntimeLevel")
+	var second_host: Node = current_scene
+	var second_level: Node = second_host.get_node("Level")
+	var second_player: Node2D = second_level.get_node("Player")
+	second_level.get_node("FinishFlag1").call("_on_body_entered", second_player)
 	await frames_until(func() -> bool: return current_scene != null \
 			and current_scene.scene_file_path == "res://tests/fixtures/route_return.tscn")
 	var saved: RefCounted = repository.load_level(level_id)

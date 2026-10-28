@@ -4,6 +4,8 @@ extends SceneTree
 
 var failed: int = 0
 var screen: Control
+var progress: Node
+var saved_hints: Dictionary
 
 
 func _initialize() -> void:
@@ -21,6 +23,9 @@ func run() -> void:
 	data.add_object("token", Vector2i(5, 9), Vector2i.ZERO, {"tier": "gold"})
 	var session: RefCounted = load("res://ui/editor/editor_session.gd").new()
 	session.data = data
+	progress = root.get_node("Progress")
+	saved_hints = progress.hints_done.duplicate(true)
+	progress.hints_done[&"editor_tutorial"] = true
 	root.get_node("LevelEditorRuntime").session = session
 	screen = load("res://ui/editor/editor_screen.tscn").instantiate()
 	root.add_child(screen)
@@ -31,6 +36,7 @@ func run() -> void:
 	screen.queue_free()
 	await process_frame
 	root.get_node("LevelEditorRuntime").session = null
+	progress.hints_done = saved_hints
 	print("Итого провалов: ", failed)
 	quit(1 if failed > 0 else 0)
 
