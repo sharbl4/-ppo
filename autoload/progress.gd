@@ -11,6 +11,8 @@ extends Node
 signal hint_done(action: StringName)
 ## Флаги подсказок стёрты (сброс прогресса или «показать заново») — зоны проверяют себя заново
 signal hints_reset
+## В кошельке стало другое число жетонов (жетон, покупка, сброс, загрузка) — кошельки на экране
+signal wallet_changed(tokens: int)
 
 ## Поля в save.json
 const WALLET_KEY: String = "wallet_tokens"
@@ -20,7 +22,12 @@ const HINTS_KEY: String = "hints_done"
 const SKIN_KEY: String = "skin"
 
 ## Жетоны метро в кошельке
-var wallet_tokens: int = 0
+var wallet_tokens: int = 0:
+	set(value):
+		if value == wallet_tokens:
+			return
+		wallet_tokens = value
+		wallet_changed.emit(value)
 ## Рекорды уровней: путь сцены уровня -> {"time": секунды, "score": очки}
 var records: Dictionary = {}
 ## Покупки в магазине: id товара из ShopCatalog -> true (бесплатные сюда не пишутся)
