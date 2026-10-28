@@ -22,6 +22,7 @@ Settings="*res://autoload/settings.gd"
 Progress="*res://autoload/progress.gd"
 GameState="*res://autoload/game_state.gd"
 Sfx="*res://autoload/sfx.gd"
+UiRouter="*res://autoload/ui_router.gd"
 
 [debug]
 

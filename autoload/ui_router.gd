@@ -1,0 +1,310 @@
+extends Node
+## Переходы между экранами и в игру. Экраны остаются сценами: роутер меняет сцену
+## и прячет смену за анимацией. Обычно его зовёт GameState (go_to_scene, change_level,
+## restart_level) — там же сбрасывается состояние уровня; MenuScreen.go_back() идёт
+## на previous().
+##
+## Два вида перехода:
+## - экран меню → экран меню: снимок старого экрана поверх нового уезжает на SCREEN_SHIFT
+##   ширины и гаснет («Назад» — в обратную сторону). Без окна (headless) снимка нет —
+##   тогда новый экран сам въезжает и проявляется. Ввод не блокируется: новый экран
+##   сразу живой;
+## - в уровень и из уровня (и «Заново») — шторка: опускается сверху (CURTAIN_COVER),
+##   на ней название уровня, под ней меняется сцена, потом поднимается (CURTAIN_REVEAL).
+##   Пока шторка видна, дерево на паузе: старая сцена замирает, новая оживает, когда
+##   шторка поднялась (таймер уровня не идёт вслепую). Касания ловит шторка.
+## Переход прерываемый: новый go() сразу доводит текущий до конца или подменяет цель,
+## если шторка ещё опускается. «Меньше анимаций» — без сдвигов, только быстрое
+## проявление. instant — вообще без анимации (для тестов).
+##
+## Стек экранов: go() кладёт экран меню наверх, а если он уже есть в стеке — снимает всё
+## над ним (это переход «назад»). Главное меню — корень. Уровни в стек не попадают.
+
+## Переход закончился: экран path на месте, шторки и снимка нет
+signal transition_finished(path: String)
+
+enum Kind { SCREEN, CURTAIN }
+
+const MAIN_MENU: String = "res://ui/menus/main_menu.tscn"
+## Всё, что лежит здесь, — уровни: переход к ним и от них — шторкой
+const LEVELS_DIR: String = "res://levels/"
+## Стек не длиннее (самые старые экраны после главного меню забываются)
+const STACK_LIMIT: int = 8
+const GAME_THEME: Theme = preload("res://ui/theme/game_theme.tres")
+
+## Без анимации: сцена меняется в следующем кадре (тесты)
+var instant: bool = false
+
+var _stack: PackedStringArray = []
+# Номер текущего перехода: отложенные шаги прежнего перехода по нему видят, что их отменили
+var _generation: int = 0
+var _busy: bool = false
+var _layer: CanvasLayer
+var _snapshot: TextureRect
+var _curtain: PanelContainer
+var _curtain_title: Label
+var _curtain_district: Label
+var _screen_tween: Tween
+var _curtain_tween: Tween
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_layer = CanvasLayer.new()
+	_layer.layer = UiTokens.ROUTER_LAYER
+	add_child(_layer)
+	_snapshot = TextureRect.new()
+	_snapshot.name = "Snapshot"
+	_snapshot.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_snapshot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_snapshot.stretch_mode = TextureRect.STRETCH_SCALE
+	_snapshot.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_snapshot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_snapshot.visible = false
+	_layer.add_child(_snapshot)
+	_build_curtain()
+
+
+## Перейти на сцену path. back — это «назад» (анимация в обратную сторону)
+func go(path: String, back: bool = false) -> void:
+	var known: bool = _stack.has(path)
+	_update_stack(path)
+	_start(path, _kind_for(path), back or known)
+
+
+## Загрузить текущую сцену заново («Заново» на уровне) — под шторкой
+func reload() -> void:
+	_start(get_tree().current_scene.scene_file_path, Kind.CURTAIN, false)
+
+
+## Куда ведёт «Назад» с текущего экрана: экран под ним в стеке, иначе главное меню
+func previous() -> String:
+	var scene: Node = get_tree().current_scene
+	var index: int = _stack.find(scene.scene_file_path) if scene != null else -1
+	return _stack[index - 1] if index > 0 else MAIN_MENU
+
+
+## Идёт переход
+func is_busy() -> bool:
+	return _busy
+
+
+## Стек экранов снизу вверх (копия)
+func get_stack() -> PackedStringArray:
+	return _stack.duplicate()
+
+
+## Шторка: видна и где она (для тестов и отладки)
+func get_curtain() -> Control:
+	return _curtain
+
+
+func _start(path: String, kind: Kind, backward: bool) -> void:
+	_generation += 1
+	_busy = true
+	_finish_screen_motion()
+	if instant:
+		_hide_curtain()
+		_swap.call_deferred(path, kind, backward, _generation)
+	elif kind == Kind.CURTAIN:
+		_cover(path, backward, _generation)
+	else:
+		_hide_curtain()
+		# Сцену меняем не посреди обработки нажатия, а после
+		_swap.call_deferred(path, kind, backward, _generation)
+
+
+## Шторка или сдвиг: шторка, если идём в уровень или уходим с него
+func _kind_for(path: String) -> Kind:
+	var scene: Node = get_tree().current_scene
+	var from_level: bool = scene != null and scene.scene_file_path.begins_with(LEVELS_DIR)
+	return Kind.CURTAIN if from_level or path.begins_with(LEVELS_DIR) else Kind.SCREEN
+
+
+func _update_stack(path: String) -> void:
+	var index: int = _stack.find(path)
+	if index >= 0:
+		_stack.resize(index + 1)
+	elif path == MAIN_MENU:
+		_stack = PackedStringArray([path])
+	elif not path.begins_with(LEVELS_DIR):
+		_stack.append(path)
+		if _stack.size() > STACK_LIMIT:
+			_stack.remove_at(1)
+
+
+# ---------- Смена сцены ----------
+
+func _swap(path: String, kind: Kind, backward: bool, generation: int) -> void:
+	if generation != _generation:
+		return
+	var packed: PackedScene = load(path)
+	if kind == Kind.SCREEN and not instant:
+		_take_snapshot()
+	var old: Node = get_tree().current_scene
+	# Под шторкой и новая сцена стоит, пока шторка не поднимется: таймер уровня и физика
+	# пойдут ровно тогда, когда игрок их видит
+	get_tree().paused = kind == Kind.CURTAIN and not instant
+	get_tree().change_scene_to_packed(packed)
+	# Новая сцена встаёт в дерево в конце кадра
+	while get_tree().current_scene == old or get_tree().current_scene == null:
+		await get_tree().process_frame
+		if generation != _generation:
+			return
+	if instant:
+		_finish(path)
+	elif kind == Kind.CURTAIN:
+		_reveal(path, generation)
+	else:
+		_slide_in(path, backward, generation)
+
+
+func _finish(path: String) -> void:
+	_snapshot.visible = false
+	_snapshot.texture = null
+	_busy = false
+	transition_finished.emit(path)
+
+
+# ---------- Экран → экран: снимок и сдвиг ----------
+
+## Снимок того, что сейчас на экране (без окна — headless — снимка нет, новый просто проявится)
+func _take_snapshot() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var image: Image = get_viewport().get_texture().get_image()
+	if image == null or image.is_empty():
+		return
+	_snapshot.texture = ImageTexture.create_from_image(image)
+	_snapshot.position = Vector2.ZERO
+	_snapshot.modulate.a = 1.0
+	_snapshot.visible = true
+
+
+func _slide_in(path: String, backward: bool, generation: int) -> void:
+	var scene: Control = get_tree().current_scene as Control
+	var width: float = get_viewport().get_visible_rect().size.x
+	var shift: float = 0.0 if UiMotion.reduced() else UiTokens.SCREEN_SHIFT * width
+	if backward:
+		shift = -shift
+	_screen_tween = _new_tween(_screen_tween)
+	_screen_tween.set_parallel(true)
+	var appear: float = UiMotion.fade_time(UiTokens.DURATION_SMOOTH)
+	var move: float = UiMotion.motion_time(UiTokens.DURATION_SMOOTH)
+	if _snapshot.visible:
+		# Старый экран уходит в сторону и гаснет поверх нового. Новый стоит на месте:
+		# сдвинь его — у края открылась бы полоса пустого фона
+		UiMotion.ease_property(_screen_tween, _snapshot, ^"position:x", -shift, move, UiTokens.EASE_APPEAR)
+		UiMotion.ease_property(_screen_tween, _snapshot, ^"modulate:a", 0.0, appear, UiTokens.EASE_APPEAR)
+	elif scene != null:
+		# Снимка нет (без окна): новый экран сам въезжает и проявляется
+		scene.position.x = shift
+		scene.modulate.a = 0.0
+		UiMotion.ease_property(_screen_tween, scene, ^"position:x", 0.0, move, UiTokens.EASE_APPEAR)
+		UiMotion.ease_property(_screen_tween, scene, ^"modulate:a", 1.0, appear, UiTokens.EASE_APPEAR)
+	_screen_tween.chain().tween_callback(_on_motion_done.bind(path, generation))
+
+
+## Прервали сдвиг — сразу в конечное состояние: экран на месте, снимка нет
+func _finish_screen_motion() -> void:
+	if _screen_tween != null and _screen_tween.is_valid():
+		_screen_tween.kill()
+	var scene: Control = get_tree().current_scene as Control
+	if scene != null:
+		scene.position.x = 0.0
+		scene.modulate.a = 1.0
+	_snapshot.visible = false
+	_snapshot.texture = null
+
+
+# ---------- Шторка ----------
+
+func _build_curtain() -> void:
+	_curtain = PanelContainer.new()
+	_curtain.name = "Curtain"
+	_curtain.theme = GAME_THEME
+	_curtain.theme_type_variation = &"PanelCurtain"
+	_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Пока шторка видна, касания до сцены под ней не доходят
+	_curtain.mouse_filter = Control.MOUSE_FILTER_STOP
+	_curtain.visible = false
+	_layer.add_child(_curtain)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override(&"separation", UiTokens.SPACE_2)
+	_curtain.add_child(column)
+	_curtain_title = Label.new()
+	_curtain_title.name = "Title"
+	_curtain_title.theme_type_variation = &"LabelDisplay"
+	_curtain_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(_curtain_title)
+	_curtain_district = Label.new()
+	_curtain_district.name = "District"
+	_curtain_district.theme_type_variation = &"LabelBold"
+	_curtain_district.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(_curtain_district)
+
+
+## Опустить шторку (с того места, где она сейчас), потом сменить сцену
+func _cover(path: String, backward: bool, generation: int) -> void:
+	var index: int = Levels.find(path)
+	_curtain_title.text = Levels.LIST[index]["title"] if index >= 0 else ""
+	_curtain_district.text = Levels.LIST[index]["district"] if index >= 0 else ""
+	# Старая сцена замирает под шторкой: герой не получит урон, кнопки не нажмутся дважды
+	get_tree().paused = true
+	var was_hidden: bool = not _curtain.visible
+	if was_hidden:
+		_curtain.position.y = -_curtain.size.y
+		_curtain.modulate.a = 1.0
+		_curtain.visible = true
+	_curtain_tween = _new_tween(_curtain_tween)
+	if UiMotion.reduced():
+		# Не опускается, а проявляется на месте
+		_curtain.position.y = 0.0
+		if was_hidden:
+			_curtain.modulate.a = 0.0
+		UiMotion.ease_property(_curtain_tween, _curtain, ^"modulate:a", 1.0,
+				UiMotion.fade_time(UiTokens.CURTAIN_COVER), UiTokens.EASE_APPEAR)
+	else:
+		_curtain.modulate.a = 1.0
+		UiMotion.ease_property(_curtain_tween, _curtain, ^"position:y", 0.0, UiTokens.CURTAIN_COVER,
+				UiTokens.EASE_APPEAR)
+	_curtain_tween.tween_callback(_swap.bind(path, Kind.CURTAIN, backward, generation))
+
+
+## Поднять шторку над новой сценой
+func _reveal(path: String, generation: int) -> void:
+	_curtain_tween = _new_tween(_curtain_tween)
+	if UiMotion.reduced():
+		UiMotion.ease_property(_curtain_tween, _curtain, ^"modulate:a", 0.0,
+				UiMotion.fade_time(UiTokens.CURTAIN_REVEAL), UiTokens.EASE_LEAVE)
+	else:
+		UiMotion.ease_property(_curtain_tween, _curtain, ^"position:y", -_curtain.size.y,
+				UiTokens.CURTAIN_REVEAL, UiTokens.EASE_LEAVE)
+	_curtain_tween.tween_callback(_on_curtain_lifted.bind(path, generation))
+
+
+func _hide_curtain() -> void:
+	if _curtain_tween != null and _curtain_tween.is_valid():
+		_curtain_tween.kill()
+	if _curtain.visible:
+		get_tree().paused = false
+	_curtain.visible = false
+
+
+func _on_curtain_lifted(path: String, generation: int) -> void:
+	_curtain.visible = false
+	get_tree().paused = false
+	_on_motion_done(path, generation)
+
+
+func _on_motion_done(path: String, generation: int) -> void:
+	if generation == _generation:
+		_finish(path)
+
+
+## Твин роутера: идёт на паузе и не ускоряется вместе с игрой (Engine.time_scale)
+func _new_tween(old: Tween) -> Tween:
+	var tween: Tween = UiMotion.restart(self, old)
+	tween.set_ignore_time_scale(true)
+	return tween
