@@ -1,8 +1,8 @@
 extends Enemy
 
 # Самокат из кикшеринга: быстро едет по земле, на краю или у стены разворачивается.
-# Железный, поэтому прыжком сверху не убивается: герой отскакивает, как от птицы,
-# но без очков и без урона. Сбоку — урон, как от любого врага.
+# Прыжок сверху ломает его пополам: половинки и колёса разлетаются и падают за экран.
+# Сбоку — урон, как от любого врага.
 
 ## Скорость — доля от скорости героя (Tempo.HERO_SPEED).
 ## Меньше 1: героя не догоняет, его можно обогнать и перепрыгнуть
@@ -17,6 +17,14 @@ extends Enemy
 @export var wheel_radius: float = 3.0
 ## Наклон при развороте (задирает нос), градусов
 @export var turn_tilt_degrees: float = 12.0
+## Скорость разлёта половинок при поломке: x — вбок, y — вверх (минус), пикселей в секунду
+@export var break_velocity: Vector2 = Vector2(60.0, -150.0)
+## Скорость разлёта колёс: отскакивают выше и дальше половинок
+@export var wheel_velocity: Vector2 = Vector2(100.0, -220.0)
+## Вращение половинок при поломке, радиан в секунду
+@export var break_spin: float = 6.0
+## Вращение колёс при поломке, радиан в секунду
+@export var wheel_spin: float = 15.0
 
 # Скорость, пикселей в секунду (считается в _ready из speed_ratio)
 var speed: float = 0.0
@@ -24,14 +32,17 @@ var speed: float = 0.0
 var direction: float = -1.0
 # Уже встал на землю (это делается один раз, в первом физическом кадре)
 var snapped_to_floor: bool = false
-# Герой отскочил и ещё касается самоката: удар сбоку в это время не считаем,
-# иначе на взлёте после отскока он сразу получил бы урон
-var bounced: bool = false
+# Части сломанного самоката, их скорости и вращение (по одному на часть)
+var pieces: Array[Node2D] = []
+var piece_velocities: Array[Vector2] = []
+var piece_spins: Array[float] = []
 
 @onready var body: Node2D = $Body
 @onready var wall_ray: RayCast2D = $Body/WallRay
 @onready var floor_ray: RayCast2D = $Body/FloorRay
 @onready var pose: Pose = $Body/Pose
+@onready var back_half: Node2D = $Body/Pose/Placeholder/BackHalf
+@onready var front_half: Node2D = $Body/Pose/Placeholder/FrontHalf
 @onready var back_wheel: Node2D = $Body/Pose/Placeholder/BackWheel
 @onready var front_wheel: Node2D = $Body/Pose/Placeholder/FrontWheel
 
@@ -62,6 +73,8 @@ func move(delta: float) -> void:
 
 ## Колёса крутятся: за оборот самокат проезжает длину колеса
 func _process(delta: float) -> void:
+	if dead:
+		return
 	pose.play(&"ride")
 	var angle: float = speed * delta / wheel_radius
 	back_wheel.rotation += angle
@@ -75,26 +88,37 @@ func turn_around() -> void:
 	pose.kick(-deg_to_rad(turn_tilt_degrees))
 
 
-## Как у всех врагов, но запоминаем, что героя больше нет рядом
-func check_player_touch() -> void:
-	var touching: bool = false
-	for other in get_overlapping_bodies():
-		if other is Player:
-			touching = true
-			touch_player(other)
-	if not touching:
-		bounced = false
+## Поломка: половинки и колёса уходят из картинки в корень самоката и разлетаются.
+## Назад от хода — задняя половинка и колесо, вперёд — передние. Самокат сам стоит на месте
+func start_death_animation() -> void:
+	# Половинки — из заглушки; если видны кадры Антона, на время поломки показываем её
+	pose.placeholder.visible = true
+	add_piece(back_half, break_velocity, break_spin)
+	add_piece(front_half, break_velocity, break_spin)
+	add_piece(back_wheel, wheel_velocity, wheel_spin)
+	add_piece(front_wheel, wheel_velocity, wheel_spin)
+	body.visible = false
 
 
-## Сверху: только отскок, самокат цел
-func on_stomp(player: Player) -> void:
-	player.bounce()
-	Sfx.play(&"scooter_bounce")
-	bounced = true
+## Часть отлетает в свою сторону (задние — назад, передние — вперёд) и крутится туда же
+func add_piece(piece: Node2D, velocity: Vector2, spin: float) -> void:
+	var side: float = signf(piece.global_position.x - global_position.x)
+	piece.reparent(self)
+	pieces.append(piece)
+	var spread: float = randf_range(0.8, 1.2)
+	piece_velocities.append(Vector2(velocity.x * side * spread, velocity.y * randf_range(0.9, 1.1)))
+	piece_spins.append(spin * side * spread)
 
 
-## Сбоку: урон, если герой не отскакивает от нас прямо сейчас
-func on_side_touch(player: Player) -> void:
-	if bounced:
-		return
-	super(player)
+## Части падают и крутятся; все упали за экран — удаляемся
+func fall(delta: float) -> void:
+	stars.rotation += stars_speed * delta
+	var all_fallen: bool = true
+	for i in pieces.size():
+		piece_velocities[i].y += death_gravity * delta
+		pieces[i].position += piece_velocities[i] * delta
+		pieces[i].rotation += piece_spins[i] * delta
+		if pieces[i].position.y < death_fall_distance:
+			all_fallen = false
+	if all_fallen:
+		queue_free()

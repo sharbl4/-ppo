@@ -12,7 +12,7 @@ extends SceneTree
 
 const SAVE: String = "user://test_sfx_save.json"
 const SOUNDS: Array[StringName] = [&"jump", &"land", &"step", &"token", &"bonus_bird",
-		&"bonus_coffee", &"stomp", &"scooter_bounce", &"hurt", &"fall", &"checkpoint",
+		&"bonus_coffee", &"stomp", &"scooter_break", &"hurt", &"fall", &"checkpoint",
 		&"finish", &"click", &"stepanych", &"tally", &"new_record"]
 
 var failed: int = 0
@@ -279,10 +279,10 @@ func test_game_events() -> void:
 	game_state.clear_checkpoint()
 	await frames(1)
 
-	# Топот по голубю и отскок от самоката: герой падает сверху.
+	# Топот по голубю и поломка самоката: герой падает сверху.
 	# Голубь без патруля: иначе он встаёт в случайную точку патруля, и герой промахнётся
 	for item in [["res://enemies/pigeon.tscn", &"stomp", {"speed_ratio": 0.0, "patrol_distance": 0.0}],
-			["res://enemies/scooter.tscn", &"scooter_bounce", {"speed_ratio": 0.0}]]:
+			["res://enemies/scooter.tscn", &"scooter_break", {"speed_ratio": 0.0}]]:
 		game_state.reset_lives()
 		heard.clear()
 		var enemy: Node2D = add_scene(item[0], Vector2(1200, 300), item[2])
@@ -290,7 +290,8 @@ func test_game_events() -> void:
 		player = add_player(Vector2(1200, 240))
 		check(await heard_within(item[1], frames_for(1.0)), "сверху: %s" % item[1])
 		player.queue_free()
-		enemy.queue_free()
+		if is_instance_valid(enemy):
+			enemy.queue_free()
 		await frames(1)
 
 	# Урон сбоку и падение в яму

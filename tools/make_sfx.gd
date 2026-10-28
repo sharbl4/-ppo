@@ -34,8 +34,6 @@ const SOUNDS: Dictionary = {
 			"attack": 0.01, "decay": 0.12, "vibrato": 0.04, "vibrato_speed": 18.0, "lowpass": 0.3, "volume": 0.4},
 	"stomp": {"wave": "square", "freq": 480.0, "freq_end": 110.0, "length": 0.13,
 			"attack": 0.0, "decay": 0.1, "duty": 0.5, "volume": 0.5},
-	"scooter_bounce": {"wave": "sine", "freq": 520.0, "freq_end": 760.0, "length": 0.26,
-			"attack": 0.0, "decay": 0.22, "vibrato": 0.12, "vibrato_speed": 30.0, "volume": 0.55},
 	"scooter_break": {"wave": "noise", "freq": 3200.0, "freq_end": 260.0, "length": 0.38,
 			"attack": 0.0, "decay": 0.32, "vibrato": 0.25, "vibrato_speed": 40.0, "lowpass": 0.15, "volume": 0.6},
 	"hurt": {"wave": "saw", "freq": 420.0, "freq_end": 140.0, "length": 0.3,

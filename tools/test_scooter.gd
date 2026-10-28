@@ -33,7 +33,7 @@ func run() -> void:
 	add_ground(Vector2(160, 336), Vector2(320, 32))
 
 	await test_turns_at_edges()
-	await test_stomp_bounces()
+	await test_stomp_breaks()
 	await test_side_hurts()
 	await test_turns_at_tourist()
 	await test_pigeon_passes_tourist()
@@ -108,23 +108,56 @@ func test_turns_at_edges() -> void:
 	await frames(1)
 
 
-## Прыжок сверху: герой отскакивает, жизнь на месте, самокат цел
-func test_stomp_bounces() -> void:
+## Прыжок сверху: герой отскакивает, жизнь на месте, +5 очков, хитбокс выключен сразу,
+## половинки и колёса разлетаются в обе стороны и падают, потом самоката нет
+func test_stomp_breaks() -> void:
 	print("Прыжок на самокат")
 	game_state.reset_lives()
+	var score_before: int = game_state.score
 	var scooter: Node2D = add_scene("res://enemies/scooter.tscn", Vector2(160, 310), {"speed_ratio": 0.0})
+	var back_half: Node2D = scooter.get("back_half")
+	var front_half: Node2D = scooter.get("front_half")
+	var back_wheel: Node2D = scooter.get("back_wheel")
+	var front_wheel: Node2D = scooter.get("front_wheel")
 	var player: CharacterBody2D = add_scene("res://player/player.tscn", Vector2(160, 270))
 	player.velocity = Vector2(0, 100)
 	var bounced: bool = false
-	for i in frames_for(2.0):
+	for i in frames_for(1.0):
 		await physics_frame
 		if player.velocity.y < -150.0:
 			bounced = true
+		if scooter.dead:
+			break
+	check(scooter.dead, "самокат сломан")
+	# Хитбокс выключается отложенно — к следующему кадру
+	await physics_frame
+	check(scooter.get_node("CollisionShape2D").disabled and not scooter.monitoring,
+			"хитбокс выключен сразу")
+	check(game_state.score == score_before + 5, "+5 очков (было %d, стало %d)" % [score_before, game_state.score])
+	await seconds(0.3)
+	if player.velocity.y < -150.0:
+		bounced = true
 	check(bounced, "герой отскочил")
+	# Задние части — назад от хода, передние — вперёд (самокат ехал влево)
+	var x: float = scooter.global_position.x
+	var dir: float = scooter.direction
+	check((back_half.global_position.x - x) * dir < -5.0 and (front_half.global_position.x - x) * dir > 5.0,
+			"половинки разлетелись в стороны (%.0f и %.0f от %.0f)"
+			% [back_half.global_position.x, front_half.global_position.x, x])
+	check((back_wheel.global_position.x - x) * dir < -5.0 and (front_wheel.global_position.x - x) * dir > 5.0,
+			"колёса отскочили в стороны")
+	check(absf(back_half.rotation) > 0.5 and absf(front_half.rotation) > 0.5, "половинки крутятся")
+	check(not scooter.get_node("Body").visible, "целый самокат не виден")
+	# Падают за экран, и самокат удаляется сам
+	var gone: bool = false
+	for i in frames_for(3.0):
+		await physics_frame
+		if not is_instance_valid(scooter):
+			gone = true
+			break
+	check(gone, "части упали за экран, самокат удалён")
 	check(game_state.lives == 3, "жизни не тронуты: %d" % game_state.lives)
-	check(not scooter.dead, "самокат цел")
 	player.queue_free()
-	scooter.queue_free()
 	await frames(1)
 
 

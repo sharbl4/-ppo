@@ -17,6 +17,8 @@ animations = [{
 
 [node name="Scooter" type="Area2D"]
 script = ExtResource("1_scooter")
+stomp_score = 5
+death_sound = &"scooter_break"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_scooter")
@@ -35,25 +37,41 @@ offset = Vector2(0, -12)
 [node name="Placeholder" type="Node2D" parent="Body/Pose"]
 position = Vector2(0, -10)
 
-[node name="Deck" type="Polygon2D" parent="Body/Pose/Placeholder"]
-color = Color(0.3, 0.75, 0.3, 1)
-polygon = PackedVector2Array(-11, 3, 9, 3, 10, 6, -11, 6)
+[node name="BackHalf" type="Node2D" parent="Body/Pose/Placeholder"]
+position = Vector2(-5, 4)
 
-[node name="Stem" type="Polygon2D" parent="Body/Pose/Placeholder"]
+[node name="DeckBack" type="Polygon2D" parent="Body/Pose/Placeholder/BackHalf"]
+position = Vector2(5, -4)
+color = Color(0.3, 0.75, 0.3, 1)
+polygon = PackedVector2Array(-11, 3, 0, 3, 0, 6, -11, 6)
+
+[node name="Sticker" type="Polygon2D" parent="Body/Pose/Placeholder/BackHalf"]
+position = Vector2(5, -4)
+color = Color(0.95, 0.95, 0.95, 1)
+polygon = PackedVector2Array(-6, 3, -2, 3, -2, 5, -6, 5)
+
+[node name="FrontHalf" type="Node2D" parent="Body/Pose/Placeholder"]
+position = Vector2(6, -2)
+
+[node name="DeckFront" type="Polygon2D" parent="Body/Pose/Placeholder/FrontHalf"]
+position = Vector2(-6, 2)
+color = Color(0.3, 0.75, 0.3, 1)
+polygon = PackedVector2Array(0, 3, 9, 3, 10, 6, 0, 6)
+
+[node name="Stem" type="Polygon2D" parent="Body/Pose/Placeholder/FrontHalf"]
+position = Vector2(-6, 2)
 color = Color(0.25, 0.27, 0.3, 1)
 polygon = PackedVector2Array(7, 4, 7, -9, 9, -9, 10, 4)
 
-[node name="Handlebar" type="Polygon2D" parent="Body/Pose/Placeholder"]
+[node name="Handlebar" type="Polygon2D" parent="Body/Pose/Placeholder/FrontHalf"]
+position = Vector2(-6, 2)
 color = Color(0.15, 0.15, 0.17, 1)
 polygon = PackedVector2Array(4, -10, 12, -10, 12, -8, 4, -8)
 
-[node name="Light" type="Polygon2D" parent="Body/Pose/Placeholder"]
+[node name="Light" type="Polygon2D" parent="Body/Pose/Placeholder/FrontHalf"]
+position = Vector2(-6, 2)
 color = Color(1, 0.95, 0.6, 1)
 polygon = PackedVector2Array(9, -6, 11, -6, 11, -4, 9, -4)
-
-[node name="Sticker" type="Polygon2D" parent="Body/Pose/Placeholder"]
-color = Color(0.95, 0.95, 0.95, 1)
-polygon = PackedVector2Array(-6, 3, -2, 3, -2, 5, -6, 5)
 
 [node name="BackWheel" type="Polygon2D" parent="Body/Pose/Placeholder"]
 position = Vector2(-8, 7)
