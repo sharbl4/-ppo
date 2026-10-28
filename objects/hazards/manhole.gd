@@ -7,6 +7,11 @@ extends Node2D
 ## Перед тем как спрятаться, он трясётся warn_time секунд. Сам Степаныч безвредный.
 
 const TILE: float = 16.0
+## Дрожь Степаныча перед тем как спрятаться: по вертикали — с другой частотой
+## и вполовину слабее, руки машут выше
+const SHAKE_Y_FREQUENCY: float = 1.3
+const SHAKE_Y_AMOUNT: float = 0.5
+const SHAKE_HAND_WAVE: float = 1.5
 
 ## Ширина дыры в тайлах (такую же дыру нарисуй в Ground).
 ## Меньше 3 тайлов бегущий герой может проскочить, не провалившись
@@ -97,8 +102,8 @@ func _process(delta: float) -> void:
 		var progress: float = clampf((time - (up_time - warn_time)) / warn_time, 0.0, 1.0)
 		var amount: float = shake_amount * lerpf(1.0, shake_growth, progress)
 		stepanych.position.x += sin(_anim_time * shake_speed) * amount
-		stepanych.position.y += cos(_anim_time * shake_speed * 1.3) * amount * 0.5
-		hand_wave *= 1.5
+		stepanych.position.y += cos(_anim_time * shake_speed * SHAKE_Y_FREQUENCY) * amount * SHAKE_Y_AMOUNT
+		hand_wave *= SHAKE_HAND_WAVE
 		pose.play(&"shake")
 	elif closed:
 		pose.play(&"out")

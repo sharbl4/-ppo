@@ -4,6 +4,13 @@ extends Enemy
 ## Прыжок сверху ломает его пополам: половинки и колёса разлетаются и падают за экран.
 ## Сбоку — урон, как от любого врага.
 
+## Разброс разлёта частей при поломке: скорость вбок и вращение умножаются
+## на случайное число от SPREAD_MIN до SPREAD_MAX, скорость вверх — от LIFT_MIN до LIFT_MAX
+const PIECE_SPREAD_MIN: float = 0.8
+const PIECE_SPREAD_MAX: float = 1.2
+const PIECE_LIFT_MIN: float = 0.9
+const PIECE_LIFT_MAX: float = 1.1
+
 ## Скорость — доля от скорости героя (Tempo.HERO_SPEED).
 ## Меньше 1: героя не догоняет, его можно обогнать и перепрыгнуть
 @export var speed_ratio: float = 0.6
@@ -121,6 +128,6 @@ func _add_piece(piece: Node2D, velocity: Vector2, spin: float) -> void:
 	var side: float = signf(piece.global_position.x - global_position.x)
 	piece.reparent(self)
 	_pieces.append(piece)
-	var spread: float = randf_range(0.8, 1.2)
-	_piece_velocities.append(Vector2(velocity.x * side * spread, velocity.y * randf_range(0.9, 1.1)))
+	var spread: float = randf_range(PIECE_SPREAD_MIN, PIECE_SPREAD_MAX)
+	_piece_velocities.append(Vector2(velocity.x * side * spread, velocity.y * randf_range(PIECE_LIFT_MIN, PIECE_LIFT_MAX)))
 	_piece_spins.append(spin * side * spread)

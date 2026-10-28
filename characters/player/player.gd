@@ -2,8 +2,20 @@ class_name Player
 extends CharacterBody2D
 
 ## Сколько секунд пробежать, чтобы подсказка «бег» засчиталась
-
 const RUN_HINT_SECONDS: float = 0.5
+## Опора — пол, если нормаль смотрит вверх круче этого (y нормали меньше)
+const FLOOR_NORMAL_Y: float = -0.7
+## Наклон в полёте растёт со скоростью бега, но не больше, чем при такой её доле
+const MAX_AIR_TILT_RUN: float = 1.5
+## Конец бонуса «Омская птица»: крылья мигают с этим периодом, секунд
+## (видны первую половину), а с «меньше вспышек» тускнеют до этой прозрачности
+const WINGS_BLINK_PERIOD: float = 0.2
+const WINGS_FADED_ALPHA: float = 0.25
+## Неуязвимость после удара: мигание до прозрачности BLINK_ALPHA и обратно,
+## по BLINK_HALF_PERIOD секунд в каждую сторону; с «меньше вспышек» — просто полупрозрачен
+const BLINK_ALPHA: float = 0.3
+const BLINK_HALF_PERIOD: float = 0.1
+const INVULNERABLE_ALPHA: float = 0.5
 
 const DUST_SCENE: PackedScene = preload("res://objects/effects/dust.tscn")
 
@@ -38,6 +50,10 @@ const DUST_SCENE: PackedScene = preload("res://objects/effects/dust.tscn")
 @export var bonus_warning_time: float = 1.5
 ## Скорость взмахов крыльями при планировании
 @export var flap_speed: float = 18.0
+## Размах взмаха крыльями при планировании, градусов в каждую сторону
+@export var wing_flap_degrees: float = 30.0
+## Сложенные крылья (бонус есть, но не планируем), градусов
+@export var wing_folded_degrees: float = -70.0
 ## Во сколько раз быстрее бег с бонусом «Кофе»
 @export var coffee_speed_multiplier: float = 1.4
 
@@ -125,10 +141,10 @@ func _process(delta: float) -> void:
 	_wing_time += delta
 	var angle: float
 	if gliding:
-		angle = sin(_wing_time * flap_speed) * deg_to_rad(30.0)
+		angle = sin(_wing_time * flap_speed) * deg_to_rad(wing_flap_degrees)
 	else:
 		# Сложены вдоль тела
-		angle = deg_to_rad(-70.0)
+		angle = deg_to_rad(wing_folded_degrees)
 	# Левое крыло поворачиваем в одну сторону, правое — зеркально
 	_left_wing.rotation = angle
 	_right_wing.rotation = -angle
@@ -139,10 +155,10 @@ func _process(delta: float) -> void:
 	if time_left < bonus_warning_time:
 		if Settings.reduce_flashes:
 			# Без мигания: крылья плавно тускнеют к концу бонуса
-			wings.modulate.a = lerpf(0.25, 1.0, time_left / bonus_warning_time)
+			wings.modulate.a = lerpf(WINGS_FADED_ALPHA, 1.0, time_left / bonus_warning_time)
 		else:
-			# Бонус скоро кончится: мигаем раз в 0.2 секунды
-			wings.visible = fmod(_wing_time, 0.2) < 0.1
+			# Бонус скоро кончится: мигаем
+			wings.visible = fmod(_wing_time, WINGS_BLINK_PERIOD) < WINGS_BLINK_PERIOD / 2.0
 
 
 func _physics_process(delta: float) -> void:
@@ -259,11 +275,11 @@ func start_invulnerability() -> void:
 		return
 	_invulnerable = true
 	if Settings.reduce_flashes:
-		modulate.a = 0.5
+		modulate.a = INVULNERABLE_ALPHA
 		return
 	_blink_tween = create_tween().set_loops()
-	_blink_tween.tween_property(self, "modulate:a", 0.3, 0.1)
-	_blink_tween.tween_property(self, "modulate:a", 1.0, 0.1)
+	_blink_tween.tween_property(self, "modulate:a", BLINK_ALPHA, BLINK_HALF_PERIOD)
+	_blink_tween.tween_property(self, "modulate:a", 1.0, BLINK_HALF_PERIOD)
 
 
 ## Отскок вверх после прыжка на врага; с зажатым прыжком — выше
@@ -294,7 +310,7 @@ func _on_transport() -> bool:
 	for i in get_slide_collision_count():
 		var collision: KinematicCollision2D = get_slide_collision(i)
 		var collider: Object = collision.get_collider()
-		if collision.get_normal().y < -0.7 and collider is Node and collider.is_in_group("transport"):
+		if collision.get_normal().y < FLOOR_NORMAL_Y and collider is Node and collider.is_in_group("transport"):
 			return true
 	return false
 
@@ -340,7 +356,7 @@ func _animate(delta: float, fall_speed: float) -> void:
 			pose.stretch = glide_stretch
 		else:
 			pose.play(&"jump" if velocity.y < 0.0 else &"fall")
-			tilt_degrees = air_tilt_degrees * minf(run_amount, 1.5)
+			tilt_degrees = air_tilt_degrees * minf(run_amount, MAX_AIR_TILT_RUN)
 	elif run_amount > 0.0:
 		pose.play(&"run", run_amount)
 		tilt_degrees = run_tilt_degrees * run_amount

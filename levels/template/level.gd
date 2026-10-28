@@ -4,6 +4,9 @@ extends Node2D
 ## Сам считает границы камеры и высоту падения по нарисованной земле (Ground),
 ## поэтому подбирать их руками не нужно.
 
+## Высота экрана, если в настройках проекта её нет
+const DEFAULT_SCREEN_HEIGHT: float = 360.0
+
 ## Сколько неба оставить над самой высокой землёй, пикселей
 @export var sky_height: float = 128.0
 ## На сколько ниже земли герой должен упасть, чтобы потерять жизнь
@@ -43,7 +46,7 @@ func _ready() -> void:
 	camera.limit_right = int(bounds.end.x)
 	camera.limit_bottom = int(bounds.end.y)
 	# Если уровень ниже экрана — всё равно показываем экран целиком, а не пустоту под землёй
-	var screen_height: float = ProjectSettings.get_setting("display/window/size/viewport_height", 360)
+	var screen_height: float = ProjectSettings.get_setting("display/window/size/viewport_height", DEFAULT_SCREEN_HEIGHT)
 	camera.limit_top = int(minf(bounds.position.y - sky_height, bounds.end.y - screen_height))
 	player.fall_limit_y = bounds.end.y + fall_margin
 

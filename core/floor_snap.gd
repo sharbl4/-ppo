@@ -3,6 +3,9 @@ class_name FloorSnap
 ## Помощник: поставить объект ногами на землю под ним.
 ## Нужен голубю, самокату и туристу — их можно ставить в уровне чуть выше земли.
 
+## Сколько раз пускаем луч заново, пропуская героя на пути
+const MAX_ATTEMPTS: int = 3
+
 
 ## Луч вниз на distance пикселей, низ объекта ставим на точку попадания.
 ## half_height — половина высоты формы (точка объекта — середина формы).
@@ -16,7 +19,7 @@ static func snap(node: Node2D, half_height: float, distance: float) -> void:
 		from, from + Vector2(0, distance + half_height), 1)
 	var space: PhysicsDirectSpaceState2D = node.get_world_2d().direct_space_state
 	# Героя пропускаем: он тоже твёрдое тело
-	for attempt in 3:
+	for attempt: int in MAX_ATTEMPTS:
 		var hit: Dictionary = space.intersect_ray(query)
 		if hit.is_empty():
 			return
