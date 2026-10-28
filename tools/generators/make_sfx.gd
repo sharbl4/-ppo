@@ -52,6 +52,27 @@ const SOUNDS: Dictionary = {
 			"attack": 0.0, "decay": 0.05, "duty": 0.25, "volume": 0.35},
 	"new_record": {"wave": "square", "notes": [784.0, 988.0, 1175.0, 1568.0, 1568.0, 1568.0], "length": 0.6,
 			"attack": 0.0, "decay": 0.25, "duty": 0.25, "vibrato": 0.015, "vibrato_speed": 10.0, "volume": 0.45},
+	# Интерфейс (имена — UiTokens.SOUND_*): мягкие, короткие, не надоедают
+	"ui_focus": {"wave": "sine", "freq": 1500.0, "freq_end": 1600.0, "length": 0.03,
+			"attack": 0.0, "decay": 0.025, "volume": 0.18},
+	"ui_press": {"wave": "sine", "freq": 520.0, "freq_end": 880.0, "length": 0.07,
+			"attack": 0.0, "decay": 0.05, "volume": 0.4},
+	"ui_back": {"wave": "sine", "freq": 760.0, "freq_end": 430.0, "length": 0.08,
+			"attack": 0.0, "decay": 0.06, "volume": 0.38},
+	"ui_open": {"wave": "noise", "freq": 500.0, "freq_end": 2400.0, "length": 0.18,
+			"attack": 0.04, "decay": 0.12, "lowpass": 0.7, "volume": 0.25},
+	"ui_close": {"wave": "noise", "freq": 2200.0, "freq_end": 450.0, "length": 0.16,
+			"attack": 0.02, "decay": 0.12, "lowpass": 0.7, "volume": 0.25},
+	"ui_toggle": {"wave": "square", "notes": [660.0, 990.0], "length": 0.06,
+			"attack": 0.0, "decay": 0.04, "duty": 0.25, "lowpass": 0.4, "volume": 0.25},
+	"ui_tick": {"wave": "sine", "freq": 1800.0, "freq_end": 1800.0, "length": 0.018,
+			"attack": 0.0, "decay": 0.015, "volume": 0.2},
+	"ui_success": {"wave": "sine", "notes": [784.0, 1175.0], "length": 0.22,
+			"attack": 0.0, "decay": 0.12, "volume": 0.4},
+	"ui_error": {"wave": "saw", "freq": 220.0, "freq_end": 160.0, "length": 0.18,
+			"attack": 0.0, "decay": 0.1, "vibrato": 0.06, "vibrato_speed": 30.0, "lowpass": 0.5, "volume": 0.35},
+	"ui_purchase": {"wave": "square", "notes": [1047.0, 1319.0, 1568.0, 2093.0], "length": 0.34,
+			"attack": 0.0, "decay": 0.14, "duty": 0.25, "lowpass": 0.2, "volume": 0.35},
 }
 
 
