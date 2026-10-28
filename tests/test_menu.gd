@@ -194,46 +194,53 @@ func card_text(card: Node) -> String:
 	var texts: PackedStringArray = []
 	for label: Node in card.find_children("*", "Label", true, false):
 		texts.append(label.text)
-	return " | ".join(texts)
+	return " | ".join(texts).to_lower()
 
 
 func test_level_select() -> void:
 	print("Выбор уровня")
 	progress.records = {}
 	await open("res://ui/menus/level_select.tscn", "LevelSelect")
-	var cards: Node = current_scene.get_node("Margin/VBox/Scroll/Cards")
+	var carousel: Control = current_scene.get_node("%Carousel")
 	var list: Array = load("res://core/levels.gd").LIST
-	check(cards.get_child_count() == list.size(), "карточек столько же, сколько уровней (%d)" % list.size())
-	var first: Button = cards.get_child(0)
-	check(not first.disabled and "не пройден" in card_text(first), "песочница открыта, «не пройден»")
+	check(carousel.item_count() == list.size(), "карточек столько же, сколько уровней (%d)" % list.size())
+	var first: Control = carousel.get_item(0)
+	check(first.get_meta(&"playable") and "не пройден" in card_text(first), "песочница открыта, «не пройден»")
+	check(carousel.current == 0, "открылась на первом непройденном — песочнице")
 	var future_ok: bool = true
-	for i in range(1, cards.get_child_count()):
-		var card: Button = cards.get_child(i)
+	for i in range(1, carousel.item_count()):
+		var card: Control = carousel.get_item(i)
 		var exists: bool = ResourceLoader.exists(list[i]["path"])
-		if not exists and (not card.disabled or not "в разработке" in card_text(card)):
+		if not exists and (card.get_meta(&"playable") or not "в разработке" in card_text(card)):
 			future_ok = false
-	check(future_ok, "несделанные уровни — серые, «в разработке»")
-	check("Бонусный" in card_text(cards.get_child(cards.get_child_count() - 1)), "метро помечено бонусным")
+	check(future_ok, "несделанные уровни — не сыграть, «в разработке»")
+	check("бонус" in card_text(carousel.get_item(carousel.item_count() - 1)), "метро помечено бонусным")
+	carousel.select(carousel.item_count() - 1, false)
+	check(current_scene.get_node("%PlayButton").disabled, "на закрытой карточке «Играть» выключена")
+	carousel.select(0, false)
+	check(not current_scene.get_node("%PlayButton").disabled, "на открытой — включена")
 
 	# Отладочная клавиша U: «открыть все уровни» до выхода, повторно — выключить
 	var levels: GDScript = load("res://core/levels.gd")
-	var title: Label = current_scene.get_node("Margin/VBox/Header/Title")
+	var header: Control = current_scene.get_node("%Header")
 	await press_key(KEY_U)
-	check(levels.debug_unlock_all and "всё открыто" in title.text, "U — все уровни открыты (отладка)")
-	check(current_scene.get_node("Margin/VBox/Scroll/Cards").get_child_count() == list.size(),
+	check(levels.debug_unlock_all and "всё открыто" in header.title, "U — все уровни открыты (отладка)")
+	check(current_scene.get_node("%Carousel").item_count() == list.size(),
 			"карточки перестроены")
 	await press_key(KEY_U)
-	check(not levels.debug_unlock_all and not "всё открыто" in title.text, "U ещё раз — как было")
+	check(not levels.debug_unlock_all and not "всё открыто" in header.title, "U ещё раз — как было")
 
 	progress.records = {SANDBOX: {"time": 83.4, "score": 120}}
 	await open(MAIN_MENU, "MainMenu")
 	await open("res://ui/menus/level_select.tscn", "LevelSelect")
-	first = current_scene.get_node("Margin/VBox/Scroll/Cards").get_child(0)
-	var text: String = card_text(first)
+	carousel = current_scene.get_node("%Carousel")
+	check(carousel.current == 1, "песочница пройдена — открылась на следующем")
+	carousel.select(0, false)
+	var text: String = card_text(carousel.get_item(0))
 	check("01:23.4" in text and "120" in text, "на карточке рекорд: " + text)
 
-	first.pressed.emit()
-	check(await wait_scene("LevelSandbox", 2.0), "карточка запускает уровень")
+	current_scene.get_node("%PlayButton").pressed.emit()
+	check(await wait_scene("LevelSandbox", 2.0), "«Играть» запускает уровень")
 	for i in 30:
 		await physics_frame
 		if game_state.timer_running:
