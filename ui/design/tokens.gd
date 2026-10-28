@@ -162,6 +162,35 @@ const SHEET_FLING_SPEED: float = 600.0
 ## Тост: сколько висит, секунд
 const TOAST_TIME: float = 2.0
 
+# ---------- Экраны меню ----------
+
+## Живой фон меню: скорость слоёв (px/с) — дальние дома, ближние, облака
+const BACKGROUND_SPEED_FAR: float = 6.0
+const BACKGROUND_SPEED_NEAR: float = 14.0
+const BACKGROUND_SPEED_CLOUDS: float = 4.0
+## Фон: дома — полупрозрачный зелёный (дальние бледнее), высота земли, px
+const BACKGROUND_FAR_ALPHA: float = 0.16
+const BACKGROUND_NEAR_ALPHA: float = 0.26
+const BACKGROUND_GROUND: int = 14
+## Карусель уровней: карточка, промежуток между карточками, боковые — меньше и бледнее
+const CAROUSEL_CARD_WIDTH: int = 176
+const CAROUSEL_CARD_HEIGHT: int = 180
+const CAROUSEL_GAP: int = 16
+const CAROUSEL_SIDE_SCALE: float = 0.84
+const CAROUSEL_SIDE_ALPHA: float = 0.55
+## Сдвиг пальцем меньше этого — касание, а не листание, px
+const DRAG_THRESHOLD: int = 8
+## Листание: отпустили быстрее (px/с) — перелистнуть на соседнюю, даже если сдвиг мал
+const SWIPE_SPEED: float = 400.0
+## Карусель тянется за край не дальше этой доли шага (с сопротивлением)
+const CAROUSEL_OVERSCROLL: float = 0.33
+## Точки страниц под каруселью: диаметр и диаметр текущей
+const PAGE_DOT: int = 8
+const PAGE_DOT_CURRENT: int = 12
+## «Дыхание» главной кнопки «Играть»: масштаб на вдохе и период (вдох + выдох), секунд
+const PULSE_SCALE: float = 1.04
+const BREATHE_PERIOD: float = 2.4
+
 # ---------- Движение ----------
 
 ## Длительности, секунд. Быстро — отклик (наведение, нажатие)
@@ -195,6 +224,8 @@ const SPRING_DURATION: float = 0.45
 const HOVER_SCALE: float = 1.05
 const HOVER_LIFT: int = 2
 const PRESS_SCALE: float = 0.95
+## Элементы экрана появляются с этого масштаба и пружинят к 1 (UiMotion.pop_in)
+const APPEAR_SCALE: float = 0.8
 
 ## «Лесенка»: задержка между появлением соседних элементов списка, секунд
 const STAGGER: float = 0.04
