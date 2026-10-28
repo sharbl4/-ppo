@@ -16,7 +16,6 @@ var _track: StyleBoxFlat = StyleBoxFlat.new()
 
 
 func _init() -> void:
-	add_to_group(UiTokens.OWN_SOUND_GROUP)
 	toggle_mode = true
 	flat = true
 	focus_mode = Control.FOCUS_ALL

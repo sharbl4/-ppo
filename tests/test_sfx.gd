@@ -1,7 +1,8 @@
 extends SceneTree
 
 ## Тест звуков: у каждого звука есть файл, лимит одинаковых звуков, разброс высоты,
-## клик звучит и на паузе (а игровые звуки — нет), кнопки щёлкают сами, шины Music и SFX,
+## звуки интерфейса звучат и на паузе (а игровые — нет), у каждой кнопки в проекте свой
+## звук (нет простых Button без компонента), шины Music и SFX,
 ## громкость пишется в save.json и читается (старый и испорченный файл — по умолчанию),
 ## игровые события зовут свои звуки, музыка уровня играет и стоит на паузе. Запуск:
 ##   timeout 90 <godot> --headless --path . -s tests/test_sfx.gd [-- 1.6]
@@ -51,6 +52,7 @@ func run() -> void:
 	test_buses()
 	await test_limit_and_pitch()
 	await test_pause_and_buttons()
+	test_every_button_has_sound()
 	test_volume_save()
 	await test_game_events()
 	await test_level_music()
@@ -179,15 +181,51 @@ func test_pause_and_buttons() -> void:
 		game_sounds_stop = game_sounds_stop and not player.can_process()
 	check(game_sounds_stop, "игровые звуки на паузе замирают")
 	heard.clear()
-	var button: Button = Button.new()
+	var button: Button = load("res://ui/components/game_button.tscn").instantiate()
 	root.add_child(button)
 	button.pressed.emit()
 	await process_frame
-	check(heard == [&"click"] and sfx.ui_player.playing, "кнопка щёлкает сама, и на паузе тоже")
+	check(heard == [&"ui_press"] and sfx.ui_player.playing, "кнопка звучит сама, и на паузе тоже (%s)" % [heard])
 	button.queue_free()
 	paused = false
 	stop_all()
 	await process_frame
+
+
+## Общего щелчка нет, поэтому каждая кнопка в сценах — компонент со своим звуком
+## (у узла есть script = GameButton/IconButton/RoundButton…) или явно говорит,
+## откуда её звук (metadata/sound). В коде — никаких Button.new() и родни
+func test_every_button_has_sound() -> void:
+	print("У каждой кнопки свой звук")
+	var types: PackedStringArray = ["Button", "CheckBox", "CheckButton", "TextureButton",
+			"OptionButton", "LinkButton", "MenuButton"]
+	var silent: PackedStringArray = []
+	var regex: RegEx = RegEx.create_from_string("(?<![A-Za-z_])(%s)\\.new\\(\\)" % "|".join(types))
+	for path: String in project_files("res://"):
+		var text: String = FileAccess.get_file_as_string(path)
+		if path.ends_with(".tscn"):
+			for block: String in text.split("\n[node "):
+				var head: String = block.get_slice("\n", 0)
+				for type: String in types:
+					var has_sound: bool = "\nscript = " in block or "\nmetadata/sound = " in block
+					if ('type="%s"' % type) in head and not has_sound:
+						silent.append("%s: %s" % [path, head.get_slice("\"", 1)])
+		elif regex.search(text) != null:
+			silent.append(path)
+	check(silent.is_empty(), "простых кнопок без звука нет %s" % [silent])
+
+
+## Все .tscn и .gd проекта, кроме тестов, служебных папок и чужих аддонов
+func project_files(dir: String) -> PackedStringArray:
+	var result: PackedStringArray = []
+	for sub: String in DirAccess.get_directories_at(dir):
+		if sub.begins_with(".") or sub in ["tests", "addons"]:
+			continue
+		result.append_array(project_files(dir.path_join(sub)))
+	for file: String in DirAccess.get_files_at(dir):
+		if file.ends_with(".tscn") or file.ends_with(".gd"):
+			result.append(dir.path_join(file))
+	return result
 
 
 func test_volume_save() -> void:

@@ -319,8 +319,6 @@ const SOUND_PURCHASE: StringName = &"ui_purchase"
 const SOUND_COIN: StringName = &"token"
 ## Тик ползунка не чаще, чем раз в столько секунд
 const SLIDER_TICK_INTERVAL: float = 0.05
-## Группа кнопок, которые звучат сами (компоненты): общий щелчок Sfx их пропускает
-const OWN_SOUND_GROUP: StringName = &"ui_own_sound"
 ## Группа открытых окон поверх экрана (диалог, шторка): «Назад» закрывает верхнее
 const OVERLAY_GROUP: StringName = &"ui_overlay"
 ## Папка иконок (белые SVG; имя иконки — имя файла без .svg)
