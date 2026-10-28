@@ -23,6 +23,7 @@ Progress="*res://autoload/progress.gd"
 GameState="*res://autoload/game_state.gd"
 Sfx="*res://autoload/sfx.gd"
 UiRouter="*res://autoload/ui_router.gd"
+LevelEditorRuntime="*res://autoload/level_editor_runtime.gd"
 
 [debug]
 

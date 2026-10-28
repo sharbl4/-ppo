@@ -1,0 +1,132 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://ui/editor/editor_screen.gd" id="1_screen"]
+[ext_resource type="Theme" path="res://ui/theme/game_theme.tres" id="2_theme"]
+[ext_resource type="PackedScene" path="res://ui/components/menu_background.tscn" id="3_background"]
+[ext_resource type="PackedScene" path="res://ui/components/screen_header.tscn" id="4_header"]
+[ext_resource type="PackedScene" path="res://ui/editor/editor_canvas.tscn" id="5_canvas"]
+[ext_resource type="Script" path="res://ui/editor/editor_minimap.gd" id="6_minimap"]
+
+[node name="EditorScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_screen")
+
+[node name="Background" parent="." instance=ExtResource("3_background")]
+layout_mode = 1
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="Layout" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Header" parent="Margin/Layout" instance=ExtResource("4_header")]
+unique_name_in_owner = true
+layout_mode = 2
+title = "Редактор уровня"
+
+[node name="Toolbar" type="HBoxContainer" parent="Margin/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="WorkArea" type="HSplitContainer" parent="Margin/Layout"]
+layout_mode = 2
+size_flags_vertical = 3
+split_offset = -190
+collapsed = false
+
+[node name="CanvasFrame" type="PanelContainer" parent="Margin/Layout/WorkArea"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_type_variation = &"PanelCard"
+
+[node name="Canvas" parent="Margin/Layout/WorkArea/CanvasFrame" instance=ExtResource("5_canvas")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="SideScroll" type="ScrollContainer" parent="Margin/Layout/WorkArea"]
+custom_minimum_size = Vector2(184, 0)
+layout_mode = 2
+size_flags_horizontal = 1
+size_flags_vertical = 3
+
+[node name="Side" type="VBoxContainer" parent="Margin/Layout/WorkArea/SideScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="Status" type="Label" parent="Margin/Layout/WorkArea/SideScroll/Side"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"LabelBold"
+text = "Проверка уровня"
+autowrap_mode = 3
+
+[node name="IssueList" type="VBoxContainer" parent="Margin/Layout/WorkArea/SideScroll/Side"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Minimap" type="Control" parent="Margin/Layout/WorkArea/SideScroll/Side"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(128, 72)
+layout_mode = 2
+script = ExtResource("6_minimap")
+
+[node name="PropertiesTitle" type="Label" parent="Margin/Layout/WorkArea/SideScroll/Side"]
+layout_mode = 2
+theme_type_variation = &"LabelSubtitle"
+text = "Свойства"
+
+[node name="PropertyList" type="VBoxContainer" parent="Margin/Layout/WorkArea/SideScroll/Side"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Palette" type="VBoxContainer" parent="Margin/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="CategoriesScroll" type="ScrollContainer" parent="Margin/Layout/Palette"]
+layout_mode = 2
+horizontal_scroll_mode = 1
+vertical_scroll_mode = 0
+
+[node name="Categories" type="HBoxContainer" parent="Margin/Layout/Palette/CategoriesScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="ChoicesScroll" type="ScrollContainer" parent="Margin/Layout/Palette"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 1
+
+[node name="Choices" type="HFlowContainer" parent="Margin/Layout/Palette/ChoicesScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+
+[node name="AutoSaveTimer" type="Timer" parent="."]
+unique_name_in_owner = true
+wait_time = 0.8
+one_shot = true
