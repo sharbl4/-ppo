@@ -30,9 +30,6 @@ const JSON_INDENT: String = "\t"
 const VERSION_KEY: String = "version"
 ## Текущая версия формата
 const CURRENT_VERSION: int = 3
-## Временный файл (пишется целиком до замены основного) и запасная копия
-const TEMP_SUFFIX: String = ".tmp"
-const BACKUP_SUFFIX: String = ".bak"
 ## Версия 1 хранила уровни в папке levels/ без подпапок
 const OLD_LEVELS_DIR: String = "res://levels/"
 const SANDBOX_LEVEL: String = "level_sandbox.tscn"
@@ -72,7 +69,7 @@ func save() -> bool:
 	var text: String = JSON.stringify(data, JSON_INDENT)
 	if text == _written_text and FileAccess.file_exists(save_path):
 		return true
-	if not _write_atomic(text):
+	if not AtomicFile.write(save_path, text):
 		push_error("SaveStore: не удалось записать " + save_path)
 		return false
 	_written_text = text
@@ -91,49 +88,17 @@ func get_dictionary(key: String) -> Dictionary:
 ## Основного нет, а .tmp целый — запись прервалась перед самой заменой: берём .tmp
 func _read_with_backup() -> Dictionary:
 	_written_text = ""
-	if not FileAccess.file_exists(save_path):
-		var unfinished: Variant = _read_file(save_path + TEMP_SUFFIX)
-		return unfinished if unfinished is Dictionary else {}
-	var main: Variant = _read_file(save_path)
-	if main is Dictionary:
-		_written_text = FileAccess.get_file_as_string(save_path)
-		return main
-	var backup: Variant = _read_file(save_path + BACKUP_SUFFIX)
-	if backup is Dictionary:
-		push_error("SaveStore: " + save_path + " испорчен, прочитана запасная копия")
-		return backup
-	push_error("SaveStore: " + save_path + " и запасная копия испорчены, прогресс сброшен")
-	return {}
-
-
-## Прочитать JSON-файл. Словарь — если файл есть и он целый, иначе null.
-## JSON, а не ConfigFile: ConfigFile пишет ошибку в консоль на испорченном файле
-func _read_file(path: String) -> Variant:
-	if not FileAccess.file_exists(path):
-		return null
-	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return null
-	var json: JSON = JSON.new()
-	if json.parse(file.get_as_text()) != OK or not json.data is Dictionary:
-		return null
-	return json.data
-
-
-## Записать text в .tmp целиком, прежний файл — в .bak, затем .tmp на место основного.
-## Сбой до замены оставляет прежний файл нетронутым
-func _write_atomic(text: String) -> bool:
-	var temp_path: String = save_path + TEMP_SUFFIX
-	var file: FileAccess = FileAccess.open(temp_path, FileAccess.WRITE)
-	if file == null:
-		return false
-	file.store_string(text)
-	file.close()
-	if FileAccess.get_file_as_string(temp_path) != text:
-		return false
-	if _read_file(save_path) is Dictionary:
-		DirAccess.copy_absolute(save_path, save_path + BACKUP_SUFFIX)
-	return DirAccess.rename_absolute(temp_path, save_path) == OK
+	var result: Dictionary = AtomicFile.read_with_backup(save_path)
+	match result["source"]:
+		AtomicFile.Source.MAIN:
+			_written_text = FileAccess.get_file_as_string(save_path)
+		AtomicFile.Source.BACKUP:
+			push_error("SaveStore: " + save_path + " испорчен, прочитана запасная копия")
+		AtomicFile.Source.NONE:
+			if FileAccess.file_exists(save_path):
+				push_error("SaveStore: " + save_path + " и запасная копия испорчены, прогресс сброшен")
+			return {}
+	return result["data"]
 
 
 ## Довести данные до CURRENT_VERSION: миграции по очереди, от версии файла
