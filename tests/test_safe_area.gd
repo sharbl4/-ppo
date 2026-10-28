@@ -11,6 +11,7 @@ func _initialize() -> void:
 	test_landscape_notch(safe_area)
 	test_wide_viewport(safe_area)
 	test_invalid_rect(safe_area)
+	test_margin_offsets()
 	print("Итого провалов: ", failed)
 	quit(1 if failed > 0 else 0)
 
@@ -49,3 +50,20 @@ func test_invalid_rect(script: GDScript) -> void:
 	print("Fallback API дисплея")
 	check(script.insets_for_rect(Rect2i(2000, 2000, 0, 0), Rect2i(0, 0, 100, 100),
 			Vector2(640, 360)) == Vector4.ZERO, "пустой/непересекающийся rect безопасно даёт нули")
+
+
+func test_margin_offsets() -> void:
+	print("SafeAreaMargin сохраняет дизайн-отступы")
+	var margin: MarginContainer = MarginContainer.new()
+	margin.offset_left = 8.0
+	margin.offset_top = 4.0
+	margin.offset_right = -8.0
+	margin.offset_bottom = -4.0
+	var safe_margin: GDScript = load("res://ui/components/safe_area_margin.gd")
+	safe_margin.apply_insets(margin, Vector4(10, 20, 30, 40))
+	check(Vector4(margin.offset_left, margin.offset_top, margin.offset_right, margin.offset_bottom) \
+			== Vector4(18, 24, -38, -44), "safe insets добавлены к базовым offsets")
+	safe_margin.apply_insets(margin, Vector4(5, 10, 15, 20))
+	check(Vector4(margin.offset_left, margin.offset_top, margin.offset_right, margin.offset_bottom) \
+			== Vector4(13, 14, -23, -24), "повторное обновление не накапливает отступы")
+	margin.free()
