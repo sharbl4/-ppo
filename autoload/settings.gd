@@ -75,7 +75,7 @@ func _ready() -> void:
 ## Поменять настройку (ключ — как в SPECS) и сразу применить. На диск не пишет — для этого SaveStore.save()
 func set_value(key: String, value: Variant) -> void:
 	set(SPECS[key][0], _checked(key, value))
-	apply()
+	_apply()
 
 
 ## Текущее значение настройки по ключу из SPECS
@@ -93,15 +93,8 @@ func set_sfx_volume(value: float) -> void:
 	set_value("sfx", value)
 
 
-## Все настройки — по умолчанию (на диск не пишет)
-func reset_to_defaults() -> void:
-	for key: String in SPECS:
-		set(SPECS[key][0], SPECS[key][1])
-	apply()
-
-
 ## Применить все настройки: громкость, полный экран, яркость; экраны узнают по сигналу changed
-func apply() -> void:
+func _apply() -> void:
 	_apply_volumes()
 	_apply_fullscreen()
 	screen_filter.set_levels(brightness, contrast)
@@ -124,7 +117,7 @@ func _on_save_loaded() -> void:
 	var saved: Dictionary = SaveStore.get_dictionary(SAVE_KEY)
 	for key: String in SPECS:
 		set(SPECS[key][0], _checked(key, saved.get(key)))
-	apply()
+	_apply()
 
 
 ## Пишем настройки поверх старого раздела: незнакомые ключи не теряем

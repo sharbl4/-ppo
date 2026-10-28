@@ -12,50 +12,50 @@ extends Area2D
 @export var steam_speed: float = 3.0
 
 # Кофейня уже зажжена
-var active: bool = false
+var _active: bool = false
 var time: float = 0.0
 # Где пар стоит в сцене (от этой точки он поднимается)
-var steam_start_y: float = 0.0
+var _steam_start_y: float = 0.0
 
-@onready var sign_label: Label = $Sign/Label
+@onready var _sign_label: Label = $Sign/Label
 @onready var window: Polygon2D = $Window
 @onready var steam: Node2D = $Steam
-@onready var spawn_point: Marker2D = $SpawnPoint
+@onready var _spawn_point: Marker2D = $SpawnPoint
 
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
-	steam_start_y = steam.position.y
-	set_lit(false)
+	_steam_start_y = steam.position.y
+	_set_lit(false)
 
 
 ## Пар над чашкой поднимается и тает
 func _process(delta: float) -> void:
-	if not active:
+	if not _active:
 		return
 	time += delta
 	var phase: float = fmod(time * steam_speed, 1.0)
-	steam.position.y = steam_start_y - phase * 4.0
+	steam.position.y = _steam_start_y - phase * 4.0
 	steam.modulate.a = 1.0 - phase
 
 
 func _on_body_entered(body: Node2D) -> void:
-	if active:
+	if _active:
 		return
 	if body is Player:
-		active = true
-		set_lit(true)
+		_active = true
+		_set_lit(true)
 		Sfx.play(&"checkpoint")
 		Progress.mark_done(&"checkpoint")
-		GameState.set_checkpoint(spawn_point.global_position)
+		GameState.set_checkpoint(_spawn_point.global_position)
 
 
 ## Зажечь или погасить вывеску, окно и пар
-func set_lit(lit: bool) -> void:
+func _set_lit(lit: bool) -> void:
 	steam.visible = lit
 	if lit:
-		sign_label.modulate = Color(1, 1, 1, 1)
+		_sign_label.modulate = Color(1, 1, 1, 1)
 		window.color = lit_window_color
 	else:
-		sign_label.modulate = Color(0.5, 0.5, 0.5, 1)
+		_sign_label.modulate = Color(0.5, 0.5, 0.5, 1)
 		window.color = dark_window_color

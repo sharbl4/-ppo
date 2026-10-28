@@ -37,16 +37,16 @@ var start_x: float
 # Уже встал на землю (это делается один раз, в первом физическом кадре)
 var snapped_to_floor: bool = false
 # Сколько секунд до следующего фото и сколько ещё горит вспышка
-var photo_timer: float = 0.0
-var flash_timer: float = 0.0
+var _photo_timer: float = 0.0
+var _flash_timer: float = 0.0
 # Фаза переминания с ноги на ногу
-var sway_phase: float = 0.0
+var _sway_phase: float = 0.0
 
 @onready var body: Node2D = $Body
 @onready var flash: Node2D = $Body/Pose/Flash
 @onready var pose: Pose = $Body/Pose
-@onready var left_leg: Node2D = $Body/Pose/Placeholder/LeftLeg
-@onready var right_leg: Node2D = $Body/Pose/Placeholder/RightLeg
+@onready var _left_leg: Node2D = $Body/Pose/Placeholder/LeftLeg
+@onready var _right_leg: Node2D = $Body/Pose/Placeholder/RightLeg
 
 
 func _ready() -> void:
@@ -54,7 +54,7 @@ func _ready() -> void:
 	speed = speed_ratio * Tempo.HERO_SPEED
 	direction = [-1.0, 1.0].pick_random()
 	body.scale.x = direction
-	photo_timer = randf_range(photo_interval_min, photo_interval_max)
+	_photo_timer = randf_range(photo_interval_min, photo_interval_max)
 	flash.visible = false
 
 
@@ -64,14 +64,14 @@ func _physics_process(delta: float) -> void:
 		FloorSnap.snap(self, $CollisionShape2D.shape.size.y / 2.0, floor_snap_distance)
 
 	# Пока горит вспышка — стоим на месте
-	if flash_timer > 0.0:
-		flash_timer -= delta
-		if flash_timer <= 0.0:
+	if _flash_timer > 0.0:
+		_flash_timer -= delta
+		if _flash_timer <= 0.0:
 			flash.visible = false
 		return
 
-	photo_timer -= delta
-	if photo_timer <= 0.0:
+	_photo_timer -= delta
+	if _photo_timer <= 0.0:
 		take_photo()
 		return
 
@@ -81,18 +81,18 @@ func _physics_process(delta: float) -> void:
 
 ## Переминается с ноги на ногу: качается и по очереди приподнимает ноги
 func _process(delta: float) -> void:
-	var walking: bool = patrol_distance > 0.0 and flash_timer <= 0.0
-	if flash_timer > 0.0:
+	var walking: bool = patrol_distance > 0.0 and _flash_timer <= 0.0
+	if _flash_timer > 0.0:
 		pose.play(&"photo")
 	elif walking:
 		pose.play(&"walk")
 	else:
 		pose.play(&"idle")
-	sway_phase += delta * (walk_sway_speed if walking else idle_sway_speed)
-	var sway: float = sin(sway_phase)
+	_sway_phase += delta * (walk_sway_speed if walking else idle_sway_speed)
+	var sway: float = sin(_sway_phase)
 	pose.tilt = deg_to_rad(sway_degrees) * sway
-	left_leg.position.y = -maxf(sway, 0.0) * step_height
-	right_leg.position.y = -maxf(-sway, 0.0) * step_height
+	_left_leg.position.y = -maxf(sway, 0.0) * step_height
+	_right_leg.position.y = -maxf(-sway, 0.0) * step_height
 
 
 ## Шаг туда-обратно в пределах patrol_distance
@@ -115,6 +115,6 @@ func turn_around() -> void:
 ## С настройкой «меньше вспышек» фотографирует без вспышки
 func take_photo() -> void:
 	flash.visible = not Settings.reduce_flashes
-	flash_timer = flash_time
+	_flash_timer = flash_time
 	pose.squash(Vector2(1.08, 0.92))
-	photo_timer = randf_range(photo_interval_min, photo_interval_max)
+	_photo_timer = randf_range(photo_interval_min, photo_interval_max)

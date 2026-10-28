@@ -71,7 +71,7 @@ var timer_running: bool = false
 ## Стоим на паузе (экран паузы открыт). Проигрыш — это не пауза
 var paused_by_player: bool = false
 ## За эту попытку крутили отладочную скорость (game_speed или бег не по умолчанию)
-var debug_tuned: bool = false
+var _debug_tuned: bool = false
 ## Активные бонусы: имя бонуса -> сколько секунд ещё осталось (игровых)
 var bonuses: Dictionary[StringName, float] = {}
 ## Скорость игры: 1.0 — по часам, 1.2 — на 20% быстрее. Уровень (level.gd) ставит её
@@ -90,7 +90,7 @@ func _physics_process(delta: float) -> void:
 		level_time += delta / Engine.time_scale
 		if not is_equal_approx(game_speed, DEFAULT_GAME_SPEED) \
 				or not is_equal_approx(run_speed_multiplier, 1.0):
-			debug_tuned = true
+			_debug_tuned = true
 	# keys() — копия, поэтому удалять из словаря внутри цикла можно
 	for id: StringName in bonuses.keys():
 		bonuses[id] -= delta
@@ -118,7 +118,7 @@ func finish_level(level_path: String) -> void:
 	Progress.add_to_wallet(level_tokens)
 	last_level_time = level_time
 	last_level_score = score - level_start_score
-	last_debug_tuned = debug_tuned
+	last_debug_tuned = _debug_tuned
 	last_level_path = level_path
 	run_time += level_time
 	_update_record(level_path)
@@ -129,7 +129,7 @@ func finish_level(level_path: String) -> void:
 ## Таймер с нуля: новый запуск уровня или «Заново» (сцена уровня загружается снова)
 func start_timer() -> void:
 	level_time = 0.0
-	debug_tuned = false
+	_debug_tuned = false
 	timer_running = true
 
 
@@ -175,14 +175,14 @@ func lose_life() -> void:
 		Input.vibrate_handheld(VIBRATION_MS)
 	life_lost.emit()
 	if lives <= 0:
-		release_actions()
+		_release_actions()
 		get_tree().paused = true
 		# Счёт пока не откатываем — его покажет экран проигрыша
 		game_over.emit()
 
 
 ## Отпустить кнопки движения: на паузе отпускание не дойдёт, и движение залипнет
-func release_actions() -> void:
+func _release_actions() -> void:
 	for action: StringName in MOVE_ACTIONS:
 		Input.action_release(action)
 
@@ -197,7 +197,7 @@ func can_pause() -> bool:
 func pause_game() -> void:
 	if not can_pause():
 		return
-	release_actions()
+	_release_actions()
 	get_tree().paused = true
 	paused_by_player = true
 	game_paused.emit()
@@ -315,7 +315,7 @@ func set_level_tokens(value: int) -> void:
 func _update_record(level_path: String) -> void:
 	last_new_time_record = false
 	last_new_score_record = false
-	if debug_tuned:
+	if _debug_tuned:
 		return
 	var beaten: Dictionary = Progress.update_record(level_path, last_level_time, last_level_score)
 	last_new_time_record = beaten["time"]

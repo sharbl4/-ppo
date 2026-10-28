@@ -23,7 +23,7 @@ const VARIED: Array[StringName] = [&"jump", &"step", &"token", &"land", &"stomp"
 const UI_SOUNDS: Array[StringName] = [&"click"]
 
 # Загруженные звуки: имя -> AudioStream (null — файла нет, предупредили один раз)
-var streams: Dictionary = {}
+var _streams: Dictionary = {}
 var players: Array[AudioStreamPlayer] = []
 # Какой звук у какого плеера: плеер -> имя
 var player_ids: Dictionary = {}
@@ -51,7 +51,7 @@ func _exit_tree() -> void:
 		player.stream = null
 	ui_player.stop()
 	ui_player.stream = null
-	streams.clear()
+	_streams.clear()
 
 
 ## Сыграть звук по имени
@@ -65,7 +65,7 @@ func play(id: StringName) -> void:
 		played.emit(id)
 		return
 
-	var player: AudioStreamPlayer = pick_player(id)
+	var player: AudioStreamPlayer = _pick_player(id)
 	player.stream = stream
 	player.pitch_scale = 1.0
 	if id in VARIED:
@@ -77,7 +77,7 @@ func play(id: StringName) -> void:
 
 ## Какой плеер взять: одинаковых уже MAX_SAME — самый давний из них,
 ## иначе свободный, а если свободных нет — самый давний вообще
-func pick_player(id: StringName) -> AudioStreamPlayer:
+func _pick_player(id: StringName) -> AudioStreamPlayer:
 	var same: Array[AudioStreamPlayer] = []
 	var free: AudioStreamPlayer = null
 	for player: AudioStreamPlayer in players:
@@ -87,14 +87,14 @@ func pick_player(id: StringName) -> AudioStreamPlayer:
 		elif free == null:
 			free = player
 	if same.size() >= MAX_SAME:
-		return oldest(same)
+		return _oldest(same)
 	if free != null:
 		return free
-	return oldest(players)
+	return _oldest(players)
 
 
 ## Плеер, который играет дольше всех
-func oldest(list: Array[AudioStreamPlayer]) -> AudioStreamPlayer:
+func _oldest(list: Array[AudioStreamPlayer]) -> AudioStreamPlayer:
 	var result: AudioStreamPlayer = list[0]
 	for player: AudioStreamPlayer in list:
 		if player.get_playback_position() > result.get_playback_position():
@@ -115,8 +115,8 @@ func count_playing(id: StringName) -> int:
 
 ## Звук по имени: .wav, иначе .ogg. Нет файла — предупреждение один раз
 func get_stream(id: StringName) -> AudioStream:
-	if streams.has(id):
-		return streams[id]
+	if _streams.has(id):
+		return _streams[id]
 	var stream: AudioStream = null
 	for extension: String in ["wav", "ogg"]:
 		var path: String = SFX_DIR + id + "." + extension
@@ -125,7 +125,7 @@ func get_stream(id: StringName) -> AudioStream:
 			break
 	if stream == null:
 		push_warning("Нет звука «%s» в %s" % [id, SFX_DIR])
-	streams[id] = stream
+	_streams[id] = stream
 	return stream
 
 

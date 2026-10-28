@@ -48,17 +48,17 @@ var time: float = 0.0
 var closed: bool = false
 var width: float = TILE
 # 0 — Степаныч высунут, 1 — нырнул целиком (только картинка, крышка закрывается сразу)
-var hide_amount: float = 0.0
+var _hide_amount: float = 0.0
 # Время для рук и головы
-var anim_time: float = 0.0
+var _anim_time: float = 0.0
 
-@onready var shaft: Polygon2D = $Shaft
-@onready var lid_shape: CollisionShape2D = $Lid/CollisionShape2D
-@onready var detector: Area2D = $Detector
-@onready var detector_shape: CollisionShape2D = $Detector/CollisionShape2D
+@onready var _shaft: Polygon2D = $Shaft
+@onready var _lid_shape: CollisionShape2D = $Lid/CollisionShape2D
+@onready var _detector: Area2D = $Detector
+@onready var _detector_shape: CollisionShape2D = $Detector/CollisionShape2D
 @onready var stepanych: Node2D = $Stepanych
-@onready var left_hand: Node2D = $Stepanych/LeftHand
-@onready var right_hand: Node2D = $Stepanych/RightHand
+@onready var _left_hand: Node2D = $Stepanych/LeftHand
+@onready var _right_hand: Node2D = $Stepanych/RightHand
 @onready var pose: Pose = $Stepanych/Pose
 @onready var head: Node2D = $Stepanych/Pose/Placeholder/Head
 
@@ -66,41 +66,41 @@ var anim_time: float = 0.0
 func _ready() -> void:
 	width = width_tiles * TILE
 	# Крышка и датчик — ровно дыра. Форма у каждого люка своя (local to scene)
-	lid_shape.shape.size = Vector2(width, TILE)
-	lid_shape.position = Vector2(width / 2.0, TILE / 2.0)
-	detector_shape.position = lid_shape.position
-	shaft.polygon = PackedVector2Array([
+	_lid_shape.shape.size = Vector2(width, TILE)
+	_lid_shape.position = Vector2(width / 2.0, TILE / 2.0)
+	_detector_shape.position = _lid_shape.position
+	_shaft.polygon = PackedVector2Array([
 		Vector2(0, 0), Vector2(width, 0), Vector2(width, shaft_depth), Vector2(0, shaft_depth)])
 	# Степаныч посередине, руками держится за края
 	stepanych.position.x = width / 2.0
-	left_hand.position.x = -width / 2.0
-	right_hand.position.x = width / 2.0
+	_left_hand.position.x = -width / 2.0
+	_right_hand.position.x = width / 2.0
 	time = phase_offset
-	set_closed(time_says_closed())
-	hide_amount = 0.0 if closed else 1.0
+	_set_closed(_time_says_closed())
+	_hide_amount = 0.0 if closed else 1.0
 
 
 func _physics_process(delta: float) -> void:
 	time = fmod(time + delta, up_time + down_time)
-	var want_closed: bool = time_says_closed()
+	var want_closed: bool = _time_says_closed()
 	if want_closed and not closed:
 		# Пока герой внутри дыры, не закрываем: иначе крышка его вытолкнет или зажмёт
 		if not player_inside():
-			set_closed(true)
+			_set_closed(true)
 			# Вылез — «Хм!». Только если люк на экране, иначе дальние люки шумят
-			if is_on_screen():
+			if _is_on_screen():
 				Sfx.play(&"stepanych")
 	elif not want_closed and closed:
-		set_closed(false)
+		_set_closed(false)
 
 
 ## Степаныч живой: перебирает руками, оглядывается, перед уходом трясётся
 ## всё сильнее, ныряет в люк и выныривает. Это только картинка
 func _process(delta: float) -> void:
-	anim_time += delta
-	hide_amount = move_toward(hide_amount, 0.0 if closed else 1.0, delta / pop_time)
-	stepanych.visible = hide_amount < 1.0
-	stepanych.position = Vector2(width / 2.0, hide_amount * hide_depth)
+	_anim_time += delta
+	_hide_amount = move_toward(_hide_amount, 0.0 if closed else 1.0, delta / pop_time)
+	stepanych.visible = _hide_amount < 1.0
+	stepanych.position = Vector2(width / 2.0, _hide_amount * hide_depth)
 
 	# Руки по очереди приподнимаются, голова поворачивается то влево, то вправо
 	var hand_wave: float = hand_wave_height
@@ -109,39 +109,39 @@ func _process(delta: float) -> void:
 		# Скоро спрячется — трясётся, к концу дрожи сильнее
 		var progress: float = clampf((time - (up_time - warn_time)) / warn_time, 0.0, 1.0)
 		var amount: float = shake_amount * lerpf(1.0, shake_growth, progress)
-		stepanych.position.x += sin(anim_time * shake_speed) * amount
-		stepanych.position.y += cos(anim_time * shake_speed * 1.3) * amount * 0.5
+		stepanych.position.x += sin(_anim_time * shake_speed) * amount
+		stepanych.position.y += cos(_anim_time * shake_speed * 1.3) * amount * 0.5
 		hand_wave *= 1.5
 		pose.play(&"shake")
 	elif closed:
 		pose.play(&"out")
 	else:
 		pose.play(&"hide")
-	left_hand.position.y = -absf(sin(anim_time * hand_speed)) * hand_wave
-	right_hand.position.y = -absf(cos(anim_time * hand_speed)) * hand_wave
-	head.position.x = sin(anim_time * head_speed) * head_look_distance
+	_left_hand.position.y = -absf(sin(_anim_time * hand_speed)) * hand_wave
+	_right_hand.position.y = -absf(cos(_anim_time * hand_speed)) * hand_wave
+	head.position.x = sin(_anim_time * head_speed) * head_look_distance
 
 
 ## Люк виден на экране (с камерой)
-func is_on_screen() -> bool:
+func _is_on_screen() -> bool:
 	var screen: Rect2 = get_viewport().get_canvas_transform().affine_inverse() * get_viewport().get_visible_rect()
 	return screen.intersects(Rect2(global_position, Vector2(width, TILE * 2.0)))
 
 
 ## По времени цикла люк должен быть закрыт
-func time_says_closed() -> bool:
+func _time_says_closed() -> bool:
 	return fmod(time, up_time + down_time) < up_time
 
 
 ## Герой касается дыры (там, где встанет крышка)
 func player_inside() -> bool:
-	for body: Node2D in detector.get_overlapping_bodies():
+	for body: Node2D in _detector.get_overlapping_bodies():
 		if body is Player:
 			return true
 	return false
 
 
 ## Закрыть или открыть люк: коллизия крышки и Степаныч
-func set_closed(value: bool) -> void:
+func _set_closed(value: bool) -> void:
 	closed = value
-	lid_shape.disabled = not value
+	_lid_shape.disabled = not value

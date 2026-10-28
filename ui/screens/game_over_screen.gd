@@ -7,7 +7,7 @@ extends CanvasLayer
 @export_file("*.tscn") var main_menu: String = "res://ui/menus/main_menu.tscn"
 
 @onready var score_label: Label = $Root/Center/VBox/Stats/ScoreLabel
-@onready var lost_tokens_label: Label = $Root/Center/VBox/Stats/LostTokensLabel
+@onready var _lost_tokens_label: Label = $Root/Center/VBox/Stats/LostTokensLabel
 @onready var restart_button: Button = $Root/Center/VBox/Buttons/RestartButton
 @onready var menu_button: Button = $Root/Center/VBox/Buttons/MenuButton
 
@@ -30,8 +30,8 @@ func _on_game_over() -> void:
 	# Счёт ещё не откачен: показываем, сколько набрано за попытку
 	score_label.text = "Счёт: %d" % GameState.score
 	# Жетоны за попытку сгорят при перезапуске. Нет жетонов — строку прячем
-	lost_tokens_label.text = "Потеряно жетонов: %d" % GameState.level_tokens
-	lost_tokens_label.visible = GameState.level_tokens > 0
+	_lost_tokens_label.text = "Потеряно жетонов: %d" % GameState.level_tokens
+	_lost_tokens_label.visible = GameState.level_tokens > 0
 	visible = true
 
 

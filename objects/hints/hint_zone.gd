@@ -52,7 +52,7 @@ const PASS_ACTIONS: Array[StringName] = [&"manhole"]
 # Герой в зоне
 var player_inside: bool = false
 # Действие сделано, пока герой был здесь: зона молчит до перезапуска уровня
-var done_here: bool = false
+var _done_here: bool = false
 
 
 func _ready() -> void:
@@ -70,41 +70,41 @@ func _ready() -> void:
 
 
 ## Текст подсказки (свой или готовый)
-func get_text() -> String:
+func _get_text() -> String:
 	if text != "":
 		return text
 	return PRESETS[preset][0]
 
 
 ## Значок (свой или готовый)
-func get_icon() -> Icon:
+func _get_icon() -> Icon:
 	if icon != Icon.AUTO:
 		return icon
 	return PRESETS[preset][1]
 
 
 ## Действие (своё или готовое). Пусто — нет действия
-func get_action() -> StringName:
+func _get_action() -> StringName:
 	if action != &"":
 		return action
 	return PRESETS[preset][2]
 
 
 ## Показывать ли сейчас: герой здесь, подсказки включены, действие ещё не сделано
-func should_show() -> bool:
-	if not player_inside or done_here or not Settings.show_hints:
+func _should_show() -> bool:
+	if not player_inside or _done_here or not Settings.show_hints:
 		return false
-	var hint_action: StringName = get_action()
+	var hint_action: StringName = _get_action()
 	return hint_action == &"" or not Progress.is_done(hint_action)
 
 
-## Показать или спрятать плашку по should_show()
+## Показать или спрятать плашку по _should_show()
 func update_hint() -> void:
 	var panel: Node = get_tree().get_first_node_in_group("hint_panel")
 	if panel == null:
 		return
-	if should_show():
-		panel.show_hint(self, get_text(), get_icon())
+	if _should_show():
+		panel.show_hint(self, _get_text(), _get_icon())
 	else:
 		panel.hide_hint(self)
 
@@ -119,14 +119,14 @@ func _on_body_exited(body: Node2D) -> void:
 	if not body is Player:
 		return
 	player_inside = false
-	var hint_action: StringName = get_action()
+	var hint_action: StringName = _get_action()
 	if hint_action in PASS_ACTIONS and body.global_position.x > global_position.x + size.x:
 		Progress.mark_done(hint_action)
 	update_hint()
 
 
 func _on_hint_done(done_action: StringName) -> void:
-	if done_action == get_action():
+	if done_action == _get_action():
 		if player_inside:
-			done_here = true
+			_done_here = true
 		update_hint()

@@ -17,15 +17,15 @@ const UNDER_GROUND: float = 64.0
 @export var texture: Texture2D:
 	set(value):
 		texture = value
-		update_picture()
+		_update_picture()
 
 
 func _ready() -> void:
-	update_picture()
+	_update_picture()
 
 
 ## Показать картинку (или заглушку) и повторять её по её ширине
-func update_picture() -> void:
+func _update_picture() -> void:
 	if not is_node_ready():
 		return
 	var picture: Sprite2D = $Picture

@@ -18,45 +18,45 @@ func _ready() -> void:
 	if not OS.is_debug_build():
 		queue_free()
 		return
-	add_key_action(&"debug_speed_down", KEY_BRACKETLEFT)
-	add_key_action(&"debug_speed_up", KEY_BRACKETRIGHT)
-	add_key_action(&"debug_run_down", KEY_SEMICOLON)
-	add_key_action(&"debug_run_up", KEY_APOSTROPHE)
-	show_speed()
+	_add_key_action(&"debug_speed_down", KEY_BRACKETLEFT)
+	_add_key_action(&"debug_speed_up", KEY_BRACKETRIGHT)
+	_add_key_action(&"debug_run_down", KEY_SEMICOLON)
+	_add_key_action(&"debug_run_up", KEY_APOSTROPHE)
+	_show_speed()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("debug_speed_up"):
-		change_speed(STEP)
+		_change_speed(STEP)
 	elif event.is_action_pressed("debug_speed_down"):
-		change_speed(-STEP)
+		_change_speed(-STEP)
 	elif event.is_action_pressed("debug_run_up"):
-		change_run(STEP)
+		_change_run(STEP)
 	elif event.is_action_pressed("debug_run_down"):
-		change_run(-STEP)
+		_change_run(-STEP)
 
 
 ## Новая скорость сразу действует и держится до выхода в меню (GameState.go_to_scene)
-func change_speed(step: float) -> void:
+func _change_speed(step: float) -> void:
 	GameState.game_speed = clampf(snappedf(GameState.game_speed + step, STEP), MIN_SPEED, MAX_SPEED)
 	Engine.time_scale = GameState.game_speed
-	show_speed()
+	_show_speed()
 
 
 ## Множитель бега: герой берёт его каждый кадр, так что действует сразу
-func change_run(step: float) -> void:
+func _change_run(step: float) -> void:
 	GameState.run_speed_multiplier = clampf(
 			snappedf(GameState.run_speed_multiplier + step, STEP), MIN_RUN, MAX_RUN)
-	show_speed()
+	_show_speed()
 
 
-func show_speed() -> void:
+func _show_speed() -> void:
 	text = "скорость ×%.1f  [ ]\nбег ×%.1f  ; '" \
 			% [GameState.game_speed, GameState.run_speed_multiplier]
 
 
 ## Действие с одной клавишей (если его ещё нет)
-func add_key_action(action: StringName, key: Key) -> void:
+func _add_key_action(action: StringName, key: Key) -> void:
 	if InputMap.has_action(action):
 		return
 	InputMap.add_action(action)

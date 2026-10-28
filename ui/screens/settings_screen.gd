@@ -4,7 +4,7 @@ extends MenuScreen
 # Открываются из главного меню (как сцена) и из паузы (поверх неё, overlay).
 # Всё применяется сразу (Settings.set_value), на диск пишется, когда ползунок
 # отпустили, флажок переключили или экран закрыли.
-# Строки собираются в коде: новая настройка — строка в build_tabs().
+# Строки собираются в коде: новая настройка — строка в _build_tabs().
 
 const GREY: Color = Color(0.7, 0.74, 0.82)
 
@@ -15,49 +15,49 @@ var changed: bool = false
 
 @onready var tabs: TabContainer = $Margin/VBox/Tabs
 # Строка «жетонов столько-то, пройдено столько-то» на вкладке «Данные»
-var progress_label: Label
+var _progress_label: Label
 
 
 func _ready() -> void:
-	build_tabs()
+	_build_tabs()
 
 
 func _exit_tree() -> void:
-	save_if_changed()
+	_save_if_changed()
 	super()
 
 
-func build_tabs() -> void:
-	var sound: VBoxContainer = add_tab("Звук")
-	add_slider(sound, "master", "Общая громкость")
-	add_slider(sound, "music", "Музыка")
-	add_slider(sound, "sfx", "Звуки")
-	add_toggle(sound, "mute", "Без звука")
+func _build_tabs() -> void:
+	var sound: VBoxContainer = _add_tab("Звук")
+	_add_slider(sound, "master", "Общая громкость")
+	_add_slider(sound, "music", "Музыка")
+	_add_slider(sound, "sfx", "Звуки")
+	_add_toggle(sound, "mute", "Без звука")
 
-	var screen: VBoxContainer = add_tab("Экран")
-	add_slider(screen, "brightness", "Яркость")
-	add_slider(screen, "contrast", "Контраст")
+	var screen: VBoxContainer = _add_tab("Экран")
+	_add_slider(screen, "brightness", "Яркость")
+	_add_slider(screen, "contrast", "Контраст")
 	if Settings.can_fullscreen():
-		add_toggle(screen, "fullscreen", "Полный экран")
+		_add_toggle(screen, "fullscreen", "Полный экран")
 
-	var controls_tab: VBoxContainer = add_tab("Управление")
-	add_slider(controls_tab, "touch_scale", "Размер кнопок")
-	add_slider(controls_tab, "touch_opacity", "Непрозрачность")
-	add_toggle(controls_tab, "left_handed", "Для левши (прыжок слева)")
+	var controls_tab: VBoxContainer = _add_tab("Управление")
+	_add_slider(controls_tab, "touch_scale", "Размер кнопок")
+	_add_slider(controls_tab, "touch_opacity", "Непрозрачность")
+	_add_toggle(controls_tab, "left_handed", "Для левши (прыжок слева)")
 	if Settings.can_vibrate():
-		add_toggle(controls_tab, "vibration", "Вибрация при уроне")
+		_add_toggle(controls_tab, "vibration", "Вибрация при уроне")
 
-	var game: VBoxContainer = add_tab("Игра")
-	add_toggle(game, "show_timer", "Показывать таймер")
-	add_toggle(game, "show_hints", "Показывать подсказки")
-	add_note(game, "Подсказка видна, пока ни разу не сделаешь то, чему она учит.")
+	var game: VBoxContainer = _add_tab("Игра")
+	_add_toggle(game, "show_timer", "Показывать таймер")
+	_add_toggle(game, "show_hints", "Показывать подсказки")
+	_add_note(game, "Подсказка видна, пока ни разу не сделаешь то, чему она учит.")
 
-	var access: VBoxContainer = add_tab("Доступность")
-	add_toggle(access, "reduce_flashes", "Меньше вспышек")
-	add_note(access, "Турист снимает без вспышки, ничего не мигает: неуязвимый герой полупрозрачный, крылья к концу бонуса плавно тускнеют.")
+	var access: VBoxContainer = _add_tab("Доступность")
+	_add_toggle(access, "reduce_flashes", "Меньше вспышек")
+	_add_note(access, "Турист снимает без вспышки, ничего не мигает: неуязвимый герой полупрозрачный, крылья к концу бонуса плавно тускнеют.")
 
-	var data: VBoxContainer = add_tab("Данные")
-	progress_label = add_note(data, "")
+	var data: VBoxContainer = _add_tab("Данные")
+	_progress_label = _add_note(data, "")
 	var reset_button: Button = Button.new()
 	reset_button.name = "ResetButton"
 	reset_button.text = "Сбросить прогресс"
@@ -65,7 +65,7 @@ func build_tabs() -> void:
 	reset_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	reset_button.pressed.connect(_on_reset_pressed)
 	data.add_child(reset_button)
-	add_note(data, "Сотрёт рекорды, жетоны, покупки и пройденные подсказки. Настройки останутся.")
+	_add_note(data, "Сотрёт рекорды, жетоны, покупки и пройденные подсказки. Настройки останутся.")
 	var hints_button: Button = Button.new()
 	hints_button.name = "HintsAgainButton"
 	hints_button.text = "Показать подсказки заново"
@@ -73,12 +73,12 @@ func build_tabs() -> void:
 	hints_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	hints_button.pressed.connect(_on_hints_again_pressed)
 	data.add_child(hints_button)
-	add_note(data, "Подсказки снова появятся, даже если ты уже всё умеешь. Остальное не сотрётся.")
-	update_progress_label()
+	_add_note(data, "Подсказки снова появятся, даже если ты уже всё умеешь. Остальное не сотрётся.")
+	_update_progress_label()
 
 
 ## Вкладка: прокрутка со столбиком строк. Имя узла — название вкладки
-func add_tab(title: String) -> VBoxContainer:
+func _add_tab(title: String) -> VBoxContainer:
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.name = title
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -91,7 +91,7 @@ func add_tab(title: String) -> VBoxContainer:
 
 
 ## Ползунок в процентах: подпись, ползунок, значение
-func add_slider(rows: VBoxContainer, key: String, text: String) -> void:
+func _add_slider(rows: VBoxContainer, key: String, text: String) -> void:
 	var info: Array = Settings.SPECS[key]
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
@@ -121,7 +121,7 @@ func add_slider(rows: VBoxContainer, key: String, text: String) -> void:
 
 
 ## Флажок вкл/выкл
-func add_toggle(rows: VBoxContainer, key: String, text: String) -> void:
+func _add_toggle(rows: VBoxContainer, key: String, text: String) -> void:
 	var toggle: CheckButton = CheckButton.new()
 	toggle.name = key
 	toggle.text = text
@@ -134,7 +134,7 @@ func add_toggle(rows: VBoxContainer, key: String, text: String) -> void:
 
 
 ## Пояснение мелким серым шрифтом
-func add_note(rows: VBoxContainer, text: String) -> Label:
+func _add_note(rows: VBoxContainer, text: String) -> Label:
 	var label: Label = Label.new()
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -155,16 +155,16 @@ func _on_slider_changed(value: float, key: String, value_label: Label) -> void:
 
 ## Отпустили ползунок — записываем
 func _on_slider_released(_value_changed: bool) -> void:
-	save_if_changed()
+	_save_if_changed()
 
 
 func _on_toggled(on: bool, key: String) -> void:
 	Settings.set_value(key, on)
 	changed = true
-	save_if_changed()
+	_save_if_changed()
 
 
-func save_if_changed() -> void:
+func _save_if_changed() -> void:
 	if changed:
 		changed = false
 		SaveStore.save()
@@ -180,8 +180,8 @@ func _on_reset_pressed() -> void:
 
 func _on_reset_confirmed() -> void:
 	Progress.reset()
-	update_progress_label()
-	progress_label.text += "\nПрогресс сброшен."
+	_update_progress_label()
+	_progress_label.text += "\nПрогресс сброшен."
 
 
 ## «Показать подсказки заново» — тоже после подтверждения
@@ -194,15 +194,15 @@ func _on_hints_again_pressed() -> void:
 
 func _on_hints_again_confirmed() -> void:
 	Progress.reset_hints()
-	update_progress_label()
-	progress_label.text += "
+	_update_progress_label()
+	_progress_label.text += "
 Подсказки покажутся заново."
 
 
-func update_progress_label() -> void:
+func _update_progress_label() -> void:
 	var done: int = 0
 	for i in Levels.LIST.size():
 		if Levels.is_completed(i):
 			done += 1
-	progress_label.text = "Жетонов в кошельке: %d. Пройдено уровней: %d из %d." \
+	_progress_label.text = "Жетонов в кошельке: %d. Пройдено уровней: %d из %d." \
 			% [Progress.wallet_tokens, done, Levels.LIST.size()]

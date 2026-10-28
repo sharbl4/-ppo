@@ -33,13 +33,13 @@ var direction: float = -1.0
 # Уже встал на землю (это делается один раз, в первом физическом кадре)
 var snapped_to_floor: bool = false
 # Части сломанного самоката, их скорости и вращение (по одному на часть)
-var pieces: Array[Node2D] = []
-var piece_velocities: Array[Vector2] = []
-var piece_spins: Array[float] = []
+var _pieces: Array[Node2D] = []
+var _piece_velocities: Array[Vector2] = []
+var _piece_spins: Array[float] = []
 
 @onready var body: Node2D = $Body
 @onready var wall_ray: RayCast2D = $Body/WallRay
-@onready var floor_ray: RayCast2D = $Body/FloorRay
+@onready var _floor_ray: RayCast2D = $Body/FloorRay
 @onready var pose: Pose = $Body/Pose
 @onready var back_half: Node2D = $Body/Pose/Placeholder/BackHalf
 @onready var front_half: Node2D = $Body/Pose/Placeholder/FrontHalf
@@ -62,11 +62,11 @@ func move(delta: float) -> void:
 
 	# Лучи обновляем сразу: после разворота они смотрят в другую сторону
 	wall_ray.force_raycast_update()
-	floor_ray.force_raycast_update()
+	_floor_ray.force_raycast_update()
 	# Стена (или турист) впереди — героя не считаем, в него самокат врезается
 	var wall_ahead: bool = wall_ray.is_colliding() and not wall_ray.get_collider() is Player
 	# Под передним колесом нет земли — край или открытый люк
-	var edge_ahead: bool = not floor_ray.is_colliding()
+	var edge_ahead: bool = not _floor_ray.is_colliding()
 	if wall_ahead or edge_ahead:
 		turn_around()
 
@@ -93,32 +93,32 @@ func turn_around() -> void:
 func start_death_animation() -> void:
 	# Половинки — из заглушки; если видны кадры Антона, на время поломки показываем её
 	pose.placeholder.visible = true
-	add_piece(back_half, break_velocity, break_spin)
-	add_piece(front_half, break_velocity, break_spin)
-	add_piece(back_wheel, wheel_velocity, wheel_spin)
-	add_piece(front_wheel, wheel_velocity, wheel_spin)
+	_add_piece(back_half, break_velocity, break_spin)
+	_add_piece(front_half, break_velocity, break_spin)
+	_add_piece(back_wheel, wheel_velocity, wheel_spin)
+	_add_piece(front_wheel, wheel_velocity, wheel_spin)
 	body.visible = false
 
 
 ## Часть отлетает в свою сторону (задние — назад, передние — вперёд) и крутится туда же
-func add_piece(piece: Node2D, velocity: Vector2, spin: float) -> void:
+func _add_piece(piece: Node2D, velocity: Vector2, spin: float) -> void:
 	var side: float = signf(piece.global_position.x - global_position.x)
 	piece.reparent(self)
-	pieces.append(piece)
+	_pieces.append(piece)
 	var spread: float = randf_range(0.8, 1.2)
-	piece_velocities.append(Vector2(velocity.x * side * spread, velocity.y * randf_range(0.9, 1.1)))
-	piece_spins.append(spin * side * spread)
+	_piece_velocities.append(Vector2(velocity.x * side * spread, velocity.y * randf_range(0.9, 1.1)))
+	_piece_spins.append(spin * side * spread)
 
 
 ## Части падают и крутятся; все упали за экран — удаляемся
 func fall(delta: float) -> void:
 	stars.rotation += stars_speed * delta
 	var all_fallen: bool = true
-	for i in pieces.size():
-		piece_velocities[i].y += death_gravity * delta
-		pieces[i].position += piece_velocities[i] * delta
-		pieces[i].rotation += piece_spins[i] * delta
-		if pieces[i].position.y < death_fall_distance:
+	for i in _pieces.size():
+		_piece_velocities[i].y += death_gravity * delta
+		_pieces[i].position += _piece_velocities[i] * delta
+		_pieces[i].rotation += _piece_spins[i] * delta
+		if _pieces[i].position.y < death_fall_distance:
 			all_fallen = false
 	if all_fallen:
 		queue_free()

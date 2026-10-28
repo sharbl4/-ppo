@@ -31,17 +31,17 @@ enum State { HOVER, DIVE, RETURN }
 
 var state: State = State.HOVER
 # Скорости пике и возврата, пикселей в секунду (считаются в _ready)
-var dive_speed: float = 0.0
-var return_speed: float = 0.0
+var _dive_speed: float = 0.0
+var _return_speed: float = 0.0
 # Точка, где сорока висит
-var home: Vector2
+var _home: Vector2
 # Куда пикирует: где герой будет к концу пике
 var target: Vector2
 # Сколько ещё отдыхать до следующего пике
-var rest_timer: float = 0.0
+var _rest_timer: float = 0.0
 var time: float = 0.0
 # Время для взмахов (идёт всегда, а не только пока висит)
-var flap_time: float = 0.0
+var _flap_time: float = 0.0
 
 @onready var body: Node2D = $Body
 @onready var pose: Pose = $Body/Pose
@@ -49,29 +49,29 @@ var flap_time: float = 0.0
 
 
 func _ready() -> void:
-	home = position
-	dive_speed = dive_speed_ratio * Tempo.HERO_SPEED
-	return_speed = return_speed_ratio * Tempo.HERO_SPEED
+	_home = position
+	_dive_speed = dive_speed_ratio * Tempo.HERO_SPEED
+	_return_speed = return_speed_ratio * Tempo.HERO_SPEED
 
 
 func move(delta: float) -> void:
 	match state:
 		State.HOVER:
 			time += delta
-			position.y = home.y + sin(time * 3.0) * hover_height
-			rest_timer -= delta
+			position.y = _home.y + sin(time * 3.0) * hover_height
+			_rest_timer -= delta
 			var player: Player = get_tree().get_first_node_in_group("player") as Player
-			if rest_timer <= 0.0 and player != null:
+			if _rest_timer <= 0.0 and player != null:
 				if global_position.distance_to(player.global_position) < detect_radius:
 					# Цель выбираем один раз: за героем не доворачиваем
-					target = aim_at(player)
+					target = _aim_at(player)
 					state = State.DIVE
 		State.DIVE:
-			if fly_to(target, dive_speed, delta):
+			if _fly_to(target, _dive_speed, delta):
 				state = State.RETURN
 		State.RETURN:
-			if fly_to(home, return_speed, delta):
-				rest_timer = rest_time
+			if _fly_to(_home, _return_speed, delta):
+				_rest_timer = rest_time
 				state = State.HOVER
 
 
@@ -79,7 +79,7 @@ func move(delta: float) -> void:
 func _process(delta: float) -> void:
 	if dead:
 		return
-	flap_time += delta
+	_flap_time += delta
 	var tilt: float = 0.0
 	if state == State.DIVE:
 		pose.play(&"dive")
@@ -90,24 +90,24 @@ func _process(delta: float) -> void:
 		tilt = clampf(atan2(dir.y, absf(dir.x)), 0.0, deg_to_rad(dive_tilt_max))
 	else:
 		pose.play(&"fly")
-		wing.scale.y = cos(flap_time * flap_speed)
+		wing.scale.y = cos(_flap_time * flap_speed)
 		wing.rotation = 0.0
 	pose.tilt = lerp_angle(pose.tilt, tilt, 1.0 - exp(-tilt_speed * delta))
 
 
 ## Куда пикировать: туда, где окажется герой, пока сорока летит,
 ## иначе бегущего не догнать. Упреждаем только по x: от пике спасает прыжок
-func aim_at(player: Player) -> Vector2:
+func _aim_at(player: Player) -> Vector2:
 	var aim: Vector2 = player.global_position
 	# Время полёта зависит от того, куда летим, поэтому уточняем пару раз
 	for i in 2:
-		var flight_time: float = global_position.distance_to(aim) / dive_speed
+		var flight_time: float = global_position.distance_to(aim) / _dive_speed
 		aim.x = player.global_position.x + player.velocity.x * flight_time
 	return position + (aim - global_position)
 
 
 ## Лететь к точке. Возвращает true, когда долетели
-func fly_to(point: Vector2, fly_speed: float, delta: float) -> bool:
+func _fly_to(point: Vector2, fly_speed: float, delta: float) -> bool:
 	# Смотрим в сторону полёта
 	if point.x > position.x:
 		body.scale.x = 1.0

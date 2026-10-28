@@ -48,16 +48,16 @@ func _on_body_entered(body_in: Node2D) -> void:
 			Sfx.play(pickup_sound)
 		if hint_action != &"":
 			Progress.mark_done(hint_action)
-		set_collected(true)
+		_set_collected(true)
 
 
 ## Герой потерял жизнь — бонус снова на месте
 func _on_life_lost() -> void:
-	set_collected(false)
+	_set_collected(false)
 
 
 ## Спрятать или показать бонус. Удалять нельзя: он ещё вернётся.
 ## Коллизию не выключаем: повторный подбор и так не пройдёт из-за collected
-func set_collected(value: bool) -> void:
+func _set_collected(value: bool) -> void:
 	collected = value
 	visible = not value

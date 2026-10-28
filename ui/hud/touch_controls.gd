@@ -14,23 +14,23 @@ const HEIGHT: float = 56.0
 @onready var arrows: Control = $LeftCorner
 @onready var jump: Control = $RightCorner
 # Ширина углов из сцены
-@onready var arrows_width: float = arrows.offset_right - arrows.offset_left
-@onready var jump_width: float = jump.offset_right - jump.offset_left
+@onready var _arrows_width: float = arrows.offset_right - arrows.offset_left
+@onready var _jump_width: float = jump.offset_right - jump.offset_left
 
 
 func _ready() -> void:
-	Settings.changed.connect(apply_settings)
-	apply_settings()
+	Settings.changed.connect(_apply_settings)
+	_apply_settings()
 
 
-func apply_settings() -> void:
+func _apply_settings() -> void:
 	var left_handed: bool = Settings.left_handed
-	place(arrows, arrows_width, not left_handed)
-	place(jump, jump_width, left_handed)
+	_place(arrows, _arrows_width, not left_handed)
+	_place(jump, _jump_width, left_handed)
 
 
 ## Поставить угол с кнопками в нижний левый или правый угол экрана
-func place(corner: Control, width: float, on_left: bool) -> void:
+func _place(corner: Control, width: float, on_left: bool) -> void:
 	var side: float = 0.0 if on_left else 1.0
 	corner.anchor_left = side
 	corner.anchor_right = side

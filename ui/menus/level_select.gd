@@ -13,7 +13,7 @@ const ACCENT: Color = Color(0.91, 0.46, 0.17)
 
 func _ready() -> void:
 	for i in Levels.LIST.size():
-		cards.add_child(make_card(i))
+		cards.add_child(_make_card(i))
 	# Для клавиатуры и пульта — фокус на первом открытом уровне
 	for card: Node in cards.get_children():
 		if not card.disabled:
@@ -22,7 +22,7 @@ func _ready() -> void:
 
 
 ## Карточка уровня — большая кнопка с надписями внутри
-func make_card(index: int) -> Button:
+func _make_card(index: int) -> Button:
 	var level: Dictionary = Levels.LIST[index]
 	var card: Button = Button.new()
 	card.name = "Card%d" % index
@@ -38,9 +38,9 @@ func make_card(index: int) -> Button:
 	card.add_child(lines)
 
 	var bonus: bool = level["kind"] == "bonus"
-	add_line(lines, "Бонусный" if bonus else "Основной", 12, ACCENT if bonus else GREY)
-	add_line(lines, level["title"], 18, Color.WHITE)
-	add_line(lines, level["district"], 12, GREY)
+	_add_line(lines, "Бонусный" if bonus else "Основной", 12, ACCENT if bonus else GREY)
+	_add_line(lines, level["title"], 18, Color.WHITE)
+	_add_line(lines, level["district"], 12, GREY)
 	# Распорка: статус — внизу карточки
 	var gap: Control = Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -48,23 +48,23 @@ func make_card(index: int) -> Button:
 	lines.add_child(gap)
 
 	if not Levels.exists(index):
-		add_line(lines, "в разработке", 14, GREY)
+		_add_line(lines, "в разработке", 14, GREY)
 	elif not Levels.is_unlocked(index):
-		add_line(lines, "закрыт", 14, GREY)
-		add_line(lines, "купи в магазине" if bonus else "пройди предыдущий", 12, GREY)
+		_add_line(lines, "закрыт", 14, GREY)
+		_add_line(lines, "купи в магазине" if bonus else "пройди предыдущий", 12, GREY)
 	else:
 		var record: Dictionary = Progress.get_record(level["path"])
 		if record.is_empty():
-			add_line(lines, "не пройден", 14, GREY)
+			_add_line(lines, "не пройден", 14, GREY)
 		else:
 			if record.has("time"):
-				add_line(lines, "Время: " + GameState.format_time(record["time"]), 14, Color.WHITE)
+				_add_line(lines, "Время: " + GameState.format_time(record["time"]), 14, Color.WHITE)
 			if record.has("score"):
-				add_line(lines, "Очки: %d" % record["score"], 14, Color.WHITE)
+				_add_line(lines, "Очки: %d" % record["score"], 14, Color.WHITE)
 	return card
 
 
-func add_line(lines: VBoxContainer, text: String, font_size: int, color: Color) -> void:
+func _add_line(lines: VBoxContainer, text: String, font_size: int, color: Color) -> void:
 	var label: Label = Label.new()
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

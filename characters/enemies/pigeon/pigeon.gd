@@ -27,7 +27,7 @@ var start_x: float
 # Уже встал на землю (это делается один раз, в первом физическом кадре)
 var snapped_to_floor: bool = false
 # Фаза шага для кивков
-var step_phase: float = 0.0
+var _step_phase: float = 0.0
 
 @onready var body: Node2D = $Body
 @onready var wall_ray: RayCast2D = $Body/WallRay
@@ -47,7 +47,7 @@ func _ready() -> void:
 func move(delta: float) -> void:
 	if not snapped_to_floor:
 		snapped_to_floor = true
-		snap_to_floor()
+		_snap_to_floor()
 
 	position.x += direction * speed * delta
 
@@ -68,8 +68,8 @@ func _process(delta: float) -> void:
 	if dead:
 		return
 	pose.play(&"walk")
-	step_phase += speed * delta / step_length * TAU
-	var nod: float = (1.0 - cos(step_phase)) / 2.0
+	_step_phase += speed * delta / step_length * TAU
+	var nod: float = (1.0 - cos(_step_phase)) / 2.0
 	head.position = Vector2(nod * nod_distance, nod * nod_distance / 2.0)
 
 
@@ -80,5 +80,5 @@ func turn_around() -> void:
 
 
 ## Опуститься на землю под собой (делается в первом физическом кадре)
-func snap_to_floor() -> void:
+func _snap_to_floor() -> void:
 	FloorSnap.snap(self, $CollisionShape2D.shape.size.y / 2.0, floor_snap_distance)

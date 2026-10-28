@@ -16,7 +16,7 @@ var collected: bool = false
 # Своё время у каждого жетона, чтобы они двигались не синхронно
 var time: float = 0.0
 
-@onready var coin: Node2D = $Coin
+@onready var _coin: Node2D = $Coin
 
 
 func _ready() -> void:
@@ -28,9 +28,9 @@ func _ready() -> void:
 ## Парение и покачивание картинки (коллизия стоит на месте)
 func _process(delta: float) -> void:
 	time += delta
-	coin.position.y = sin(time * bob_speed) * bob_height
+	_coin.position.y = sin(time * bob_speed) * bob_height
 	# Другая частота, чтобы наклон не совпадал с парением
-	coin.rotation = sin(time * bob_speed * 0.7) * deg_to_rad(sway_angle)
+	_coin.rotation = sin(time * bob_speed * 0.7) * deg_to_rad(sway_angle)
 
 
 func _on_body_entered(body: Node2D) -> void:
