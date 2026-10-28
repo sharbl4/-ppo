@@ -350,9 +350,9 @@ func test_settings_over_pause() -> void:
 	var pause: CanvasLayer = current_scene.get_node("PauseScreen")
 	game_state.pause_game()
 	await frames(1)
-	check(pause.visible and paused, "пауза открыта")
+	check(pause.is_shown() and paused, "пауза открыта")
 	for way: String in ["Escape", "«назад» телефона"]:
-		pause.get_node("Root/Center/VBox/Buttons/SettingsButton").pressed.emit()
+		pause.get_button("SettingsButton").pressed.emit()
 		await frames(1)
 		var settings_screen: Node = pause.get("settings")
 		check(settings_screen != null and settings_screen.is_inside_tree() and settings_screen.edge == 0,
@@ -364,12 +364,12 @@ func test_settings_over_pause() -> void:
 		await frames(1)
 		check(pause.get("settings") == null and not settings_screen.is_open, way + " закрывает настройки")
 		check(await wait_freed(settings_screen, 1.0), way + ": шторка ушла и удалилась")
-		check(pause.visible and paused and game_state.paused_by_player, way + ": пауза осталась")
+		check(pause.is_shown() and paused and game_state.paused_by_player, way + ": пауза осталась")
 	await press_key(KEY_ESCAPE)
-	check(not paused and not pause.visible, "Escape ещё раз — игра продолжается")
+	check(not paused and not pause.is_shown(), "Escape ещё раз — игра продолжается")
 	game_state.pause_game()
 	await frames(1)
-	pause.get_node("Root/Center/VBox/Buttons/MenuButton").pressed.emit()
+	pause.get_button("MenuButton").pressed.emit()
 	check(await wait_scene("MainMenu"), "из паузы — в меню")
 
 

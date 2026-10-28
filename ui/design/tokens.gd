@@ -210,6 +210,22 @@ const COIN_FLY_TIME: float = 0.5
 ## Вспышка купленной карточки: во сколько раз ярче в начале (гасится «меньше вспышек»)
 const FLASH_BRIGHTNESS: float = 1.6
 
+# ---------- Игра: оверлеи и HUD ----------
+## Пауза: снимок кадра под шторкой уменьшаем во столько раз — растянутый обратно, он размыт
+const PAUSE_BLUR_DOWNSCALE: int = 12
+## Конфетти (рекорд, финал): сколько бумажек, их размер, px, сила тяжести, px/с², и сколько живут, с
+const CONFETTI_COUNT: int = 70
+const CONFETTI_SIZE: Vector2 = Vector2(6, 3)
+const CONFETTI_GRAVITY: float = 260.0
+const CONFETTI_LIFE: float = 2.4
+## Итоги уровня: пауза перед первой строкой и между строками, с; мерцание рекорда — раз и период, с
+const TALLY_FIRST_DELAY: float = 0.3
+const TALLY_ROW_DELAY: float = 0.25
+const RECORD_BLINKS: int = 3
+const RECORD_BLINK_TIME: float = 0.3
+## Прозрачность рекорда в «тёмной» фазе мерцания
+const RECORD_BLINK_ALPHA: float = 0.35
+
 # ---------- Движение ----------
 
 ## Длительности, секунд. Быстро — отклик (наведение, нажатие)
