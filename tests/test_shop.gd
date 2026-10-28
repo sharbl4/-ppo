@@ -1,0 +1,262 @@
+extends SceneTree
+
+## Тест магазина: каталог, покупка и списание, нехватка жетонов, повторная покупка,
+## скин на уровне, старое сохранение без покупок, сброс прогресса, экран магазина. Запуск:
+##   timeout 90 <godot> --headless --path . -s tests/test_shop.gd
+## Код выхода 0 — всё хорошо, 1 — что-то сломалось (смотри строки «ПРОВАЛ»).
+## class_name проекта здесь не используем (см. CLAUDE.md): каталог — через load().
+## Сохранение пишется в отдельный файл, настоящее не трогаем.
+
+const SAVE: String = "user://test_shop_save.json"
+const LEVEL: String = "res://levels/sandbox/level_sandbox.tscn"
+const TOKEN_SCENE: String = "res://objects/pickups/token.tscn"
+const SHOP_SCENE: String = "res://ui/menus/shop.tscn"
+const SHEETS: Array[String] = ["idle", "run", "jump", "fall", "glide", "hurt"]
+
+var failed: int = 0
+var catalog: GDScript
+var levels: GDScript
+var save_store: Node
+var progress: Node
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func run() -> void:
+	catalog = load("res://core/shop_catalog.gd")
+	levels = load("res://core/levels.gd")
+	save_store = root.get_node("SaveStore")
+	progress = root.get_node("Progress")
+	save_store.save_path = SAVE
+	clean()
+	save_store.reload()
+
+	test_catalog()
+	test_prices()
+	test_buy()
+	test_not_enough()
+	test_repeat()
+	test_equip()
+	await test_level_skin()
+	test_old_save()
+	test_reset()
+	await test_screen()
+
+	clean()
+	print("Итого провалов: ", failed)
+	quit(1 if failed > 0 else 0)
+
+
+func check(ok: bool, text: String) -> void:
+	if ok:
+		print("  ок: ", text)
+	else:
+		failed += 1
+		print("  ПРОВАЛ: ", text)
+
+
+func clean() -> void:
+	for suffix: String in ["", ".bak", ".tmp"]:
+		DirAccess.remove_absolute(SAVE + suffix)
+
+
+func write_save(data: Dictionary) -> void:
+	var file: FileAccess = FileAccess.open(SAVE, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
+
+
+func fresh(wallet: int) -> void:
+	progress.reset()
+	progress.wallet_tokens = wallet
+
+
+func test_catalog() -> void:
+	print("Каталог")
+	var ids: Dictionary = {}
+	var main_paths: Array = []
+	for level: Dictionary in levels.LIST:
+		if level["kind"] == "main":
+			main_paths.append(level["path"])
+	for item: Dictionary in catalog.ITEMS:
+		check(not ids.has(item["id"]), "id без повторов: " + item["id"])
+		ids[item["id"]] = true
+		check(item["type"] in [catalog.SKIN, catalog.LOCATION, catalog.BONUS_LEVEL], "вид товара: " + item["id"])
+		check(item.has("name") and item.has("price") and item.has("preview") and item.has("unlocks"),
+				"все поля: " + item["id"])
+		check(not item["unlocks"] in main_paths, "основной уровень не продаётся: " + item["id"])
+		check(catalog.preview_texture(item) != null, "превью есть: " + item["id"])
+		if item["type"] == catalog.SKIN:
+			for sheet: String in SHEETS:
+				check(ResourceLoader.exists(item["unlocks"] + sheet + ".png"),
+						"кадры %s: %s" % [item["id"], sheet])
+	var default: Dictionary = catalog.find(catalog.DEFAULT_SKIN)
+	check(default["name"] == "Студент" and default["price"] == 0, "«Студент» бесплатный")
+	check(catalog.find("central")["price"] == 0 and not catalog.find("central").get("soon", false),
+			"«Центральный» открыт")
+	for id: String in ["soviet", "kirov", "metro"]:
+		check(catalog.find(id).get("soon", false) and catalog.find(id)["price"] > 0, "«скоро» с ценой: " + id)
+	check(catalog.items_of(catalog.SKIN).size() == 5, "скинов пять")
+
+
+# Первый платный скин — за 2–3 забега по песочнице, следующие дороже
+func test_prices() -> void:
+	print("Цены")
+	var level: Node = load(LEVEL).instantiate()
+	var per_run: int = 0
+	for node: Node in level.find_children("*", "", true, false):
+		if node.scene_file_path == TOKEN_SCENE:
+			per_run += node.value
+	level.free()
+	print("  жетонов в песочнице: ", per_run)
+	var skins: Array[Dictionary] = catalog.items_of(catalog.SKIN)
+	var first: int = skins[1]["price"]
+	check(first >= per_run * 2 and first <= per_run * 3, "первый скин — 2–3 забега (%d)" % first)
+	for i: int in range(2, skins.size()):
+		check(skins[i]["price"] > skins[i - 1]["price"], "дальше дороже: " + skins[i]["id"])
+
+
+func test_buy() -> void:
+	print("Покупка")
+	fresh(20)
+	check(progress.can_buy("snegir"), "жетонов хватает")
+	check(progress.buy("snegir"), "куплено")
+	check(progress.wallet_tokens == 5, "списано 15")
+	check(progress.is_owned("snegir"), "скин в покупках")
+	save_store.reload()
+	check(progress.is_owned("snegir") and progress.wallet_tokens == 5, "после перезапуска — тоже")
+
+
+func test_not_enough() -> void:
+	print("Не хватает жетонов")
+	fresh(5)
+	check(not progress.can_buy("partizan"), "купить нельзя")
+	check(not progress.buy("partizan"), "покупка не прошла")
+	check(progress.wallet_tokens == 5 and not progress.is_owned("partizan"), "кошелёк не тронут")
+
+
+func test_repeat() -> void:
+	print("Повторная покупка")
+	fresh(40)
+	progress.buy("snegir")
+	check(not progress.buy("snegir"), "второй раз не покупается")
+	check(progress.wallet_tokens == 25, "второй раз не списано")
+	check(not progress.buy(catalog.DEFAULT_SKIN), "бесплатный не покупается")
+	progress.wallet_tokens = 1000
+	check(not progress.buy("soviet") and not progress.is_owned("soviet"), "«скоро» не покупается")
+	check(not progress.buy("nothing"), "несуществующий товар не покупается")
+	check(progress.wallet_tokens == 1000, "кошелёк не тронут")
+
+
+func test_equip() -> void:
+	print("Надеть скин")
+	fresh(20)
+	check(progress.equipped_skin == catalog.DEFAULT_SKIN, "по умолчанию — «Студент»")
+	check(not progress.equip_skin("partizan"), "не купленный не надевается")
+	check(not progress.equip_skin("central"), "округ — не скин")
+	progress.buy("snegir")
+	check(progress.equip_skin("snegir") and progress.equipped_skin == "snegir", "купленный надет")
+	save_store.reload()
+	check(progress.equipped_skin == "snegir", "после перезапуска — тоже")
+
+
+func test_level_skin() -> void:
+	print("Скин на уровне")
+	for skin: String in [catalog.DEFAULT_SKIN, "snegir"]:
+		fresh(20)
+		if skin != catalog.DEFAULT_SKIN:
+			progress.buy(skin)
+			progress.equip_skin(skin)
+		var level: Node = load(LEVEL).instantiate()
+		root.add_child(level)
+		await process_frame
+		var sprite: AnimatedSprite2D = level.find_child("Player", true, false).get_node("Body/Pose/Sprite")
+		var ok: bool = true
+		for anim: StringName in sprite.sprite_frames.get_animation_names():
+			for i: int in sprite.sprite_frames.get_frame_count(anim):
+				var atlas: Texture2D = sprite.sprite_frames.get_frame_texture(anim, i).atlas
+				ok = ok and atlas.resource_path == catalog.skin_dir(skin) + anim + ".png"
+		check(ok, "все кадры героя — из папки " + skin)
+		check(sprite.is_playing(), "анимация идёт")
+		level.free()
+		await process_frame
+
+
+func test_old_save() -> void:
+	print("Старое сохранение без покупок")
+	write_save({"wallet_tokens": 7})
+	save_store.reload()
+	check(progress.purchases.is_empty() and progress.wallet_tokens == 7, "покупок нет, кошелёк на месте")
+	check(progress.equipped_skin == catalog.DEFAULT_SKIN, "надет «Студент»")
+	check(progress.is_owned(catalog.DEFAULT_SKIN) and progress.is_owned("central"), "бесплатное — есть")
+	write_save({"version": 3, "skin": "chetkiy"})
+	save_store.reload()
+	check(progress.equipped_skin == catalog.DEFAULT_SKIN, "не купленный скин из файла не надевается")
+	write_save({"version": 3, "skin": 5, "purchases": "сломано"})
+	save_store.reload()
+	check(progress.equipped_skin == catalog.DEFAULT_SKIN and progress.purchases.is_empty(),
+			"испорченные поля — по умолчанию")
+
+
+func test_reset() -> void:
+	print("Сброс прогресса")
+	fresh(100)
+	progress.buy("snegir")
+	progress.buy("partizan")
+	progress.equip_skin("partizan")
+	progress.reset()
+	check(progress.purchases.is_empty() and progress.equipped_skin == catalog.DEFAULT_SKIN,
+			"покупки стёрты, надет «Студент»")
+	save_store.reload()
+	check(progress.purchases.is_empty() and progress.equipped_skin == catalog.DEFAULT_SKIN, "и на диске тоже")
+
+
+func test_screen() -> void:
+	print("Экран магазина")
+	fresh(20)
+	var shop: Control = load(SHOP_SCENE).instantiate()
+	root.add_child(shop)
+	await process_frame
+	var tabs: TabContainer = shop.get_node("Margin/VBox/Tabs")
+	check(tabs.get_tab_count() == 3, "три вкладки")
+	check(tabs.get_tab_title(0) == "Скины" and tabs.get_tab_title(1) == "Локации"
+			and "скоро" in tabs.get_tab_title(2), "Скины / Локации / Уровни (скоро)")
+	check(shop.get_node("Margin/VBox/Header/Wallet").text == "Жетоны: 20", "кошелёк наверху")
+	check(card_button(shop, 0, "Student").text == "Надето", "«Студент» надет")
+	var buy: Button = card_button(shop, 0, "Snegir")
+	check(buy.text == "Купить" and not buy.disabled, "«Снегирь» можно купить")
+	var poor: Button = card_button(shop, 0, "Partizan")
+	check(poor.disabled, "не хватает — кнопка серая")
+	check(card(shop, 0, "Partizan").find_child("Hint", true, false).text == "Не хватает: 5", "подсказка, сколько не хватает")
+	check(card_button(shop, 1, "Central").text == "Открыто", "«Центральный» открыт")
+	check(card_button(shop, 1, "Soviet").text == "Скоро" and card_button(shop, 1, "Soviet").disabled,
+			"«Советский» — скоро")
+	check(card_button(shop, 2, "Metro").disabled, "бонусный уровень — скоро")
+
+	buy.pressed.emit()
+	var dialog: ConfirmationDialog = shop._buy_dialog
+	check(dialog != null and dialog.visible, "покупка — с подтверждением")
+	check(progress.wallet_tokens == 20, "до подтверждения не списано")
+	dialog.confirmed.emit()
+	await process_frame
+	check(progress.is_owned("snegir") and progress.wallet_tokens == 5, "подтвердили — куплено")
+	check(shop.get_node("Margin/VBox/Header/Wallet").text == "Жетоны: 5", "кошелёк обновился")
+	var equip: Button = card_button(shop, 0, "Snegir")
+	check(equip.text == "Надеть", "купленный — «Надеть»")
+	equip.pressed.emit()
+	await process_frame
+	check(progress.equipped_skin == "snegir", "надет")
+	check(card_button(shop, 0, "Snegir").text == "Надето" and card_button(shop, 0, "Student").text == "Надеть",
+			"кнопки поменялись")
+	shop.free()
+	await process_frame
+
+
+func card(shop: Node, tab: int, card_name: String) -> Node:
+	return shop.get_node("Margin/VBox/Tabs").get_child(tab).get_node("Cards/" + card_name)
+
+
+func card_button(shop: Node, tab: int, card_name: String) -> Button:
+	return card(shop, tab, card_name).find_child("Button", true, false)

@@ -304,7 +304,8 @@ func test_reset_progress() -> void:
 	save_store.reload()
 	progress.records = {"res://levels/sandbox/level_sandbox.tscn": {"time": 30.0, "score": 10}}
 	progress.wallet_tokens = 25
-	progress.purchases = {"res://levels/main/level_metro.tscn": true}
+	progress.purchases = {"snegir": true}
+	progress.equipped_skin = "snegir"
 	settings.set_value("music", 0.4)
 	settings.set_value("left_handed", true)
 	save_store.save()

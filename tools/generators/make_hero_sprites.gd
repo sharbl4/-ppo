@@ -1,17 +1,21 @@
 extends SceneTree
 
-## Генератор кадров героя, скин «студент» (омич в пуховике, шапке и с рюкзаком).
-## Одноразовый: запускается, когда меняешь кадры ниже; PNG и frames.tres коммитятся.
-##   timeout 90 <godot> --headless --path . -s tools/generators/make_hero_sprites.gd
-## Потом открыть проект в редакторе (или --editor --quit), чтобы появились .import.
+## Генератор кадров героя: скин «Студент» (омич в пуховике, шапке и с рюкзаком)
+## и его перекраски для магазина (SKINS, папки — как в ShopCatalog).
+## Одноразовый: запускается, когда меняешь кадры ниже; PNG коммитятся.
+##   timeout 90 <godot> --headless --path . -s tools/generators/make_hero_sprites.gd [-- snegir]
+## «-- имя» — только один скин. Потом открыть проект в редакторе (или --editor --quit),
+## чтобы появились .import.
 ## Если Антон нарисует кадры сам — просто положить его PNG поверх, генератор не запускать.
 ##
+## Скин — перекраска цветов студента (colors: цвет студента -> свой) плюс, по желанию,
+## другой головной убор (hat — вместо шапки) и что-то на шее (neck — поверх пуховика).
 ## Кадр 32×32, герой смотрит вправо, ноги на нижней строке (y = 31).
 ## Прямоугольник — [x, y, w, h, цвет]. Рисуются по порядку, следующий поверх.
 ## Верх (шапка, голова, рюкзак, пуховик, пояс джинсов) сдвигается целиком,
 ## рука и ноги — ломаные из точек: по ним «штампуется» прямоугольник.
 
-const OUT_DIR: String = "res://assets/sprites/characters/hero/student/"
+const OUT_ROOT: String = "res://assets/sprites/characters/hero/"
 const SIZE: int = 32
 
 # Палитра
@@ -39,12 +43,22 @@ const SHOE_BACK: Color = Color("e6e6e6")
 const SHOE_FRONT: Color = Color("ffffff")
 const SHOE_STRIPE: Color = Color("2f6fd6")
 const SOLE: Color = Color("9a9a9a")
+const WHITE: Color = Color("ffffff")
+const SCARF: Color = Color("c8323a")
+const SCARF_STRIPE: Color = Color("f2f2f2")
 
-# Шапка и голова
-const HEAD: Array = [
+# Шапка с помпоном (студент) и кепка с козырьком (вместо шапки)
+const BEANIE: Array = [
 	[15, 4, 2, 2, POMPOM],
 	[12, 6, 8, 1, OUTLINE], [12, 7, 8, 3, CAP], [13, 8, 6, 1, CAP_SHADE],
 	[11, 7, 1, 4, OUTLINE], [20, 7, 1, 4, OUTLINE], [11, 10, 10, 1, CAP_RIM],
+]
+const BASEBALL_CAP: Array = [
+	[12, 7, 8, 1, OUTLINE], [12, 8, 8, 2, CAP], [11, 8, 1, 3, OUTLINE], [20, 8, 1, 2, OUTLINE],
+	[11, 10, 10, 1, CAP_SHADE], [20, 10, 4, 1, CAP_RIM], [21, 11, 3, 1, OUTLINE],
+]
+# Лицо и волосы
+const FACE: Array = [
 	[11, 11, 1, 3, OUTLINE], [12, 11, 2, 3, HAIR], [14, 11, 6, 4, SKIN],
 	[14, 12, 1, 1, SKIN_SHADE], [18, 12, 1, 1, OUTLINE], [20, 12, 1, 2, SKIN],
 	[18, 14, 2, 1, SKIN_SHADE],
@@ -52,6 +66,44 @@ const HEAD: Array = [
 const BACKPACK: Array = [
 	[8, 15, 3, 1, PACK], [7, 16, 4, 7, PACK], [8, 19, 2, 2, PACK_POCKET],
 ]
+# Шарф: вокруг шеи и хвост за спиной
+const SCARF_RECTS: Array = [
+	[12, 15, 9, 2, SCARF], [16, 15, 1, 2, SCARF_STRIPE], [19, 15, 1, 2, SCARF_STRIPE],
+	[10, 17, 3, 4, SCARF], [10, 19, 3, 1, SCARF_STRIPE], [10, 21, 1, 1, SCARF], [12, 21, 1, 1, SCARF],
+]
+
+# Скины: папка -> перекраска и детали. student — как нарисовано выше
+const SKINS: Dictionary = {
+	"student": {},
+	# Красный пуховик, чёрная шапка
+	"snegir": {"colors": {
+		JACKET: Color("d23a2f"), JACKET_LIGHT: Color("ea5a4b"), JACKET_SHADE: Color("b02a22"),
+		JACKET_DARK: Color("9a241c"), ZIPPER: Color("5e140f"), SLEEVE: Color("8a1f18"),
+		FAR_SLEEVE: Color("6e1813"), CAP: Color("2a2c33"), CAP_SHADE: Color("1a1b20"),
+		CAP_RIM: Color("41444d"), POMPOM: Color("41444d"),
+	}},
+	# Чёрный пуховик, зелёная шапка
+	"partizan": {"colors": {
+		JACKET: Color("2c2f36"), JACKET_LIGHT: Color("40444d"), JACKET_SHADE: Color("1f2126"),
+		JACKET_DARK: Color("18191d"), ZIPPER: Color("5a5e66"), SLEEVE: Color("23252b"),
+		FAR_SLEEVE: Color("1a1b1f"), CAP: Color("3f8f3a"), CAP_SHADE: Color("2c6b28"),
+		CAP_RIM: Color("58ad52"), POMPOM: Color("58ad52"),
+	}},
+	# Светлая «зимняя» куртка и шарф
+	"morzh": {"neck": SCARF_RECTS, "colors": {
+		JACKET: Color("dfe6ee"), JACKET_LIGHT: Color("f4f7fa"), JACKET_SHADE: Color("c3ccd8"),
+		JACKET_DARK: Color("aab4c2"), ZIPPER: Color("7d8898"), SLEEVE: Color("b5c0cf"),
+		FAR_SLEEVE: Color("9aa6b6"),
+	}},
+	# Спортивный костюм: тёмно-синий с белыми полосами (вместо швов пуховика), кепка
+	"chetkiy": {"hat": BASEBALL_CAP, "colors": {
+		JACKET: Color("22336b"), JACKET_LIGHT: Color("2e4488"), JACKET_SHADE: WHITE,
+		JACKET_DARK: Color("1a2752"), ZIPPER: WHITE, SLEEVE: Color("1c2a5a"),
+		FAR_SLEEVE: Color("15204a"), JEANS_BACK: Color("1a2752"), JEANS_FRONT: Color("22336b"),
+		CAP: Color("22336b"), CAP_SHADE: Color("1a2752"), CAP_RIM: WHITE,
+	}},
+}
+
 # Пуховик до руки
 const JACKET_TOP: Array = [
 	[10, 16, 12, 8, JACKET], [19, 16, 2, 7, JACKET_LIGHT],
@@ -88,9 +140,22 @@ const FRONT_HIP: int = 16
 const RUN_BACK_HIP: int = 12
 const RUN_FRONT_HIP: int = 15
 
+# Скин, который рисуем сейчас
+var skin: Dictionary = {}
+
 
 func _initialize() -> void:
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
+	var only: PackedStringArray = OS.get_cmdline_user_args()
+	for skin_name: String in SKINS:
+		if only.is_empty() or skin_name in only:
+			make_skin(skin_name)
+	quit(0)
+
+
+func make_skin(skin_name: String) -> void:
+	skin = SKINS[skin_name]
+	var out_dir: String = OUT_ROOT + skin_name + "/"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out_dir))
 	var anims: Array = [
 		{"name": "idle", "frames": idle_frames()},
 		{"name": "run", "frames": run_frames()},
@@ -100,10 +165,8 @@ func _initialize() -> void:
 		{"name": "hurt", "frames": hurt_frames()},
 	]
 	for anim: Dictionary in anims:
-		save_sheet(anim["name"], anim["frames"])
-		print("  %s.png — %d кадр." % [anim["name"], anim["frames"].size()])
-	print("Готово: листы в ", OUT_DIR)
-	quit(0)
+		save_sheet(out_dir + anim["name"] + ".png", anim["frames"])
+	print("Готово: листы в ", out_dir)
 
 
 # ---------- Анимации ----------
@@ -235,18 +298,35 @@ func draw_hero(pose: Dictionary) -> Image:
 	var back_leg: Array = pose.get("back_leg", [Vector2i(BACK_HIP, 25), Vector2i(BACK_HIP, 28)])
 	var front_leg: Array = pose.get("front_leg", [Vector2i(FRONT_HIP, 25), Vector2i(FRONT_HIP, 28)])
 
-	draw_rects(img, HEAD, up)
+	draw_rects(img, skin.get("hat", BEANIE), up)
+	draw_rects(img, FACE, up)
 	draw_rects(img, pose.get("eye", []), up)
 	draw_rects(img, BACKPACK, up)
 	if pose.has("far_arm"):
 		draw_arm(img, pose["far_arm"], FAR_SLEEVE, up)
 	draw_rects(img, JACKET_TOP, up)
+	draw_rects(img, skin.get("neck", []), up)
 	draw_arm(img, pose.get("arm", ARM_DOWN), SLEEVE, up)
 	draw_rects(img, JACKET_HEM, up)
 	draw_rects(img, pose.get("flutter", []), up)
 	draw_leg(img, back_leg, JEANS_BACK, SHOE_BACK, -1, false)
 	draw_leg(img, front_leg, JEANS_FRONT, SHOE_FRONT, 0, true)
+	recolor(img, skin.get("colors", {}))
 	return img
+
+
+## Перекраска скина: цвета студента -> свои (сравниваем как RGBA8)
+func recolor(img: Image, colors: Dictionary) -> void:
+	if colors.is_empty():
+		return
+	var by_code: Dictionary = {}
+	for from: Color in colors:
+		by_code[from.to_rgba32()] = colors[from]
+	for y in SIZE:
+		for x in SIZE:
+			var code: int = img.get_pixel(x, y).to_rgba32()
+			if by_code.has(code):
+				img.set_pixel(x, y, by_code[code])
 
 
 func draw_rects(img: Image, rects: Array, shift: Vector2i) -> void:
@@ -288,9 +368,9 @@ func stamp_line(img: Image, points: Array, size: Vector2i, color: Color, shift: 
 
 
 ## Лист: кадры в ряд слева направо
-func save_sheet(anim_name: String, frames: Array) -> void:
+func save_sheet(path: String, frames: Array) -> void:
 	var sheet: Image = Image.create(SIZE * frames.size(), SIZE, false, Image.FORMAT_RGBA8)
 	sheet.fill(Color(0, 0, 0, 0))
 	for i in frames.size():
 		sheet.blit_rect(frames[i], Rect2i(0, 0, SIZE, SIZE), Vector2i(SIZE * i, 0))
-	sheet.save_png(ProjectSettings.globalize_path(OUT_DIR + anim_name + ".png"))
+	sheet.save_png(ProjectSettings.globalize_path(path))

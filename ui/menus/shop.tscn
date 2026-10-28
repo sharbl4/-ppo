@@ -1,6 +1,6 @@
 [gd_scene load_steps=3 format=3]
 
-[ext_resource type="Script" path="res://core/menu_screen.gd" id="1_screen"]
+[ext_resource type="Script" path="res://ui/menus/shop.gd" id="1_screen"]
 [ext_resource type="Theme" path="res://ui/theme/menu_theme.tres" id="2_theme"]
 
 [node name="Shop" type="Control"]
@@ -55,26 +55,15 @@ theme_override_font_sizes/font_size = 26
 text = "Магазин"
 vertical_alignment = 1
 
-[node name="Center" type="CenterContainer" parent="Margin/VBox"]
-layout_mode = 2
-size_flags_vertical = 3
-
-[node name="Lines" type="VBoxContainer" parent="Margin/VBox/Center"]
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="Soon" type="Label" parent="Margin/VBox/Center/Lines"]
+[node name="Wallet" type="Label" parent="Margin/VBox/Header"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.91, 0.46, 0.17, 1)
-theme_override_font_sizes/font_size = 32
-text = "Скоро"
-horizontal_alignment = 1
+theme_override_font_sizes/font_size = 18
+text = "Жетоны: 0"
+vertical_alignment = 1
 
-[node name="Text" type="Label" parent="Margin/VBox/Center/Lines"]
+[node name="Tabs" type="TabContainer" parent="Margin/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.7, 0.74, 0.82, 1)
-theme_override_font_sizes/font_size = 14
-text = "Здесь можно будет тратить жетоны метро: бонусные уровни и скины."
-horizontal_alignment = 1
+size_flags_vertical = 3
 
 [connection signal="pressed" from="Margin/VBox/Header/BackButton" to="." method="go_back"]

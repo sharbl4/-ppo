@@ -1,10 +1,11 @@
 extends Node
-## Прогресс игрока между запусками: кошелёк жетонов, рекорды уровней, покупки,
-## выполненные действия обучения. Хранится в save.json (через SaveStore).
+## Прогресс игрока между запусками: кошелёк жетонов, рекорды уровней, покупки
+## и надетый скин, выполненные действия обучения. Хранится в save.json (через SaveStore).
 ##
 ## Как пользоваться: Progress.wallet_tokens — кошелёк; Progress.get_record(путь) —
-## рекорд уровня; Progress.mark_done(&"jump") — действие обучения выполнено;
-## Progress.reset() — сбросить прогресс (настройки остаются).
+## рекорд уровня; Progress.buy(id) / is_owned(id) — покупки по каталогу ShopCatalog;
+## Progress.equip_skin(id) и equipped_skin — скин героя; Progress.mark_done(&"jump") —
+## действие обучения выполнено; Progress.reset() — сбросить прогресс (настройки остаются).
 
 ## Игрок впервые выполнил действие из обучения (прыжок, жетон…) — подсказка закрывается
 signal hint_done(action: StringName)
@@ -16,13 +17,16 @@ const WALLET_KEY: String = "wallet_tokens"
 const RECORDS_KEY: String = "records"
 const PURCHASES_KEY: String = "purchases"
 const HINTS_KEY: String = "hints_done"
+const SKIN_KEY: String = "skin"
 
 ## Жетоны метро в кошельке
 var wallet_tokens: int = 0
 ## Рекорды уровней: путь сцены уровня -> {"time": секунды, "score": очки}
 var records: Dictionary = {}
-## Покупки в магазине: id товара или путь бонусного уровня -> true
+## Покупки в магазине: id товара из ShopCatalog -> true (бесплатные сюда не пишутся)
 var purchases: Dictionary = {}
+## Надетый скин (id из ShopCatalog)
+var equipped_skin: String = ShopCatalog.DEFAULT_SKIN
 ## Действия обучения, которые игрок уже выполнил хотя бы раз: имя -> true
 var hints_done: Dictionary = {}
 
@@ -69,6 +73,42 @@ func mark_done(action: StringName) -> void:
 	hint_done.emit(action)
 
 
+## Есть ли товар у игрока: куплен или бесплатный (цена 0). Товары «скоро» — нет
+func is_owned(id: String) -> bool:
+	var item: Dictionary = ShopCatalog.find(id)
+	if item.is_empty() or item.get("soon", false):
+		return false
+	return item["price"] == 0 or purchases.has(id)
+
+
+## Можно ли купить: товар есть, готов, ещё не куплен, жетонов хватает
+func can_buy(id: String) -> bool:
+	var item: Dictionary = ShopCatalog.find(id)
+	if item.is_empty() or item.get("soon", false) or is_owned(id):
+		return false
+	return wallet_tokens >= item["price"]
+
+
+## Купить товар: жетоны списываются и покупка пишется на диск только при успехе.
+## false — купить нельзя (см. can_buy), кошелёк не тронут
+func buy(id: String) -> bool:
+	if not can_buy(id):
+		return false
+	wallet_tokens -= ShopCatalog.find(id)["price"]
+	purchases[id] = true
+	SaveStore.save()
+	return true
+
+
+## Надеть скин (только свой). false — не скин или не куплен
+func equip_skin(id: String) -> bool:
+	if ShopCatalog.find(id).get("type") != ShopCatalog.SKIN or not is_owned(id):
+		return false
+	equipped_skin = id
+	SaveStore.save()
+	return true
+
+
 ## Выполнено ли действие обучения
 func is_done(action: StringName) -> bool:
 	return hints_done.has(action)
@@ -81,11 +121,13 @@ func reset_hints() -> void:
 	hints_reset.emit()
 
 
-## Сбросить прогресс: рекорды, кошелёк, покупки и выполненные подсказки. Настройки остаются
+## Сбросить прогресс: рекорды, кошелёк, покупки (скин — снова «Студент») и выполненные
+## подсказки. Настройки остаются
 func reset() -> void:
 	records = {}
 	wallet_tokens = 0
 	purchases = {}
+	equipped_skin = ShopCatalog.DEFAULT_SKIN
 	hints_done = {}
 	SaveStore.save()
 	hints_reset.emit()
@@ -97,6 +139,10 @@ func _on_save_loaded() -> void:
 	records = _read_records(SaveStore.get_dictionary(RECORDS_KEY))
 	purchases = _read_flags(SaveStore.get_dictionary(PURCHASES_KEY), false)
 	hints_done = _read_flags(SaveStore.get_dictionary(HINTS_KEY), true)
+	equipped_skin = ShopCatalog.DEFAULT_SKIN
+	var skin: Variant = SaveStore.data.get(SKIN_KEY)
+	if skin is String and ShopCatalog.find(skin).get("type") == ShopCatalog.SKIN and is_owned(skin):
+		equipped_skin = skin
 
 
 func _on_save_saving() -> void:
@@ -104,6 +150,7 @@ func _on_save_saving() -> void:
 	SaveStore.data[RECORDS_KEY] = records
 	SaveStore.data[PURCHASES_KEY] = purchases
 	SaveStore.data[HINTS_KEY] = hints_done
+	SaveStore.data[SKIN_KEY] = equipped_skin
 
 
 ## Целое число не меньше 0 (в JSON все числа дробные), иначе 0

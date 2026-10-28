@@ -9,7 +9,7 @@ extends Node
 ##
 ## Надёжность:
 ## - в файле есть поле version; старые файлы доводятся до CURRENT_VERSION цепочкой
-##   миграций (_migrate_v1 → v2 …), ничего не теряя;
+##   миграций (_migrate_v1, _migrate_v2 …), ничего не теряя;
 ## - запись атомарная: сначала весь файл пишется в save.json.tmp, прежняя версия
 ##   копируется в save.json.bak, и только потом .tmp заменяет save.json;
 ## - основной файл испорчен — читаем .bak; испорчены оба — начинаем с чистого листа
@@ -29,7 +29,7 @@ const JSON_INDENT: String = "\t"
 ## Поле с версией формата. Файл без него — версия 1 (до появления версий)
 const VERSION_KEY: String = "version"
 ## Текущая версия формата
-const CURRENT_VERSION: int = 2
+const CURRENT_VERSION: int = 3
 ## Временный файл (пишется целиком до замены основного) и запасная копия
 const TEMP_SUFFIX: String = ".tmp"
 const BACKUP_SUFFIX: String = ".bak"
@@ -142,6 +142,8 @@ func _migrate(saved: Dictionary) -> Dictionary:
 	var from: int = int(version) if version is float and version >= 1.0 else 1
 	if from < 2:
 		saved = _migrate_v1(saved)
+	if from < 3:
+		saved = _migrate_v2(saved)
 	saved[VERSION_KEY] = CURRENT_VERSION
 	return saved
 
@@ -153,6 +155,19 @@ func _migrate_v1(saved: Dictionary) -> Dictionary:
 		var section: Variant = saved.get(key)
 		if section is Dictionary:
 			saved[key] = _move_level_keys(section)
+	return saved
+
+
+## v2 → v3: покупки — по id товара из ShopCatalog, а не по пути уровня
+func _migrate_v2(saved: Dictionary) -> Dictionary:
+	var section: Variant = saved.get("purchases")
+	if not section is Dictionary:
+		return saved
+	var result: Dictionary = {}
+	for key: Variant in section:
+		var id: String = ShopCatalog.level_item(key) if key is String else ""
+		result[id if id != "" else key] = section[key]
+	saved["purchases"] = result
 	return saved
 
 

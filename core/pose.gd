@@ -65,6 +65,31 @@ func play(anim: StringName, speed: float = 1.0) -> void:
 		_sprite.play(anim)
 
 
+## Взять кадры из другой папки (скин): у каждой анимации лист dir + имя + ".png"
+## той же раскладки. Нет такого листа — анимация остаётся прежней
+func use_sheets(dir: String) -> void:
+	var frames: SpriteFrames = _sprite.sprite_frames
+	if frames == null:
+		return
+	frames = frames.duplicate()
+	for anim: StringName in frames.get_animation_names():
+		var path: String = dir + anim + ".png"
+		if not ResourceLoader.exists(path):
+			continue
+		var sheet: Texture2D = load(path)
+		for i: int in frames.get_frame_count(anim):
+			var texture: Texture2D = frames.get_frame_texture(anim, i)
+			if texture is AtlasTexture:
+				var frame: AtlasTexture = texture.duplicate()
+				frame.atlas = sheet
+				frames.set_frame(anim, i, frame, frames.get_frame_duration(anim, i))
+	var playing: StringName = _sprite.animation
+	var was_playing: bool = _sprite.is_playing()
+	_sprite.sprite_frames = frames
+	if was_playing:
+		_sprite.play(playing)
+
+
 ## Сжаться или растянуться (x, y) и плавно вернуться к норме
 func squash(amount: Vector2) -> void:
 	_squash_scale = amount

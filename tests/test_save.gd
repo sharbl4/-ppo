@@ -66,7 +66,7 @@ func read(path: String) -> Variant:
 
 
 # Файл версии 1 (без поля version, уровни в levels/ без подпапок): всё на месте,
-# пути уровней — новые
+# пути уровней — новые (v1 → v2), покупки — по id товара (v2 → v3)
 func test_migration() -> void:
 	print("Миграция v1 → текущая")
 	clean()
@@ -89,7 +89,8 @@ func test_migration() -> void:
 	check(progress.get_record("res://levels/main/level_01_central.tscn").get("time") == 80.0,
 			"рекорд уровня переехал в main/")
 	check(progress.records.size() == 2, "старых путей в рекордах не осталось")
-	check(progress.purchases.has("res://levels/main/level_metro.tscn"), "покупка уровня переехала в main/")
+	check(progress.purchases.has("metro") and progress.purchases.size() == 1,
+			"покупка уровня — по id из каталога (v2 → v3)")
 	check(progress.is_done(&"jump") and progress.is_done(&"token"), "подсказки на месте")
 	check(is_equal_approx(settings.music_volume, 0.4) and settings.left_handed, "настройки на месте")
 	save_store.save()

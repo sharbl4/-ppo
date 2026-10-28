@@ -86,7 +86,7 @@ static func is_unlocked(index: int) -> bool:
 		return true
 	var level: Dictionary = LIST[index]
 	if level["kind"] == "bonus":
-		return Progress.purchases.has(level["path"])
+		return Progress.is_owned(ShopCatalog.level_item(level["path"]))
 	for i in range(index - 1, -1, -1):
 		if LIST[i]["kind"] == "main":
 			return is_completed(i)
