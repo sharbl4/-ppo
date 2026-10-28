@@ -113,12 +113,15 @@ func go_back_request() -> void:
 	await frames(1)
 
 
-## Касание (мышь) в точке экрана
+## Касание (мышь) в точке игрового экрана (координаты 640×360).
+## Событие идёт в координатах окна: headless-окно маленькое и растянуто,
+## поэтому точку переводим — иначе (4, 4) окна попадает в кнопку «Назад»
 func click(pos: Vector2) -> void:
+	var window_pos: Vector2 = root.get_final_transform() * pos
 	var event: InputEventMouseButton = InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_LEFT
-	event.position = pos
-	event.global_position = pos
+	event.position = window_pos
+	event.global_position = window_pos
 	event.pressed = true
 	Input.parse_input_event(event)
 	await frames(1)
