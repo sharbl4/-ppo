@@ -112,8 +112,10 @@ func _price_text(item: Dictionary) -> String:
 	return "Цена: %d жетонов" % item["price"]
 
 
-## Подсказка под ценой: «скоро» или сколько не хватает. Иначе пусто
+## Подсказка под ценой: пометка товара, «скоро» или сколько не хватает. Иначе пусто
 func _hint_text(item: Dictionary) -> String:
+	if item.has("note"):
+		return item["note"]
 	if item.get("soon", false):
 		return "Скоро в игре"
 	if Progress.is_owned(item["id"]):

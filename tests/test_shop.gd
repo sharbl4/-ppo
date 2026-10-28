@@ -231,6 +231,10 @@ func test_screen() -> void:
 	check(poor.disabled, "не хватает — кнопка серая")
 	check(card(shop, 0, "Partizan").find_child("Hint", true, false).text == "Не хватает: 5", "подсказка, сколько не хватает")
 	check(card_button(shop, 1, "Central").text == "Открыто", "«Центральный» открыт")
+	var editor_note: bool = true
+	for card_name: String in ["Central", "Soviet", "Kirov"]:
+		editor_note = editor_note and card(shop, 1, card_name).find_child("Hint", true, false).text 				== "Для редактора уровней — скоро"
+	check(editor_note, "у округов — пометка «для редактора уровней — скоро»")
 	check(card_button(shop, 1, "Soviet").text == "Скоро" and card_button(shop, 1, "Soviet").disabled,
 			"«Советский» — скоро")
 	check(card_button(shop, 2, "Metro").disabled, "бонусный уровень — скоро")
