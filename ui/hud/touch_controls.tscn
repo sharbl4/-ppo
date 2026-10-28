@@ -1,6 +1,7 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://ui/hud/touch_controls.gd" id="1_touch"]
+[ext_resource type="Script" path="res://ui/hud/touch_button_face.gd" id="2_face"]
 
 [sub_resource type="Gradient" id="Gradient_normal"]
 offsets = PackedFloat32Array(0, 0.9, 1)
@@ -55,9 +56,8 @@ shape = SubResource("CircleShape2D_button")
 passby_press = true
 action = "move_left"
 
-[node name="Arrow" type="Polygon2D" parent="LeftCorner/LeftButton"]
-color = Color(1, 1, 1, 0.7)
-polygon = PackedVector2Array(20, 28, 34, 18, 34, 38)
+[node name="Face" type="Node2D" parent="LeftCorner/LeftButton"]
+script = ExtResource("2_face")
 
 [node name="RightButton" type="TouchScreenButton" parent="LeftCorner"]
 position = Vector2(68, 0)
@@ -67,9 +67,8 @@ shape = SubResource("CircleShape2D_button")
 passby_press = true
 action = "move_right"
 
-[node name="Arrow" type="Polygon2D" parent="LeftCorner/RightButton"]
-color = Color(1, 1, 1, 0.7)
-polygon = PackedVector2Array(36, 28, 22, 18, 22, 38)
+[node name="Face" type="Node2D" parent="LeftCorner/RightButton"]
+script = ExtResource("2_face")
 
 [node name="RightCorner" type="Control" parent="."]
 layout_mode = 3
@@ -93,6 +92,5 @@ shape = SubResource("CircleShape2D_jump")
 passby_press = true
 action = "jump"
 
-[node name="Arrow" type="Polygon2D" parent="RightCorner/JumpButton"]
-color = Color(1, 1, 1, 0.7)
-polygon = PackedVector2Array(28, 19, 18, 35, 38, 35)
+[node name="Face" type="Node2D" parent="RightCorner/JumpButton"]
+script = ExtResource("2_face")
