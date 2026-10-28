@@ -97,6 +97,9 @@ func close(measured: float, expected: float) -> bool:
 func test_walker(path: String, title: String, ratio_key: String, pos: Vector2, props: Dictionary) -> void:
 	print(title)
 	var node: Node2D = add_scene(path, pos, props)
+	# Голубь и турист встают в случайную точку патруля: с патрулём в 5000 px — за краем
+	# земли, и луч стены разворачивает их о её торец. Ставим обратно в pos
+	node.position.x = pos.x
 	await frames(3)
 	var start: float = node.position.x
 	await frames(frames_for(1.0))
