@@ -33,6 +33,7 @@ func run() -> void:
 	await process_frame
 	test_layout(session)
 	test_properties(session)
+	test_copy_paste(session)
 	screen.queue_free()
 	await process_frame
 	root.get_node("LevelEditorRuntime").session = null
@@ -66,3 +67,21 @@ func test_properties(session: RefCounted) -> void:
 	await process_frame
 	check(screen.get_node("%PropertyList").get_child_count() >= 3,
 			"свойства сгенерированы по схеме Жетона")
+
+
+func test_copy_paste(session: RefCounted) -> void:
+	print("Кнопки копирования на сенсорном экране")
+	var copy: GameButton = _toolbar_button("Копировать")
+	var paste: GameButton = _toolbar_button("Вставить")
+	check(not copy.disabled and paste.disabled, "копировать можно после выбора, вставлять — после копии")
+	copy.pressed.emit()
+	check(not paste.disabled, "кнопка вставки стала доступна")
+	paste.pressed.emit()
+	check(session.data.objects_of("token").size() == 2, "касанием вставлен второй объект")
+
+
+func _toolbar_button(text: String) -> GameButton:
+	for child: Node in screen.get_node("%Toolbar").get_children():
+		if child is GameButton and (child as GameButton).text == text:
+			return child
+	return null

@@ -19,6 +19,8 @@ var can_undo: bool:
 	get: return not _undo.is_empty()
 var can_redo: bool:
 	get: return not _redo.is_empty()
+var has_clipboard: bool:
+	get: return not _clipboard.is_empty()
 
 var _undo: Array[LevelData] = []
 var _redo: Array[LevelData] = []
@@ -167,6 +169,9 @@ func select(item: Dictionary = {}) -> void:
 func copy_object(item: Dictionary) -> bool:
 	if not _contains_item(item):
 		return false
+	var group: String = str(LevelCatalog.get_entry(item["type"]).get("group", ""))
+	if group == "start" or group == "finish":
+		return false
 	_clipboard = item.duplicate(true)
 	return true
 
@@ -175,8 +180,12 @@ func copy_object(item: Dictionary) -> bool:
 func paste_object(at: Vector2i) -> bool:
 	if _before == null or _clipboard.is_empty():
 		return false
-	place_object(_clipboard["type"], at, _clipboard.get("off", Vector2i.ZERO),
-			_clipboard.get("props", {}))
+	var type: String = _clipboard["type"]
+	place_object(type, at, _clipboard.get("off", Vector2i.ZERO), _clipboard.get("props", {}))
+	var placed: Array[Dictionary] = data.objects_of(type)
+	if not placed.is_empty():
+		selected = placed.back()
+		selection_changed.emit()
 	return true
 
 
