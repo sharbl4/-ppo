@@ -1,7 +1,10 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=6 format=3]
 
-[ext_resource type="Script" path="res://core/menu_screen.gd" id="1_screen"]
-[ext_resource type="Theme" path="res://ui/theme/menu_theme.tres" id="2_theme"]
+[ext_resource type="Script" path="res://ui/menus/credits.gd" id="1_screen"]
+[ext_resource type="Theme" path="res://ui/theme/game_theme.tres" id="2_theme"]
+[ext_resource type="PackedScene" path="res://ui/components/menu_background.tscn" id="3_background"]
+[ext_resource type="PackedScene" path="res://ui/components/screen_header.tscn" id="4_header"]
+[ext_resource type="Script" path="res://ui/components/card.gd" id="5_card"]
 
 [node name="Credits" type="Control"]
 layout_mode = 3
@@ -13,15 +16,8 @@ grow_vertical = 2
 theme = ExtResource("2_theme")
 script = ExtResource("1_screen")
 
-[node name="Background" type="ColorRect" parent="."]
+[node name="Background" parent="." instance=ExtResource("3_background")]
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-color = Color(0.12, 0.14, 0.2, 1)
 
 [node name="Margin" type="MarginContainer" parent="."]
 layout_mode = 1
@@ -30,93 +26,82 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 16
-theme_override_constants/margin_top = 12
-theme_override_constants/margin_right = 16
-theme_override_constants/margin_bottom = 12
 
-[node name="VBox" type="VBoxContainer" parent="Margin"]
+[node name="Layout" type="VBoxContainer" parent="Margin"]
 layout_mode = 2
-theme_override_constants/separation = 12
 
-[node name="Header" type="HBoxContainer" parent="Margin/VBox"]
+[node name="Header" parent="Margin/Layout" instance=ExtResource("4_header")]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 16
+title = "Авторы"
 
-[node name="BackButton" type="Button" parent="Margin/VBox/Header"]
-custom_minimum_size = Vector2(110, 40)
-layout_mode = 2
-text = "‹ Назад"
-
-[node name="Title" type="Label" parent="Margin/VBox/Header"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 26
-text = "Авторы"
-vertical_alignment = 1
-
-[node name="Center" type="CenterContainer" parent="Margin/VBox"]
+[node name="Center" type="CenterContainer" parent="Margin/Layout"]
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="Lines" type="VBoxContainer" parent="Margin/VBox/Center"]
+[node name="Card" type="PanelContainer" parent="Margin/Layout/Center"]
 layout_mode = 2
-theme_override_constants/separation = 6
+script = ExtResource("5_card")
 
-[node name="Team" type="Label" parent="Margin/VBox/Center/Lines"]
+[node name="Lines" type="VBoxContainer" parent="Margin/Layout/Center/Card"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.91, 0.46, 0.17, 1)
-theme_override_font_sizes/font_size = 28
+
+[node name="Team" type="Label" parent="Margin/Layout/Center/Card/Lines"]
+layout_mode = 2
+theme_type_variation = &"LabelTitle"
 text = "Команда shertwg"
 horizontal_alignment = 1
 
-[node name="August" type="Label" parent="Margin/VBox/Center/Lines"]
+[node name="People" type="HBoxContainer" parent="Margin/Layout/Center/Card/Lines"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 18
-text = "Август Теске — код"
+alignment = 1
+
+[node name="August" type="VBoxContainer" parent="Margin/Layout/Center/Card/Lines/People"]
+layout_mode = 2
+
+[node name="Name" type="Label" parent="Margin/Layout/Center/Card/Lines/People/August"]
+layout_mode = 2
+theme_type_variation = &"LabelHeading"
+text = "Август Теске"
 horizontal_alignment = 1
 
-[node name="Anton" type="Label" parent="Margin/VBox/Center/Lines"]
+[node name="Role" type="Label" parent="Margin/Layout/Center/Card/Lines/People/August"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 18
-text = "Антон Неделько — графика"
+theme_type_variation = &"LabelCaption"
+text = "код"
 horizontal_alignment = 1
 
-[node name="Gap1" type="Label" parent="Margin/VBox/Center/Lines"]
+[node name="Anton" type="VBoxContainer" parent="Margin/Layout/Center/Card/Lines/People"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 8
-text = " "
+
+[node name="Name" type="Label" parent="Margin/Layout/Center/Card/Lines/People/Anton"]
+layout_mode = 2
+theme_type_variation = &"LabelHeading"
+text = "Антон Неделько"
 horizontal_alignment = 1
 
-[node name="University" type="Label" parent="Margin/VBox/Center/Lines"]
+[node name="Role" type="Label" parent="Margin/Layout/Center/Card/Lines/People/Anton"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.7, 0.74, 0.82, 1)
-theme_override_font_sizes/font_size = 16
+theme_type_variation = &"LabelCaption"
+text = "графика"
+horizontal_alignment = 1
+
+[node name="University" type="Label" parent="Margin/Layout/Center/Card/Lines"]
+layout_mode = 2
+theme_type_variation = &"LabelBold"
 text = "ОмГТУ, группа ФИТ-261"
 horizontal_alignment = 1
 
-[node name="Gap2" type="Label" parent="Margin/VBox/Center/Lines"]
+[node name="Godot" type="Label" parent="Margin/Layout/Center/Card/Lines"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 8
-text = " "
-horizontal_alignment = 1
-
-[node name="Godot" type="Label" parent="Margin/VBox/Center/Lines"]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_font_sizes/font_size = 16
+theme_type_variation = &"LabelCaption"
 text = "Сделано на Godot Engine"
 horizontal_alignment = 1
 
-[node name="GodotLicense" type="Label" parent="Margin/VBox/Center/Lines"]
+[node name="GodotLicense" type="Label" parent="Margin/Layout/Center/Card/Lines"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.7, 0.74, 0.82, 1)
-theme_override_font_sizes/font_size = 11
+theme_type_variation = &"LabelSmall"
 text = "Godot Engine — лицензия MIT, © Juan Linietsky, Ariel Manzur и сообщество Godot"
 horizontal_alignment = 1
-
-[connection signal="pressed" from="Margin/VBox/Header/BackButton" to="." method="go_back"]
