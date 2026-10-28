@@ -27,6 +27,8 @@ func run() -> void:
 	save_store = root.get_node("SaveStore")
 	save_store.save_path = SAVE
 	DirAccess.remove_absolute(SAVE)
+	# Здесь проверяем паузу, а не переходы: «Заново» и «В меню» — без шторки, сразу
+	root.get_node("UiRouter").instant = true
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	if not args.is_empty():
 		game_state.game_speed = float(args[0])
