@@ -51,6 +51,7 @@ const PASS_ACTIONS: Array[StringName] = [&"manhole"]
 
 # Герой в зоне
 var player_inside: bool = false
+
 # Действие сделано, пока герой был здесь: зона молчит до перезапуска уровня
 var _done_here: bool = false
 
@@ -67,6 +68,17 @@ func _ready() -> void:
 	Progress.hint_done.connect(_on_hint_done)
 	Settings.changed.connect(update_hint)
 	Progress.hints_reset.connect(update_hint)
+
+
+## Показать или спрятать плашку по _should_show()
+func update_hint() -> void:
+	var panel: Node = get_tree().get_first_node_in_group("hint_panel")
+	if panel == null:
+		return
+	if _should_show():
+		panel.show_hint(self, _get_text(), _get_icon())
+	else:
+		panel.hide_hint(self)
 
 
 ## Текст подсказки (свой или готовый)
@@ -96,17 +108,6 @@ func _should_show() -> bool:
 		return false
 	var hint_action: StringName = _get_action()
 	return hint_action == &"" or not Progress.is_done(hint_action)
-
-
-## Показать или спрятать плашку по _should_show()
-func update_hint() -> void:
-	var panel: Node = get_tree().get_first_node_in_group("hint_panel")
-	if panel == null:
-		return
-	if _should_show():
-		panel.show_hint(self, _get_text(), _get_icon())
-	else:
-		panel.hide_hint(self)
 
 
 func _on_body_entered(body: Node2D) -> void:

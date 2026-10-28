@@ -13,9 +13,10 @@ var controls: Dictionary = {}
 # Что-то меняли, а на диск ещё не записали
 var changed: bool = false
 
-@onready var tabs: TabContainer = $Margin/VBox/Tabs
 # Строка «жетонов столько-то, пройдено столько-то» на вкладке «Данные»
 var _progress_label: Label
+
+@onready var tabs: TabContainer = $Margin/VBox/Tabs
 
 
 func _ready() -> void:

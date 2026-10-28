@@ -3,6 +3,8 @@ extends Enemy
 # Сорока: висит на месте, а когда герой рядом — пикирует на него и возвращается.
 # Прыжок сверху её побеждает, даже во время пике (это умеет любой Enemy).
 
+enum State { HOVER, DIVE, RETURN }
+
 ## Если герой ближе этого расстояния — сорока пикирует
 @export var detect_radius: float = 90.0
 ## Скорость пикирования — доля от скорости героя (Tempo.HERO_SPEED).
@@ -27,19 +29,18 @@ extends Enemy
 ## Как быстро меняется наклон (больше — резче)
 @export var tilt_speed: float = 10.0
 
-enum State { HOVER, DIVE, RETURN }
-
 var state: State = State.HOVER
+# Куда пикирует: где герой будет к концу пике
+var target: Vector2
+var time: float = 0.0
+
 # Скорости пике и возврата, пикселей в секунду (считаются в _ready)
 var _dive_speed: float = 0.0
 var _return_speed: float = 0.0
 # Точка, где сорока висит
 var _home: Vector2
-# Куда пикирует: где герой будет к концу пике
-var target: Vector2
 # Сколько ещё отдыхать до следующего пике
 var _rest_timer: float = 0.0
-var time: float = 0.0
 # Время для взмахов (идёт всегда, а не только пока висит)
 var _flap_time: float = 0.0
 
@@ -52,6 +53,26 @@ func _ready() -> void:
 	_home = position
 	_dive_speed = dive_speed_ratio * Tempo.HERO_SPEED
 	_return_speed = return_speed_ratio * Tempo.HERO_SPEED
+
+
+## Висит и возвращается — машет крыльями; в пике — крылья прижаты, клюв вниз
+func _process(delta: float) -> void:
+	if dead:
+		return
+	_flap_time += delta
+	var tilt: float = 0.0
+	if state == State.DIVE:
+		pose.play(&"dive")
+		wing.scale.y = dive_wing_scale
+		wing.rotation = -deg_to_rad(dive_wing_angle)
+		# Наклон по направлению пике (картинка уже отражена в сторону полёта)
+		var dir: Vector2 = target - position
+		tilt = clampf(atan2(dir.y, absf(dir.x)), 0.0, deg_to_rad(dive_tilt_max))
+	else:
+		pose.play(&"fly")
+		wing.scale.y = cos(_flap_time * flap_speed)
+		wing.rotation = 0.0
+	pose.tilt = lerp_angle(pose.tilt, tilt, 1.0 - exp(-tilt_speed * delta))
 
 
 func move(delta: float) -> void:
@@ -73,26 +94,6 @@ func move(delta: float) -> void:
 			if _fly_to(_home, _return_speed, delta):
 				_rest_timer = rest_time
 				state = State.HOVER
-
-
-## Висит и возвращается — машет крыльями; в пике — крылья прижаты, клюв вниз
-func _process(delta: float) -> void:
-	if dead:
-		return
-	_flap_time += delta
-	var tilt: float = 0.0
-	if state == State.DIVE:
-		pose.play(&"dive")
-		wing.scale.y = dive_wing_scale
-		wing.rotation = -deg_to_rad(dive_wing_angle)
-		# Наклон по направлению пике (картинка уже отражена в сторону полёта)
-		var dir: Vector2 = target - position
-		tilt = clampf(atan2(dir.y, absf(dir.x)), 0.0, deg_to_rad(dive_tilt_max))
-	else:
-		pose.play(&"fly")
-		wing.scale.y = cos(_flap_time * flap_speed)
-		wing.rotation = 0.0
-	pose.tilt = lerp_angle(pose.tilt, tilt, 1.0 - exp(-tilt_speed * delta))
 
 
 ## Куда пикировать: туда, где окажется герой, пока сорока летит,

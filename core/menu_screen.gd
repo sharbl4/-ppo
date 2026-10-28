@@ -38,10 +38,6 @@ func _enter_tree() -> void:
 	apply_focus_frame(self)
 
 
-func _exit_tree() -> void:
-	get_tree().set_quit_on_go_back(quit_on_go_back_before)
-
-
 func _input(event: InputEvent) -> void:
 	if note_input(event):
 		apply_focus_frame(self)
@@ -56,6 +52,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		go_back()
+
+
+func _exit_tree() -> void:
+	get_tree().set_quit_on_go_back(quit_on_go_back_before)
 
 
 ## Escape. Обычно — как «Назад»; главное меню вместо этого спрашивает, выйти ли
@@ -91,11 +91,6 @@ func confirm(title: String, text: String, ok_text: String, on_ok: Callable) -> C
 	return dialog
 
 
-func _on_dialog_visibility_changed(dialog: ConfirmationDialog) -> void:
-	if not dialog.visible:
-		dialog.queue_free()
-
-
 ## Запомнить, чем пользуется игрок. true — режим поменялся (пора перекрасить рамки)
 static func note_input(event: InputEvent) -> bool:
 	var keyboard: bool = keyboard_used
@@ -125,3 +120,8 @@ static func apply_focus_frame(root: Control) -> void:
 			theme_without_focus.set_stylebox(&"focus", type, empty)
 		theme_without_focus.set_stylebox(&"tab_focus", &"TabContainer", empty)
 	root.theme = theme_without_focus
+
+
+func _on_dialog_visibility_changed(dialog: ConfirmationDialog) -> void:
+	if not dialog.visible:
+		dialog.queue_free()

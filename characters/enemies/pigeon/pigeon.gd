@@ -26,6 +26,7 @@ var direction: float = 1.0
 var start_x: float
 # Уже встал на землю (это делается один раз, в первом физическом кадре)
 var snapped_to_floor: bool = false
+
 # Фаза шага для кивков
 var _step_phase: float = 0.0
 
@@ -42,6 +43,16 @@ func _ready() -> void:
 	direction = [-1.0, 1.0].pick_random()
 	body.scale.x = direction
 	position.x = start_x + randf_range(-patrol_distance, patrol_distance)
+
+
+## Кивает головой в такт шагам: вперёд-вниз и обратно
+func _process(delta: float) -> void:
+	if dead:
+		return
+	pose.play(&"walk")
+	_step_phase += speed * delta / step_length * TAU
+	var nod: float = (1.0 - cos(_step_phase)) / 2.0
+	head.position = Vector2(nod * nod_distance, nod * nod_distance / 2.0)
 
 
 func move(delta: float) -> void:
@@ -61,16 +72,6 @@ func move(delta: float) -> void:
 	# Упёрлись в стену (героя не считаем)
 	elif wall_ray.is_colliding() and not wall_ray.get_collider() is Player:
 		turn_around()
-
-
-## Кивает головой в такт шагам: вперёд-вниз и обратно
-func _process(delta: float) -> void:
-	if dead:
-		return
-	pose.play(&"walk")
-	_step_phase += speed * delta / step_length * TAU
-	var nod: float = (1.0 - cos(_step_phase)) / 2.0
-	head.position = Vector2(nod * nod_distance, nod * nod_distance / 2.0)
 
 
 ## Развернуться: меняем направление и отражаем картинку вместе с лучом

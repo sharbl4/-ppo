@@ -195,21 +195,26 @@ func hurt_frames() -> Array:
 func leg_forward(hip: int) -> Array:
 	return [Vector2i(hip, 25), Vector2i(hip + 2, 26), Vector2i(hip + 4, 28)]
 
+
 # Нога под телом, чуть впереди
 func leg_planted(hip: int) -> Array:
 	return [Vector2i(hip, 25), Vector2i(hip + 1, 27), Vector2i(hip + 1, 28)]
+
 
 # Нога прямо под телом
 func leg_under(hip: int) -> Array:
 	return [Vector2i(hip, 25), Vector2i(hip, 28)]
 
+
 # Нога сзади, толкается носком
 func leg_back(hip: int) -> Array:
 	return [Vector2i(hip, 25), Vector2i(hip - 2, 27), Vector2i(hip - 3, 28)]
 
+
 # Пятка заброшена назад
 func leg_kick(hip: int) -> Array:
 	return [Vector2i(hip, 25), Vector2i(hip - 2, 26), Vector2i(hip - 4, 26)]
+
 
 # Нога проходит под телом согнутой, колено вперёд
 func leg_pass(hip: int) -> Array:

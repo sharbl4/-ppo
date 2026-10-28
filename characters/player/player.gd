@@ -2,7 +2,10 @@ class_name Player
 extends CharacterBody2D
 
 ## Сколько секунд пробежать, чтобы подсказка «бег» засчиталась
+
 const RUN_HINT_SECONDS: float = 0.5
+
+const DUST_SCENE: PackedScene = preload("res://objects/effects/dust.tscn")
 
 ## Скорость бега, пикселей в секунду. Темп всего мира — Tempo.HERO_SPEED:
 ## меняй там, тогда мобы и транспорт ускорятся вместе с героем
@@ -68,36 +71,35 @@ const RUN_HINT_SECONDS: float = 0.5
 
 # Точка старта, куда герой возвращается, если нет чекпоинта
 var start_position: Vector2
+# Сколько ещё секунд длится отброс
+var knockback_timer: float = 0.0
+# Планируем прямо сейчас (для анимации крыльев)
+var gliding: bool = false
+# Сколько ещё секунд можно прыгнуть после схода с края
+var coyote_timer: float = 0.0
+# Куда смотрит герой: 1 — вправо, -1 — влево (Body.scale.x)
+var facing: float = 1.0
+
 # Неуязвим после удара врага или возврата после ямы
 var _invulnerable: bool = false
 # Сколько ещё секунд длится неуязвимость
 var _invulnerable_timer: float = 0.0
-# Сколько ещё секунд длится отброс
-var knockback_timer: float = 0.0
 # Мигание во время неуязвимости
 var _blink_tween: Tween
-# Планируем прямо сейчас (для анимации крыльев)
-var gliding: bool = false
 # Время для взмахов и мигания крыльев
 var _wing_time: float = 0.0
-# Сколько ещё секунд можно прыгнуть после схода с края
-var coyote_timer: float = 0.0
 # Сколько секунд уже пробежал (для подсказки «бег»)
 var _run_hint_time: float = 0.0
 # Сколько ещё секунд ждёт нажатый заранее прыжок
 var _jump_buffer_timer: float = 0.0
 # Летим вверх от прыжка с земли: отпустил кнопку — прыжок ниже (отскок от врага не срезается)
 var _jump_rising: bool = false
-# Куда смотрит герой: 1 — вправо, -1 — влево (Body.scale.x)
-var facing: float = 1.0
 # Стоял ли на земле в прошлом кадре — чтобы заметить приземление
 var _was_on_floor: bool = true
 # Фаза шага на бегу (для подпрыгивания картинки)
 var _run_phase: float = 0.0
 # Сколько ещё ждать до следующей пыли от разворота
 var _turn_dust_timer: float = 0.0
-
-const DUST_SCENE: PackedScene = preload("res://objects/effects/dust.tscn")
 
 @onready var body: Node2D = $Body
 @onready var pose: Pose = $Body/Pose
@@ -111,6 +113,35 @@ func _ready() -> void:
 	start_position = global_position
 	# По группе героя находят враги (например, сорока)
 	add_to_group("player")
+
+
+## Крылья: видны только с бонусом, машут при планировании, мигают в конце
+func _process(delta: float) -> void:
+	if not GameState.has_bonus(&"glide"):
+		wings.visible = false
+		return
+
+	_wing_time += delta
+	var angle: float
+	if gliding:
+		angle = sin(_wing_time * flap_speed) * deg_to_rad(30.0)
+	else:
+		# Сложены вдоль тела
+		angle = deg_to_rad(-70.0)
+	# Левое крыло поворачиваем в одну сторону, правое — зеркально
+	_left_wing.rotation = angle
+	_right_wing.rotation = -angle
+
+	wings.visible = true
+	wings.modulate.a = 1.0
+	var time_left: float = GameState.get_bonus_time(&"glide")
+	if time_left < bonus_warning_time:
+		if Settings.reduce_flashes:
+			# Без мигания: крылья плавно тускнеют к концу бонуса
+			wings.modulate.a = lerpf(0.25, 1.0, time_left / bonus_warning_time)
+		else:
+			# Бонус скоро кончится: мигаем раз в 0.2 секунды
+			wings.visible = fmod(_wing_time, 0.2) < 0.1
 
 
 func _physics_process(delta: float) -> void:
@@ -181,6 +212,67 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_note_hint_actions(delta)
 	_animate(delta, fall_speed)
+
+
+## Скорость бега с учётом множителя бега и бонуса «Кофе»
+func get_run_speed() -> float:
+	var run_speed: float = speed * GameState.run_speed_multiplier
+	if GameState.has_bonus(&"coffee"):
+		return run_speed * coffee_speed_multiplier
+	return run_speed
+
+
+## Яма или падение: герой теряет жизнь и возвращается к кофейне или на старт
+func hurt() -> void:
+	Sfx.play(&"fall")
+	GameState.lose_life()
+	_respawn()
+
+
+## Удар врага: жизнь минус, отброс и неуязвимость, но без возврата на старт
+func hit_by_enemy(enemy_x: float) -> void:
+	if _invulnerable:
+		return
+	Sfx.play(&"hurt")
+	GameState.lose_life()
+
+	# Отбрасываем в сторону от врага
+	var side: float = 1.0
+	if global_position.x < enemy_x:
+		side = -1.0
+	velocity = Vector2(knockback_velocity.x * side, knockback_velocity.y)
+	_jump_rising = false
+	# Смотрим на врага, хоть и летим от него
+	facing = -side
+	body.scale.x = facing
+	knockback_timer = knockback_time
+	start_invulnerability()
+
+
+## Неуязвимость с миганием на invulnerable_time секунд.
+## Если уже мигаем — просто продлеваем время.
+## С настройкой «меньше вспышек» не мигаем, а просто полупрозрачны
+func start_invulnerability() -> void:
+	_invulnerable_timer = invulnerable_time
+	if _invulnerable:
+		return
+	_invulnerable = true
+	if Settings.reduce_flashes:
+		modulate.a = 0.5
+		return
+	_blink_tween = create_tween().set_loops()
+	_blink_tween.tween_property(self, "modulate:a", 0.3, 0.1)
+	_blink_tween.tween_property(self, "modulate:a", 1.0, 0.1)
+
+
+## Отскок вверх после прыжка на врага; с зажатым прыжком — выше
+func bounce() -> void:
+	_jump_rising = false
+	pose.squash(jump_stretch)
+	if Input.is_action_pressed("jump"):
+		velocity.y = stomp_bounce_high
+	else:
+		velocity.y = stomp_bounce
 
 
 ## Действия для обучающих подсказок: побегал, планирует, едет на транспорте
@@ -271,102 +363,12 @@ func _spawn_dust() -> void:
 	dust.global_position = Vector2(global_position.x, _bottom_y())
 
 
-## Крылья: видны только с бонусом, машут при планировании, мигают в конце
-func _process(delta: float) -> void:
-	if not GameState.has_bonus(&"glide"):
-		wings.visible = false
-		return
-
-	_wing_time += delta
-	var angle: float
-	if gliding:
-		angle = sin(_wing_time * flap_speed) * deg_to_rad(30.0)
-	else:
-		# Сложены вдоль тела
-		angle = deg_to_rad(-70.0)
-	# Левое крыло поворачиваем в одну сторону, правое — зеркально
-	_left_wing.rotation = angle
-	_right_wing.rotation = -angle
-
-	wings.visible = true
-	wings.modulate.a = 1.0
-	var time_left: float = GameState.get_bonus_time(&"glide")
-	if time_left < bonus_warning_time:
-		if Settings.reduce_flashes:
-			# Без мигания: крылья плавно тускнеют к концу бонуса
-			wings.modulate.a = lerpf(0.25, 1.0, time_left / bonus_warning_time)
-		else:
-			# Бонус скоро кончится: мигаем раз в 0.2 секунды
-			wings.visible = fmod(_wing_time, 0.2) < 0.1
-
-
-## Скорость бега с учётом множителя бега и бонуса «Кофе»
-func get_run_speed() -> float:
-	var run_speed: float = speed * GameState.run_speed_multiplier
-	if GameState.has_bonus(&"coffee"):
-		return run_speed * coffee_speed_multiplier
-	return run_speed
-
-
-## Яма или падение: герой теряет жизнь и возвращается к кофейне или на старт
-func hurt() -> void:
-	Sfx.play(&"fall")
-	GameState.lose_life()
-	_respawn()
-
-
-## Удар врага: жизнь минус, отброс и неуязвимость, но без возврата на старт
-func hit_by_enemy(enemy_x: float) -> void:
-	if _invulnerable:
-		return
-	Sfx.play(&"hurt")
-	GameState.lose_life()
-
-	# Отбрасываем в сторону от врага
-	var side: float = 1.0
-	if global_position.x < enemy_x:
-		side = -1.0
-	velocity = Vector2(knockback_velocity.x * side, knockback_velocity.y)
-	_jump_rising = false
-	# Смотрим на врага, хоть и летим от него
-	facing = -side
-	body.scale.x = facing
-	knockback_timer = knockback_time
-	start_invulnerability()
-
-
-## Неуязвимость с миганием на invulnerable_time секунд.
-## Если уже мигаем — просто продлеваем время.
-## С настройкой «меньше вспышек» не мигаем, а просто полупрозрачны
-func start_invulnerability() -> void:
-	_invulnerable_timer = invulnerable_time
-	if _invulnerable:
-		return
-	_invulnerable = true
-	if Settings.reduce_flashes:
-		modulate.a = 0.5
-		return
-	_blink_tween = create_tween().set_loops()
-	_blink_tween.tween_property(self, "modulate:a", 0.3, 0.1)
-	_blink_tween.tween_property(self, "modulate:a", 1.0, 0.1)
-
-
 ## Неуязвимость закончилась: перестаём мигать
 func _end_invulnerability() -> void:
 	_invulnerable = false
 	if _blink_tween != null:
 		_blink_tween.kill()
 	modulate.a = 1.0
-
-
-## Отскок вверх после прыжка на врага; с зажатым прыжком — выше
-func bounce() -> void:
-	_jump_rising = false
-	pose.squash(jump_stretch)
-	if Input.is_action_pressed("jump"):
-		velocity.y = stomp_bounce_high
-	else:
-		velocity.y = stomp_bounce
 
 
 ## Нижний край героя (по форме коллизии)

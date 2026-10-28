@@ -19,12 +19,13 @@ extends Enemy
 
 # Скорость полёта, пикселей в секунду, и частота волны (считаются в _ready)
 var speed: float = 0.0
-var _wave_speed: float = 0.0
 # 1 — летим вправо, -1 — влево
 var direction: float = 1.0
 var start_position: Vector2
 # Своё время у каждой вороны, чтобы они летали не синхронно
 var time: float = 0.0
+
+var _wave_speed: float = 0.0
 
 @onready var body: Node2D = $Body
 @onready var pose: Pose = $Body/Pose
@@ -36,6 +37,14 @@ func _ready() -> void:
 	time = randf() * TAU
 	speed = speed_ratio * Tempo.HERO_SPEED
 	_wave_speed = TAU * speed / maxf(wave_length, 1.0)
+
+
+## Машет крыльями: крыло «складывается» вниз и раскрывается вверх
+func _process(_delta: float) -> void:
+	if dead:
+		return
+	pose.play(&"fly")
+	wing.scale.y = cos(time * flap_speed)
 
 
 func move(delta: float) -> void:
@@ -50,14 +59,6 @@ func move(delta: float) -> void:
 	elif position.x < start_position.x - patrol_distance:
 		position.x = start_position.x - patrol_distance
 		turn_around()
-
-
-## Машет крыльями: крыло «складывается» вниз и раскрывается вверх
-func _process(_delta: float) -> void:
-	if dead:
-		return
-	pose.play(&"fly")
-	wing.scale.y = cos(time * flap_speed)
 
 
 ## Развернуться и отразить картинку

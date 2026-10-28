@@ -32,6 +32,7 @@ var speed: float = 0.0
 var direction: float = -1.0
 # Уже встал на землю (это делается один раз, в первом физическом кадре)
 var snapped_to_floor: bool = false
+
 # Части сломанного самоката, их скорости и вращение (по одному на часть)
 var _pieces: Array[Node2D] = []
 var _piece_velocities: Array[Vector2] = []
@@ -53,6 +54,16 @@ func _ready() -> void:
 	speed = speed_ratio * Tempo.HERO_SPEED
 
 
+## Колёса крутятся: за оборот самокат проезжает длину колеса
+func _process(delta: float) -> void:
+	if dead:
+		return
+	pose.play(&"ride")
+	var angle: float = speed * delta / wheel_radius
+	back_wheel.rotation += angle
+	front_wheel.rotation += angle
+
+
 func move(delta: float) -> void:
 	if not snapped_to_floor:
 		snapped_to_floor = true
@@ -69,16 +80,6 @@ func move(delta: float) -> void:
 	var edge_ahead: bool = not _floor_ray.is_colliding()
 	if wall_ahead or edge_ahead:
 		turn_around()
-
-
-## Колёса крутятся: за оборот самокат проезжает длину колеса
-func _process(delta: float) -> void:
-	if dead:
-		return
-	pose.play(&"ride")
-	var angle: float = speed * delta / wheel_radius
-	back_wheel.rotation += angle
-	front_wheel.rotation += angle
 
 
 ## Развернуться: меняем направление и отражаем картинку вместе с лучами
@@ -100,16 +101,6 @@ func start_death_animation() -> void:
 	body.visible = false
 
 
-## Часть отлетает в свою сторону (задние — назад, передние — вперёд) и крутится туда же
-func _add_piece(piece: Node2D, velocity: Vector2, spin: float) -> void:
-	var side: float = signf(piece.global_position.x - global_position.x)
-	piece.reparent(self)
-	_pieces.append(piece)
-	var spread: float = randf_range(0.8, 1.2)
-	_piece_velocities.append(Vector2(velocity.x * side * spread, velocity.y * randf_range(0.9, 1.1)))
-	_piece_spins.append(spin * side * spread)
-
-
 ## Части падают и крутятся; все упали за экран — удаляемся
 func fall(delta: float) -> void:
 	stars.rotation += stars_speed * delta
@@ -122,3 +113,13 @@ func fall(delta: float) -> void:
 			all_fallen = false
 	if all_fallen:
 		queue_free()
+
+
+## Часть отлетает в свою сторону (задние — назад, передние — вперёд) и крутится туда же
+func _add_piece(piece: Node2D, velocity: Vector2, spin: float) -> void:
+	var side: float = signf(piece.global_position.x - global_position.x)
+	piece.reparent(self)
+	_pieces.append(piece)
+	var spread: float = randf_range(0.8, 1.2)
+	_piece_velocities.append(Vector2(velocity.x * side * spread, velocity.y * randf_range(0.9, 1.1)))
+	_piece_spins.append(spin * side * spread)

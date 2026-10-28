@@ -45,12 +45,13 @@ extends Camera2D
 
 # Куда смотрим: 1 — вправо, -1 — влево (look_ahead)
 var facing: float = 1.0
+# Куда смотрит камера (центр экрана), глобальные координаты
+var center: Vector2 = Vector2.ZERO
+
 # Текущее упреждение (со знаком), пикселей от героя (look_ahead)
 var _ahead: float = 0.0
 # Высота героя, когда он последний раз стоял на земле (locked)
 var _ground_y: float = 0.0
-# Куда смотрит камера (центр экрана), глобальные координаты
-var center: Vector2 = Vector2.ZERO
 # Первый кадр — ставим камеру сразу на место, без проезда
 var _started: bool = false
 

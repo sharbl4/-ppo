@@ -19,12 +19,13 @@ var bob: float = 0.0
 var tilt: float = 0.0
 # Постоянная растяжка (например, поза при планировании)
 var stretch: Vector2 = Vector2.ONE
+# Где узел стоит в сцене: от этого места считаем bob
+var base_position: Vector2
+
 # Сжатие от прыжка или приземления — само возвращается к 1
 var _squash_scale: Vector2 = Vector2.ONE
 # Толчок-наклон (самокат на развороте) — сам возвращается к 0
 var _kick_angle: float = 0.0
-# Где узел стоит в сцене: от этого места считаем bob
-var base_position: Vector2
 
 @onready var _sprite: AnimatedSprite2D = $Sprite
 @onready var placeholder: Node2D = $Placeholder

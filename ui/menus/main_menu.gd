@@ -11,6 +11,9 @@ const MY_LEVELS: String = "res://ui/menus/my_levels.tscn"
 const SETTINGS: String = "res://ui/screens/settings_screen.tscn"
 const CREDITS: String = "res://ui/menus/credits.tscn"
 
+# Открытое окно «Выйти из игры?» (или null)
+var _quit_dialog: ConfirmationDialog = null
+
 @onready var _play_button: Button = $Center/VBox/Buttons/PlayButton
 @onready var _shop_button: Button = $Center/VBox/Buttons/ShopButton
 @onready var _my_levels_button: Button = $Center/VBox/Buttons/MyLevelsButton
@@ -18,9 +21,6 @@ const CREDITS: String = "res://ui/menus/credits.tscn"
 @onready var _credits_button: Button = $Center/VBox/Buttons/CreditsButton
 @onready var _exit_button: Button = $Center/VBox/Buttons/ExitButton
 @onready var wallet_label: Label = $Center/VBox/WalletLabel
-
-# Открытое окно «Выйти из игры?» (или null)
-var _quit_dialog: ConfirmationDialog = null
 
 
 func _ready() -> void:

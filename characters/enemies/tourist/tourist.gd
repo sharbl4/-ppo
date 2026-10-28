@@ -36,6 +36,7 @@ var direction: float = 1.0
 var start_x: float
 # Уже встал на землю (это делается один раз, в первом физическом кадре)
 var snapped_to_floor: bool = false
+
 # Сколько секунд до следующего фото и сколько ещё горит вспышка
 var _photo_timer: float = 0.0
 var _flash_timer: float = 0.0
@@ -58,6 +59,22 @@ func _ready() -> void:
 	flash.visible = false
 
 
+## Переминается с ноги на ногу: качается и по очереди приподнимает ноги
+func _process(delta: float) -> void:
+	var walking: bool = patrol_distance > 0.0 and _flash_timer <= 0.0
+	if _flash_timer > 0.0:
+		pose.play(&"photo")
+	elif walking:
+		pose.play(&"walk")
+	else:
+		pose.play(&"idle")
+	_sway_phase += delta * (walk_sway_speed if walking else idle_sway_speed)
+	var sway: float = sin(_sway_phase)
+	pose.tilt = deg_to_rad(sway_degrees) * sway
+	_left_leg.position.y = -maxf(sway, 0.0) * step_height
+	_right_leg.position.y = -maxf(-sway, 0.0) * step_height
+
+
 func _physics_process(delta: float) -> void:
 	if not snapped_to_floor:
 		snapped_to_floor = true
@@ -77,22 +94,6 @@ func _physics_process(delta: float) -> void:
 
 	if patrol_distance > 0.0:
 		walk(delta)
-
-
-## Переминается с ноги на ногу: качается и по очереди приподнимает ноги
-func _process(delta: float) -> void:
-	var walking: bool = patrol_distance > 0.0 and _flash_timer <= 0.0
-	if _flash_timer > 0.0:
-		pose.play(&"photo")
-	elif walking:
-		pose.play(&"walk")
-	else:
-		pose.play(&"idle")
-	_sway_phase += delta * (walk_sway_speed if walking else idle_sway_speed)
-	var sway: float = sin(_sway_phase)
-	pose.tilt = deg_to_rad(sway_degrees) * sway
-	_left_leg.position.y = -maxf(sway, 0.0) * step_height
-	_right_leg.position.y = -maxf(-sway, 0.0) * step_height
 
 
 ## Шаг туда-обратно в пределах patrol_distance

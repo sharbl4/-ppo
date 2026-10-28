@@ -70,8 +70,6 @@ var level_time: float = 0.0
 var timer_running: bool = false
 ## Стоим на паузе (экран паузы открыт). Проигрыш — это не пауза
 var paused_by_player: bool = false
-## За эту попытку крутили отладочную скорость (game_speed или бег не по умолчанию)
-var _debug_tuned: bool = false
 ## Активные бонусы: имя бонуса -> сколько секунд ещё осталось (игровых)
 var bonuses: Dictionary[StringName, float] = {}
 ## Скорость игры: 1.0 — по часам, 1.2 — на 20% быстрее. Уровень (level.gd) ставит её
@@ -81,6 +79,9 @@ var game_speed: float = DEFAULT_GAME_SPEED
 ## Множитель скорости бега героя (только бег, не темп игры). Только для отладки:
 ## крутится клавишами (ui/hud/debug_speed.gd), в игре всегда 1.0 — скорость задаёт player.speed
 var run_speed_multiplier: float = 1.0
+
+## За эту попытку крутили отладочную скорость (game_speed или бег не по умолчанию)
+var _debug_tuned: bool = false
 
 
 ## Отсчитываем время бонусов и таймер прохождения
@@ -179,12 +180,6 @@ func lose_life() -> void:
 		get_tree().paused = true
 		# Счёт пока не откатываем — его покажет экран проигрыша
 		game_over.emit()
-
-
-## Отпустить кнопки движения: на паузе отпускание не дойдёт, и движение залипнет
-func _release_actions() -> void:
-	for action: StringName in MOVE_ACTIONS:
-		Input.action_release(action)
 
 
 ## Можно ли сейчас поставить паузу: идёт уровень (таймер запущен), жизни есть
@@ -309,6 +304,12 @@ func add_tokens(amount: int) -> void:
 func set_level_tokens(value: int) -> void:
 	level_tokens = value
 	tokens_changed.emit(level_tokens)
+
+
+## Отпустить кнопки движения: на паузе отпускание не дойдёт, и движение залипнет
+func _release_actions() -> void:
+	for action: StringName in MOVE_ACTIONS:
+		Input.action_release(action)
 
 
 ## Рекорд уровня в Progress. С отладочной скоростью рекорд не пишется

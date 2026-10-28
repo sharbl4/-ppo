@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 ## Бонус скоро кончится: последние столько настоящих секунд отсчёт красный
+
 const BONUS_WARNING_SECONDS: float = 1.5
 const WARNING_COLOR: Color = Color(1.0, 0.3, 0.25)
 

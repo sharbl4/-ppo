@@ -3,11 +3,11 @@ extends Area2D
 # Финиш уровня: герой касается — экран итогов уровня, а с него — следующий
 # уровень (или финал, если уровень последний)
 
+const LEVEL_COMPLETE: String = "res://ui/screens/level_complete.tscn"
+
 ## Следующий уровень — только чтобы переопределить порядок. Пусто (обычно) —
 ## следующий основной по списку Levels.LIST, а после последнего — финал
 @export_file("*.tscn") var next_level: String = ""
-
-const LEVEL_COMPLETE: String = "res://ui/screens/level_complete.tscn"
 
 # Чтобы финиш не сработал дважды
 var finished: bool = false

@@ -29,6 +29,7 @@ const BUTTON_ICON: Script = preload("res://ui/hud/hint_button_icon.gd")
 var touch_icons: bool = OS.has_feature("mobile")
 # Зона, чья подсказка сейчас на плашке (null — плашка пустая или прячется)
 var current_zone: Node = null
+
 var _fade_tween: Tween
 
 @onready var panel: PanelContainer = $Center/Panel
