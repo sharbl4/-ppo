@@ -114,7 +114,11 @@ func make_other_level() -> void:
 	other.free()
 
 
-func finish_sandbox(next_level: String, level_time: float, gained: int, tokens: int) -> void:
+## last — как будто песочница последний основной уровень (после неё на диске могут
+## быть настоящие уровни, а тесту нужен «Финал»). Переход к итогам отложен, поэтому
+## подменить следующий уровень сразу после финиша успеваем
+func finish_sandbox(next_level: String, level_time: float, gained: int, tokens: int,
+		last: bool = false) -> void:
 	change_scene_to_file(SANDBOX)
 	await wait_scene("LevelSandbox")
 	for i in 30:
@@ -128,6 +132,8 @@ func finish_sandbox(next_level: String, level_time: float, gained: int, tokens: 
 	finish.set("next_level", next_level)
 	sounds.clear()
 	finish.call("_on_body_entered", current_scene.get_node("Player"))
+	if last:
+		game_state.last_next_level = ""
 	check(await wait_scene("LevelComplete"), "финиш открывает итоги уровня")
 
 
@@ -344,7 +350,7 @@ func test_replay() -> void:
 func test_final_and_win_screen() -> void:
 	print("Последний основной уровень — «Финал», экран победы")
 	game_state.reset_game()
-	await finish_sandbox("", 25.0, 5, 0)
+	await finish_sandbox("", 25.0, 5, 0, true)
 	await wait_reveal()
 	check(button("NextButton").text == "Финал", "без следующего уровня — «Финал»")
 	var total: int = game_state.score
