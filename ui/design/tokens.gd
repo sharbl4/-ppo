@@ -134,6 +134,33 @@ const ICON_SIZE_LARGE: int = 40
 const TOGGLE_WIDTH: int = 52
 const TOGGLE_HEIGHT: int = 30
 const TOGGLE_KNOB: int = 22
+## Кольцо прогресса: диаметр и толщина обычного и маленького (в HUD)
+const RING_SIZE: int = 64
+const RING_WIDTH: int = 6
+const RING_SIZE_SMALL: int = 36
+const RING_WIDTH_SMALL: int = 4
+## Значок (бейдж): высота и обводка (тоньше, чем у кнопок, — он мелкий)
+const BADGE_HEIGHT: int = 22
+const BADGE_OUTLINE: int = 2
+
+# ---------- Окна поверх экрана ----------
+
+## Ширина диалога (на узком экране — не шире экрана минус отступы SPACE_4)
+const DIALOG_WIDTH: int = 360
+## Диалог появляется с этого масштаба и пружинит к 1
+const DIALOG_APPEAR_SCALE: float = 0.9
+## Шторка: ширина (на узком экране — во всю ширину), высота не больше этой доли экрана,
+## ручка сверху (ширина × высота, px)
+const SHEET_WIDTH: int = 520
+const SHEET_MAX_HEIGHT: float = 0.85
+const SHEET_HANDLE_WIDTH: int = 40
+const SHEET_HANDLE_HEIGHT: int = 5
+## Шторку смахивают вниз: закрывается, если утащили дальше этой доли её высоты
+## или отпустили быстрее SHEET_FLING_SPEED (px/с)
+const SHEET_DISMISS_SHARE: float = 0.3
+const SHEET_FLING_SPEED: float = 600.0
+## Тост: сколько висит, секунд
+const TOAST_TIME: float = 2.0
 
 # ---------- Движение ----------
 
@@ -205,6 +232,8 @@ const SOUND_COIN: StringName = &"token"
 const SLIDER_TICK_INTERVAL: float = 0.05
 ## Группа кнопок, которые звучат сами (компоненты): общий щелчок Sfx их пропускает
 const OWN_SOUND_GROUP: StringName = &"ui_own_sound"
+## Группа открытых окон поверх экрана (диалог, шторка): «Назад» закрывает верхнее
+const OVERLAY_GROUP: StringName = &"ui_overlay"
 ## Папка иконок (белые SVG; имя иконки — имя файла без .svg)
 const ICON_DIR: String = "res://assets/ui/icons/"
 

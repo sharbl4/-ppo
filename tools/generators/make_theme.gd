@@ -13,7 +13,9 @@ extends SceneTree
 ##   ButtonRound, ButtonRoundSecondary, ButtonRoundGhost, ButtonRoundDanger;
 ##   SegmentTrack, SegmentIndicator (вкладки);
 ##   LabelTitle, LabelSubtitle, LabelCaption, LabelSmall, LabelDisplay (белый с обводкой),
-##   LabelOnDark; PanelLight, PanelDeep;
+##   LabelOnDark, LabelBadge, LabelBadgeOnDark; PanelLight, PanelDeep;
+##   PanelCard, PanelCardSelected, PanelChip, PanelDialog, PanelSheet, PanelToast,
+##   SheetHandle, Badge, BadgeGold, BadgeDanger, BadgeWarning, BadgeNeutral;
 ## - окна и диалоги, вкладки, тумблеры, ползунки, полосы прокрутки, поле ввода.
 
 const OUT_PATH: String = "res://ui/theme/game_theme.tres"
@@ -95,6 +97,8 @@ func labels() -> void:
 	label_variation(&"LabelSmall", body_font, T.FONT_SMALL, T.TEXT_MUTED)
 	label_variation(&"LabelBold", body_bold_font, T.FONT_BODY_SIZE, T.INK)
 	label_variation(&"LabelOnDark", body_font, T.FONT_BODY_SIZE, T.WHITE)
+	label_variation(&"LabelBadge", body_bold_font, T.FONT_SMALL, T.INK)
+	label_variation(&"LabelBadgeOnDark", body_bold_font, T.FONT_SMALL, T.WHITE)
 	# Крупная GD-надпись: белый текст с толстой обводкой primary_dark и мягкой тенью
 	label_variation(&"LabelDisplay", display_font, T.FONT_TITLE, T.WHITE)
 	theme.set_color(&"font_outline_color", &"LabelDisplay", T.PRIMARY_DARK)
@@ -213,6 +217,44 @@ func panels() -> void:
 	theme.set_type_variation(&"PanelDeep", &"PanelContainer")
 	theme.set_stylebox(&"panel", &"PanelDeep",
 			box(T.DEEP, T.PRIMARY_DARK, T.OUTLINE, T.RADIUS_LARGE, T.SPACE_4, T.SPACE_3))
+	# Карточка (уровень, товар) — как кнопка: обводка и «тень» снизу; выбранная — зелёная
+	panel_variation(&"PanelCard", raised_panel(T.SURFACE, T.BORDER, T.SPACE_3))
+	panel_variation(&"PanelCardSelected", raised_panel(T.PRIMARY_LIGHT, T.PRIMARY_DARK, T.SPACE_3))
+	# Фишка (кошелёк в шапке): белая пилюля
+	panel_variation(&"PanelChip", box(T.SURFACE, T.BORDER, T.OUTLINE, T.RADIUS_ROUND, T.SPACE_3, T.SPACE_1))
+	panel_variation(&"PanelDialog", raised_panel(T.SURFACE, T.PRIMARY_DARK, T.SPACE_5))
+	# Шторка: скруглён только верх, снизу прилегает к краю экрана
+	var sheet: StyleBoxFlat = box(T.SURFACE, T.PRIMARY_DARK, T.OUTLINE, T.RADIUS_LARGE, T.SPACE_5, T.SPACE_3)
+	sheet.border_width_bottom = 0
+	sheet.corner_radius_bottom_left = 0
+	sheet.corner_radius_bottom_right = 0
+	panel_variation(&"PanelSheet", sheet)
+	theme.set_type_variation(&"SheetHandle", &"Panel")
+	theme.set_stylebox(&"panel", &"SheetHandle", box(T.BORDER, Color.TRANSPARENT, 0, T.RADIUS_ROUND, 0, 0))
+	panel_variation(&"PanelToast", box(T.DEEP, T.PRIMARY_DARK, T.OUTLINE, T.RADIUS_ROUND, T.SPACE_4, T.SPACE_2))
+	# Значки: заливка роли, обводка её тёмного; текст — ink (на красном — белый)
+	badge(&"Badge", T.PRIMARY, T.PRIMARY_DARK)
+	badge(&"BadgeGold", T.GOLD, T.GOLD_DARK)
+	badge(&"BadgeDanger", T.DANGER, T.DANGER_DARK)
+	badge(&"BadgeWarning", T.WARNING, T.GOLD_DARK)
+	badge(&"BadgeNeutral", T.SURFACE_ALT, T.BORDER)
+
+
+func panel_variation(type: StringName, style: StyleBox) -> void:
+	theme.set_type_variation(type, &"PanelContainer")
+	theme.set_stylebox(&"panel", type, style)
+
+
+## Панель с «тенью» снизу, как у кнопки (карточки, диалог)
+func raised_panel(fill: Color, edge: Color, padding: int) -> StyleBoxFlat:
+	var style: StyleBoxFlat = box(fill, edge, T.OUTLINE, T.RADIUS_LARGE, padding, padding)
+	style.border_width_bottom = T.OUTLINE + T.BUTTON_DEPTH
+	return style
+
+
+## Значок: пилюля с тонкой обводкой BADGE_OUTLINE (он мелкий)
+func badge(type: StringName, fill: Color, edge: Color) -> void:
+	panel_variation(type, box(fill, edge, T.BADGE_OUTLINE, T.RADIUS_ROUND, T.SPACE_2, 0))
 
 
 # ---------- Окна и диалоги ----------
