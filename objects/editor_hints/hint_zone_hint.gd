@@ -1,11 +1,12 @@
 @tool
 extends EditorHint
 
-# Зона подсказки: прямоугольник вправо и вверх от точки и текст подсказки сверху
+## Зона подсказки: прямоугольник вправо и вверх от точки и текст подсказки сверху
 
 const FONT_SIZE: int = 8
 
 
+## Рисует в редакторе зону подсказки и её текст
 func draw_hint() -> void:
 	var size: Vector2 = parent_value("size", Vector2.ZERO)
 	var rect: Rect2 = Rect2(Vector2(0.0, -size.y), size)

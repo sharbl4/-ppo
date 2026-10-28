@@ -1,10 +1,10 @@
 extends SceneTree
 
-# Тест люка со Степанычем. Запуск:
-#   timeout 90 <godot> --headless --path . -s tests/test_manhole.gd [-- 1.4]
-# Число после «--» — скорость игры (game_speed), по умолчанию — как в GameState.
-# Код выхода 0 — всё хорошо, 1 — что-то сломалось (смотри строки «ПРОВАЛ»).
-# class_name проекта здесь не используем (см. CLAUDE.md), только сцены и get().
+## Тест люка со Степанычем. Запуск:
+##   timeout 90 <godot> --headless --path . -s tests/test_manhole.gd [-- 1.4]
+## Число после «--» — скорость игры (game_speed), по умолчанию — как в GameState.
+## Код выхода 0 — всё хорошо, 1 — что-то сломалось (смотри строки «ПРОВАЛ»).
+## class_name проекта здесь не используем (см. CLAUDE.md), только сцены и get().
 
 var failed: int = 0
 var world: Node2D

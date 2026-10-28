@@ -1,7 +1,7 @@
 extends Enemy
 
-# Голубь: ходит туда-обратно и отнимает у героя жизнь при касании.
-# Если прыгнуть ему на голову — погибает (это умеет любой Enemy).
+## Голубь: ходит туда-обратно и отнимает у героя жизнь при касании.
+## Если прыгнуть ему на голову — погибает (это умеет любой Enemy).
 
 ## Скорость ходьбы — доля от скорости героя (Tempo.HERO_SPEED)
 @export var speed_ratio: float = 0.35
@@ -55,6 +55,7 @@ func _process(delta: float) -> void:
 	head.position = Vector2(nod * nod_distance, nod * nod_distance / 2.0)
 
 
+## Ходит туда-обратно по патрулю, у края патруля и у стены разворачивается
 func move(delta: float) -> void:
 	if not snapped_to_floor:
 		snapped_to_floor = true

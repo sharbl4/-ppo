@@ -1,7 +1,7 @@
 extends CanvasLayer
 
-# Экран проигрыша: появляется поверх уровня, когда кончились жизни.
-# Работает на паузе (process_mode = When Paused), остальная игра стоит.
+## Экран проигрыша: появляется поверх уровня, когда кончились жизни.
+## Работает на паузе (process_mode = When Paused), остальная игра стоит.
 
 ## Главное меню
 @export_file("*.tscn") var main_menu: String = "res://ui/menus/main_menu.tscn"

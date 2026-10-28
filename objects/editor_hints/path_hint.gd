@@ -1,9 +1,10 @@
 @tool
 extends EditorHint
 
-# Транспорт: путь до offset и «призрак» коллизии в конечной точке
+## Транспорт: путь до offset и «призрак» коллизии в конечной точке
 
 
+## Рисует в редакторе путь транспорта
 func draw_hint() -> void:
 	var offset: Vector2 = parent_value("offset", Vector2.ZERO)
 	var shape_node: Node = get_parent().get_node_or_null("CollisionShape2D")
