@@ -4,6 +4,7 @@ extends MenuScreen
 ## тайлы/объекты берутся из LevelTiles и LevelCatalog.
 
 const BUTTON_SCENE: PackedScene = preload("res://ui/components/game_button.tscn")
+const TUTORIAL_SCRIPT: GDScript = preload("res://ui/editor/editor_tutorial.gd")
 const CATEGORY_ORDER: Array[int] = [LevelCatalog.Category.START, LevelCatalog.Category.BONUS,
 		LevelCatalog.Category.ENEMY, LevelCatalog.Category.TRANSPORT,
 		LevelCatalog.Category.HAZARD, LevelCatalog.Category.DECOR, LevelCatalog.Category.HINT]
@@ -24,6 +25,10 @@ var _mode_buttons: Dictionary = {}
 var _undo_button: GameButton
 var _redo_button: GameButton
 var _property_title: Label
+var _tutorial_sheet: Sheet
+var _tutorial_label: Label
+var _tutorial_button: GameButton
+var _tutorial_step: int = 0
 
 
 func _ready() -> void:
@@ -45,6 +50,8 @@ func _ready() -> void:
 	_refresh_choices()
 	_refresh_properties()
 	session.validate()
+	if not Progress.is_done(&"editor_tutorial"):
+		_show_tutorial()
 
 
 func _exit_tree() -> void:
@@ -327,6 +334,53 @@ func _open_playtest_sheet() -> void:
 	sheet.open(self)
 
 
+func _show_tutorial() -> void:
+	_tutorial_sheet = Sheet.new()
+	_tutorial_sheet.title = "Первый уровень"
+	_tutorial_sheet.max_share = 0.55
+	_tutorial_label = Label.new()
+	_tutorial_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tutorial_sheet.body.add_child(_tutorial_label)
+	var row: HBoxContainer = HBoxContainer.new()
+	_tutorial_sheet.body.add_child(row)
+	var skip: GameButton = _make_button("Пропустить", &"x", GameButton.Variant.GHOST)
+	skip.pressed.connect(_finish_tutorial)
+	row.add_child(skip)
+	_tutorial_button = _make_button("Дальше", &"chevron-right")
+	_tutorial_button.pressed.connect(_next_tutorial_step)
+	row.add_child(_tutorial_button)
+	_tutorial_sheet.closed.connect(_on_tutorial_closed)
+	_show_tutorial_step()
+	_tutorial_sheet.open(self)
+
+
+func _show_tutorial_step() -> void:
+	var steps: Array[Dictionary] = TUTORIAL_SCRIPT.steps()
+	if _tutorial_step >= steps.size():
+		_finish_tutorial()
+		return
+	var step: Dictionary = steps[_tutorial_step]
+	_tutorial_sheet.title = step["title"]
+	_tutorial_label.text = step["text"]
+	_tutorial_button.text = "Готово" if _tutorial_step == steps.size() - 1 else "Дальше"
+
+
+func _next_tutorial_step() -> void:
+	_tutorial_step += 1
+	_show_tutorial_step()
+
+
+func _finish_tutorial() -> void:
+	Progress.mark_done(&"editor_tutorial")
+	if _tutorial_sheet != null and _tutorial_sheet.is_open:
+		_tutorial_sheet.close()
+
+
+func _on_tutorial_closed() -> void:
+	Progress.mark_done(&"editor_tutorial")
+	_tutorial_sheet = null
+
+
 func _playtest_from_start() -> void:
 	if not LevelEditorRuntime.start_playtest(false, Vector2.ZERO):
 		Toast.show_message(self, "Не удалось сохранить уровень", &"info")
@@ -389,6 +443,23 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if key.ctrl_pressed and key.keycode == KEY_Y:
 			_redo()
+			get_viewport().set_input_as_handled()
+			return
+		if key.ctrl_pressed and key.keycode == KEY_C:
+			var selected: Dictionary = LevelEditorRuntime.session.selected
+			LevelEditorRuntime.session.copy_object(selected)
+			get_viewport().set_input_as_handled()
+			return
+		if key.ctrl_pressed and key.keycode == KEY_V:
+			var session: EditorSession = LevelEditorRuntime.session
+			var at: Vector2i = canvas.cell_at(canvas.get_local_mouse_position())
+			if not session.selected.is_empty():
+				at = session.selected["at"] + Vector2i.RIGHT
+			session.begin_transaction()
+			if session.paste_object(at):
+				session.commit_transaction()
+			else:
+				session.cancel_transaction()
 			get_viewport().set_input_as_handled()
 			return
 		if key.keycode in [KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN]:
