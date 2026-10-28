@@ -11,7 +11,6 @@ extends MenuScreen
 const LEVEL_SELECT: String = "res://ui/menus/level_select.tscn"
 const SHOP: String = "res://ui/menus/shop.tscn"
 const MY_LEVELS: String = "res://ui/menus/my_levels.tscn"
-const SETTINGS: String = "res://ui/screens/settings_screen.tscn"
 const CREDITS: String = "res://ui/menus/credits.tscn"
 const GALLERY: String = "res://ui/debug/component_gallery.tscn"
 const GALLERY_ACTION: StringName = &"debug_component_gallery"
@@ -40,7 +39,8 @@ func _ready() -> void:
 	_play_button.pressed.connect(GameState.go_to_scene.bind(LEVEL_SELECT))
 	_shop_button.pressed.connect(GameState.go_to_scene.bind(SHOP))
 	_my_levels_button.pressed.connect(GameState.go_to_scene.bind(MY_LEVELS))
-	settings_button.pressed.connect(GameState.go_to_scene.bind(SETTINGS))
+	# Настройки — шторка сверху поверх меню, а не отдельный экран
+	settings_button.pressed.connect(SettingsSheet.show_over.bind(self))
 	_credits_button.pressed.connect(GameState.go_to_scene.bind(CREDITS))
 	_exit_button.pressed.connect(go_back)
 	# На телефоне игру закрывают жестом системы, кнопка не нужна

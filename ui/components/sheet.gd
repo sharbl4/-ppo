@@ -4,7 +4,8 @@ extends Overlay
 ## Шторка у края экрана. edge — откуда: TOP (по умолчанию: настройки, пауза) опускается
 ## сверху, BOTTOM — выезжает снизу (мелкие панели). Наверху шторки — заголовок с крестиком,
 ## у внутреннего края — ручка. Содержимое кладут в body; длинное — прокручивается,
-## шторка не выше SHEET_MAX_HEIGHT экрана.
+## шторка не выше max_share экрана. Что не должно уезжать при прокрутке (вкладки) —
+## в top_bar под заголовком.
 ## Закрыть: крестик, касание по затемнению, Escape, «назад» телефона или смахнуть к её краю
 ## (сверху — вверх, снизу — вниз) за ручку или заголовок: дальше SHEET_DISMISS_SHARE высоты
 ## или быстрее SHEET_FLING_SPEED — закрывается, иначе плавно возвращается на место.
@@ -24,6 +25,19 @@ var title: String = "":
 		_title_label.text = value
 ## Сюда кладут содержимое шторки
 var body: VBoxContainer
+## Под заголовком, не прокручивается (вкладки); пустая — не видна
+var top_bar: VBoxContainer
+## Шторка не выше этой доли экрана
+var max_share: float = UiTokens.SHEET_MAX_HEIGHT:
+	set(value):
+		max_share = value
+		_layout()
+## Высота всегда max_share экрана, а не по содержимому (вкладки разной длины — шторка
+## не прыгает при переключении)
+var fixed_height: bool = false:
+	set(value):
+		fixed_height = value
+		_layout()
 ## Крестик «Закрыть»
 var close_button: IconButton
 
@@ -85,6 +99,13 @@ func _init() -> void:
 	close_button.pressed.connect(close.bind(false))
 	_header.add_child(close_button)
 
+	top_bar = VBoxContainer.new()
+	top_bar.name = "TopBar"
+	top_bar.add_theme_constant_override(&"separation", UiTokens.SPACE_2)
+	# Пустая не занимает места (и отступа в столбике): видна, когда в неё что-то положили
+	top_bar.visible = false
+	top_bar.child_entered_tree.connect(func(_child: Node) -> void: top_bar.visible = true)
+
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -102,10 +123,12 @@ func focus_target() -> Control:
 	return close_button
 
 
-## Высота шторки: по содержимому, но не выше SHEET_MAX_HEIGHT экрана
+## Высота шторки: по содержимому, но не выше max_share экрана (fixed_height — ровно max_share)
 func sheet_height() -> float:
+	if fixed_height:
+		return size.y * max_share
 	var wanted: float = _panel.get_combined_minimum_size().y + body.get_combined_minimum_size().y
-	return minf(wanted, size.y * UiTokens.SHEET_MAX_HEIGHT)
+	return minf(wanted, size.y * max_share)
 
 
 ## Порядок частей по направлению: ручка — у края, который смотрит в экран
@@ -113,9 +136,9 @@ func _arrange() -> void:
 	if _column == null:
 		return
 	_panel.theme_type_variation = &"PanelSheetTop" if edge == Edge.TOP else &"PanelSheet"
-	var order: Array[Control] = [_header, _scroll, _grip]
+	var order: Array[Control] = [_header, top_bar, _scroll, _grip]
 	if edge == Edge.BOTTOM:
-		order = [_grip, _header, _scroll]
+		order = [_grip, _header, top_bar, _scroll]
 	for i: int in order.size():
 		if order[i].get_parent() == null:
 			_column.add_child(order[i])

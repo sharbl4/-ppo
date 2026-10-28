@@ -13,7 +13,7 @@ extends SceneTree
 const MAIN_MENU: String = "res://ui/menus/main_menu.tscn"
 const SHOP: String = "res://ui/menus/shop.tscn"
 const CREDITS: String = "res://ui/menus/credits.tscn"
-const SETTINGS: String = "res://ui/screens/settings_screen.tscn"
+const LEVEL_SELECT: String = "res://ui/menus/level_select.tscn"
 const SANDBOX: String = "res://levels/sandbox/level_sandbox.tscn"
 const SAVE: String = "user://test_router_save.json"
 
@@ -146,11 +146,11 @@ func test_back_button() -> void:
 	await from_main_menu()
 	router.go(SHOP)
 	await wait_done()
-	router.go(SETTINGS)
+	router.go(LEVEL_SELECT)
 	await wait_done()
 	current_scene.go_back()
 	await wait_done()
-	check(scene_path() == SHOP, "из настроек «Назад» — в магазин, откуда пришли")
+	check(scene_path() == SHOP, "из выбора уровня «Назад» — в магазин, откуда пришли")
 	current_scene.go_back()
 	await wait_done()
 	check(scene_path() == MAIN_MENU, "из магазина — в главное меню")

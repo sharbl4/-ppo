@@ -5,7 +5,7 @@ extends Overlay
 ## случайный Enter ничего не сделает. «Да» — основная кнопка (danger — красная: сброс,
 ## удаление). Появляется с масштаба DIALOG_APPEAR_SCALE с пружиной, уходит быстро.
 ## Касание по затемнению диалог не закрывает (выбор нужен явный), Escape и «назад» — закрывают
-## как «Отмена». Обычно его открывает MenuScreen.confirm().
+## как «Отмена». Открыть: Dialog.ask() (на экране меню — MenuScreen.confirm()).
 
 ## Нажата «Да» (окно к этому времени уже закрывается)
 signal confirmed
@@ -74,6 +74,20 @@ func _init() -> void:
 	_ok_button.pressed.connect(_on_ok_pressed)
 	row.add_child(_ok_button)
 	resized.connect(_fit_width)
+
+
+## Открыть диалог поверх host: заголовок, текст, «Да» с надписью ok_text и «Отмена».
+## on_ok — по «Да». danger — «Да» красная. Закрыли любым способом — удаляется сам
+static func ask(host: Node, dialog_title: String, dialog_text: String, ok: String, on_ok: Callable,
+		is_danger: bool = false) -> Dialog:
+	var dialog: Dialog = Dialog.new()
+	dialog.title = dialog_title
+	dialog.text = dialog_text
+	dialog.ok_text = ok
+	dialog.danger = is_danger
+	dialog.confirmed.connect(on_ok)
+	dialog.open(host)
+	return dialog
 
 
 func get_ok_button() -> GameButton:
