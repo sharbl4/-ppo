@@ -377,12 +377,11 @@ func test_final_and_win_screen() -> void:
 	var total: int = game_state.score
 	button("NextButton").pressed.emit()
 	check(await wait_scene("WinScreen"), "«Финал» — экран победы")
-	var stats: String = "Center/VBox/Stats/"
-	check(current_scene.get_node(stats + "ScoreLabel").text == "Общий счёт: %d" % total,
-			current_scene.get_node(stats + "ScoreLabel").text)
-	check(current_scene.get_node(stats + "TimeLabel").text == "Общее время: 00:25.0",
-			current_scene.get_node(stats + "TimeLabel").text)
-	current_scene.get_node("Center/VBox/Buttons/RestartButton").pressed.emit()
+	check(current_scene.get_node("%ScoreLabel").text == "Общий счёт: %d" % total,
+			current_scene.get_node("%ScoreLabel").text)
+	check(current_scene.get_node("%TimeLabel").text == "Общее время: 00:25.0",
+			current_scene.get_node("%TimeLabel").text)
+	current_scene.get_node("%RestartButton").pressed.emit()
 	check(await wait_scene("LevelSandbox"), "«Играть заново» — с первого уровня")
 	check(game_state.score == 0 and game_state.run_time == 0.0, "с нуля: счёт и время")
 
