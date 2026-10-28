@@ -1,6 +1,6 @@
 ﻿# Проверка уровней для Windows без bash. Запускается из check_level.bat.
-# Аргументы: пути к уровням (levels\sandbox\level_sandbox.tscn или res://...).
-# Без аргументов проверяет все levels\**\level_*.tscn, кроме шаблона.
+# Аргументы: пути к уровням (levels\sandbox\level_sandbox.tscn, .json или res://...).
+# Без аргументов проверяет все levels\**\level_*.tscn и level_*.json, кроме шаблона.
 # Если Godot висит дольше $TimeoutSeconds, завершается только его процесс (по PID).
 param([string[]]$Levels)
 
@@ -16,7 +16,7 @@ if (-not (Test-Path $godot)) {
 }
 
 if (-not $Levels) {
-    $Levels = Get-ChildItem (Join-Path $project 'levels') -Filter 'level_*.tscn' -Recurse |
+    $Levels = Get-ChildItem (Join-Path $project 'levels') -Include 'level_*.tscn', 'level_*.json' -Recurse |
         Where-Object { $_.Name -ne 'level_template.tscn' } |
         ForEach-Object { 'res://' + $_.FullName.Substring($project.Length).TrimStart('\').Replace('\', '/') }
 }

@@ -56,6 +56,7 @@ static func level_position(level: Node, node: Node) -> Vector2:
 	return pos
 
 
+## Тайлы Ground → виды клеток (с учётом сдвига Ground)
 func _read_tiles(ground: TileMapLayer, data: LevelData) -> void:
 	var tile: Vector2 = Vector2(LevelCatalog.TILE, LevelCatalog.TILE)
 	var shift: Vector2 = ground.position / tile
