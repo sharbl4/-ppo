@@ -19,8 +19,9 @@ const MAX_SAME: int = 2
 const PITCH_SPREAD: float = 0.05
 ## Частые звуки — чуть разные по высоте, чтобы повтор не резал слух
 const VARIED: Array[StringName] = [&"jump", &"step", &"token", &"land", &"stomp"]
-## Звуки интерфейса — играют и на паузе
-const UI_SOUNDS: Array[StringName] = [&"click"]
+## Звуки интерфейса — играют и на паузе (имена — в UiTokens.SOUND_*)
+const UI_SOUNDS: Array[StringName] = [&"click", &"ui_focus", &"ui_press", &"ui_back", &"ui_open",
+		&"ui_close", &"ui_toggle", &"ui_tick", &"ui_success", &"ui_error", &"ui_purchase"]
 
 var players: Array[AudioStreamPlayer] = []
 # Какой звук у какого плеера: плеер -> имя
@@ -130,8 +131,10 @@ func _oldest(list: Array[AudioStreamPlayer]) -> AudioStreamPlayer:
 	return result
 
 
-## Любая кнопка интерфейса щёлкает при нажатии
+## Любая кнопка интерфейса щёлкает при нажатии (кроме компонентов со своим звуком)
 func _on_node_added(node: Node) -> void:
+	if node.is_in_group(UiTokens.OWN_SOUND_GROUP):
+		return
 	if node is BaseButton and not node.pressed.is_connected(_on_button_pressed):
 		node.pressed.connect(_on_button_pressed)
 
