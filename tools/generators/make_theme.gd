@@ -1,0 +1,267 @@
+extends SceneTree
+
+## Генератор темы интерфейса из дизайн-токенов (ui/design/tokens.gd) →
+## ui/theme/game_theme.tres. Руками тему не правим: меняешь токен — запускаешь генератор
+## и коммитишь тему вместе с токенами.
+##   timeout 60 <godot> --headless --path . -s tools/generators/make_theme.gd
+##
+## Что внутри:
+## - шрифты: по умолчанию Nunito (WEIGHT_REGULAR), кнопки и заголовки — Russo One;
+## - Button — основная зелёная кнопка в GD-стиле: толстая обводка, «тень» снизу
+##   (нижняя обводка толще на BUTTON_DEPTH), при нажатии лицо опускается на неё;
+## - вариации (theme_type_variation): ButtonSecondary, ButtonGhost, ButtonDanger;
+##   LabelTitle, LabelSubtitle, LabelCaption, LabelSmall, LabelDisplay (белый с обводкой),
+##   LabelOnDark; PanelLight, PanelDeep;
+## - окна и диалоги, вкладки, тумблеры, ползунки, полосы прокрутки, поле ввода.
+
+const OUT_PATH: String = "res://ui/theme/game_theme.tres"
+const T: GDScript = preload("res://ui/design/tokens.gd")
+
+var theme: Theme = Theme.new()
+var display_font: Font
+var body_font: Font
+var body_bold_font: Font
+
+
+func _initialize() -> void:
+	display_font = load(T.FONT_DISPLAY)
+	body_font = weighted(T.WEIGHT_REGULAR)
+	body_bold_font = weighted(T.WEIGHT_BOLD)
+	theme.default_font = body_font
+	theme.default_font_size = T.FONT_BODY_SIZE
+
+	labels()
+	buttons()
+	panels()
+	windows()
+	tabs()
+	inputs()
+	scrolls()
+
+	var error: Error = ResourceSaver.save(theme, OUT_PATH)
+	print("Тема: ", OUT_PATH, " — ", "готово" if error == OK else "ошибка %d" % error)
+	quit(0 if error == OK else 1)
+
+
+# ---------- Шрифты и стили ----------
+
+## Nunito нужной насыщенности (шрифт переменный: ось wght)
+func weighted(weight: int) -> FontVariation:
+	var font: FontVariation = FontVariation.new()
+	font.base_font = load(T.FONT_BODY)
+	var wght: int = TextServerManager.get_primary_interface().name_to_tag("wght")
+	font.variation_opentype = {wght: weight}
+	return font
+
+
+## Плашка: заливка, обводка, скругление, внутренние отступы
+func box(fill: Color, border: Color, border_width: int, radius: int, padding_x: int,
+		padding_y: int) -> StyleBoxFlat:
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = border
+	style.set_border_width_all(border_width)
+	style.set_corner_radius_all(radius)
+	style.content_margin_left = padding_x
+	style.content_margin_right = padding_x
+	style.content_margin_top = padding_y
+	style.content_margin_bottom = padding_y
+	style.anti_aliasing = true
+	return style
+
+
+## Рамка фокуса: только обводка ink вокруг элемента
+func focus_frame(radius: int) -> StyleBoxFlat:
+	var style: StyleBoxFlat = box(Color.TRANSPARENT, T.INK, T.FOCUS_WIDTH, radius + T.FOCUS_GAP, 0, 0)
+	style.draw_center = false
+	style.set_expand_margin_all(T.FOCUS_GAP)
+	return style
+
+
+# ---------- Надписи ----------
+
+func labels() -> void:
+	theme.set_color(&"font_color", &"Label", T.INK)
+	label_variation(&"LabelTitle", display_font, T.FONT_TITLE, T.INK)
+	label_variation(&"LabelSubtitle", display_font, T.FONT_SUBTITLE, T.INK)
+	label_variation(&"LabelCaption", body_font, T.FONT_CAPTION, T.TEXT_MUTED)
+	label_variation(&"LabelSmall", body_font, T.FONT_SMALL, T.TEXT_MUTED)
+	label_variation(&"LabelBold", body_bold_font, T.FONT_BODY_SIZE, T.INK)
+	label_variation(&"LabelOnDark", body_font, T.FONT_BODY_SIZE, T.WHITE)
+	# Крупная GD-надпись: белый текст с толстой обводкой primary_dark и мягкой тенью
+	label_variation(&"LabelDisplay", display_font, T.FONT_TITLE, T.WHITE)
+	theme.set_color(&"font_outline_color", &"LabelDisplay", T.PRIMARY_DARK)
+	theme.set_constant(&"outline_size", &"LabelDisplay", T.TEXT_OUTLINE)
+	theme.set_color(&"font_shadow_color", &"LabelDisplay", T.OVERLAY)
+	theme.set_constant(&"shadow_offset_x", &"LabelDisplay", 0)
+	theme.set_constant(&"shadow_offset_y", &"LabelDisplay", T.TEXT_SHADOW_OFFSET)
+
+
+func label_variation(type: StringName, font: Font, size: int, color: Color) -> void:
+	theme.set_type_variation(type, &"Label")
+	theme.set_font(&"font", type, font)
+	theme.set_font_size(&"font_size", type, size)
+	theme.set_color(&"font_color", type, color)
+
+
+# ---------- Кнопки ----------
+
+func buttons() -> void:
+	button_type(&"Button", T.PRIMARY, T.PRIMARY_PRESSED, T.PRIMARY_DARK, T.INK)
+	button_type(&"ButtonSecondary", T.SURFACE, T.PRIMARY_LIGHT, T.PRIMARY_DARK, T.INK)
+	button_type(&"ButtonDanger", T.DANGER, T.DANGER_PRESSED, T.DANGER_DARK, T.WHITE)
+	ghost_button()
+
+
+## Кнопка GD-стиля: лицо fill с обводкой edge, снизу «тень» толщиной BUTTON_DEPTH.
+## Нажата — лицо опускается на тень (текст тоже), заливка pressed_fill
+func button_type(type: StringName, fill: Color, pressed_fill: Color, edge: Color, text: Color) -> void:
+	if type != &"Button":
+		theme.set_type_variation(type, &"Button")
+	var normal: StyleBoxFlat = raised(fill, edge)
+	theme.set_stylebox(&"normal", type, normal)
+	theme.set_stylebox(&"hover", type, normal)
+	theme.set_stylebox(&"pressed", type, pressed(pressed_fill, edge))
+	theme.set_stylebox(&"hover_pressed", type, pressed(pressed_fill, edge))
+	theme.set_stylebox(&"disabled", type, raised(T.DISABLED, T.BORDER))
+	theme.set_stylebox(&"focus", type, focus_frame(T.RADIUS_MEDIUM))
+	button_text(type, text)
+
+
+func raised(fill: Color, edge: Color) -> StyleBoxFlat:
+	var style: StyleBoxFlat = box(fill, edge, T.OUTLINE, T.RADIUS_MEDIUM, T.SPACE_4, T.SPACE_2)
+	style.border_width_bottom = T.OUTLINE + T.BUTTON_DEPTH
+	return style
+
+
+func pressed(fill: Color, edge: Color) -> StyleBoxFlat:
+	var style: StyleBoxFlat = box(fill, edge, T.OUTLINE, T.RADIUS_MEDIUM, T.SPACE_4, T.SPACE_2)
+	# Лицо опускается на высоту «тени»: верх ниже, текст ниже, низ на месте
+	style.expand_margin_top = -T.BUTTON_DEPTH
+	style.content_margin_top = T.SPACE_2 + T.BUTTON_DEPTH
+	return style
+
+
+## Прозрачная кнопка: только текст; под пальцем — полупрозрачная зелёная подложка
+func ghost_button() -> void:
+	var type: StringName = &"ButtonGhost"
+	theme.set_type_variation(type, &"Button")
+	var empty: StyleBoxFlat = box(Color.TRANSPARENT, Color.TRANSPARENT, 0, T.RADIUS_MEDIUM, T.SPACE_3, T.SPACE_2)
+	var light: StyleBoxFlat = box(T.with_alpha(T.PRIMARY, T.GHOST_TINT_ALPHA), Color.TRANSPARENT, 0,
+			T.RADIUS_MEDIUM, T.SPACE_3, T.SPACE_2)
+	theme.set_stylebox(&"normal", type, empty)
+	theme.set_stylebox(&"hover", type, light)
+	theme.set_stylebox(&"pressed", type, light)
+	theme.set_stylebox(&"hover_pressed", type, light)
+	theme.set_stylebox(&"disabled", type, empty)
+	theme.set_stylebox(&"focus", type, focus_frame(T.RADIUS_MEDIUM))
+	button_text(type, T.INK)
+
+
+func button_text(type: StringName, color: Color) -> void:
+	theme.set_font(&"font", type, display_font)
+	theme.set_font_size(&"font_size", type, T.FONT_BUTTON)
+	for state: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color",
+			&"font_hover_pressed_color", &"font_focus_color"]:
+		theme.set_color(state, type, color)
+	theme.set_color(&"font_disabled_color", type, T.DISABLED_TEXT)
+	for state: StringName in [&"icon_normal_color", &"icon_hover_color", &"icon_pressed_color",
+			&"icon_hover_pressed_color", &"icon_focus_color"]:
+		theme.set_color(state, type, color)
+	theme.set_color(&"icon_disabled_color", type, T.DISABLED_TEXT)
+	theme.set_constant(&"h_separation", type, T.SPACE_2)
+	theme.set_constant(&"icon_max_width", type, T.ICON_SIZE)
+
+
+# ---------- Панели ----------
+
+func panels() -> void:
+	var card: StyleBoxFlat = box(T.SURFACE, T.BORDER, T.OUTLINE, T.RADIUS_LARGE, T.SPACE_4, T.SPACE_3)
+	theme.set_stylebox(&"panel", &"PanelContainer", card)
+	theme.set_stylebox(&"panel", &"Panel", card)
+	theme.set_type_variation(&"PanelLight", &"PanelContainer")
+	theme.set_stylebox(&"panel", &"PanelLight",
+			box(T.PRIMARY_LIGHT, T.PRIMARY_DARK, T.OUTLINE, T.RADIUS_LARGE, T.SPACE_4, T.SPACE_3))
+	theme.set_type_variation(&"PanelDeep", &"PanelContainer")
+	theme.set_stylebox(&"panel", &"PanelDeep",
+			box(T.DEEP, T.PRIMARY_DARK, T.OUTLINE, T.RADIUS_LARGE, T.SPACE_4, T.SPACE_3))
+
+
+# ---------- Окна и диалоги ----------
+
+func windows() -> void:
+	var frame: StyleBoxFlat = box(T.SURFACE, T.PRIMARY_DARK, T.OUTLINE, T.RADIUS_LARGE, T.SPACE_4, T.SPACE_4)
+	frame.expand_margin_top = T.SPACE_6
+	frame.border_width_bottom = T.OUTLINE + T.BUTTON_DEPTH
+	theme.set_stylebox(&"embedded_border", &"Window", frame)
+	theme.set_stylebox(&"embedded_unfocused_border", &"Window", frame)
+	theme.set_color(&"title_color", &"Window", T.INK)
+	theme.set_font(&"title_font", &"Window", display_font)
+	theme.set_font_size(&"title_font_size", &"Window", T.FONT_BUTTON)
+	theme.set_constant(&"title_height", &"Window", T.SPACE_6)
+	theme.set_stylebox(&"panel", &"AcceptDialog",
+			box(T.SURFACE, Color.TRANSPARENT, 0, T.RADIUS_LARGE, T.SPACE_4, T.SPACE_3))
+	theme.set_constant(&"buttons_separation", &"AcceptDialog", T.SPACE_3)
+
+
+# ---------- Вкладки ----------
+
+func tabs() -> void:
+	theme.set_stylebox(&"panel", &"TabContainer",
+			box(T.SURFACE, T.BORDER, T.OUTLINE, T.RADIUS_LARGE, T.SPACE_3, T.SPACE_3))
+	var off: StyleBoxFlat = box(T.SURFACE_ALT, T.BORDER, T.OUTLINE, T.RADIUS_MEDIUM, T.SPACE_4, T.SPACE_2)
+	var on: StyleBoxFlat = box(T.PRIMARY, T.PRIMARY_DARK, T.OUTLINE, T.RADIUS_MEDIUM, T.SPACE_4, T.SPACE_2)
+	theme.set_stylebox(&"tab_unselected", &"TabContainer", off)
+	theme.set_stylebox(&"tab_hovered", &"TabContainer", off)
+	theme.set_stylebox(&"tab_selected", &"TabContainer", on)
+	theme.set_stylebox(&"tab_disabled", &"TabContainer", off)
+	theme.set_stylebox(&"tab_focus", &"TabContainer", focus_frame(T.RADIUS_MEDIUM))
+	theme.set_font(&"font", &"TabContainer", body_bold_font)
+	theme.set_font_size(&"font_size", &"TabContainer", T.FONT_BODY_SIZE)
+	for state: StringName in [&"font_selected_color", &"font_hovered_color", &"font_unselected_color"]:
+		theme.set_color(state, &"TabContainer", T.INK)
+	theme.set_color(&"font_disabled_color", &"TabContainer", T.DISABLED_TEXT)
+	theme.set_constant(&"side_margin", &"TabContainer", 0)
+
+
+# ---------- Тумблеры, ползунки, поля ----------
+
+func inputs() -> void:
+	var empty: StyleBoxEmpty = StyleBoxEmpty.new()
+	for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]:
+		theme.set_stylebox(state, &"CheckButton", empty)
+	theme.set_stylebox(&"focus", &"CheckButton", focus_frame(T.RADIUS_SMALL))
+	theme.set_font_size(&"font_size", &"CheckButton", T.FONT_BODY_SIZE)
+	for state: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color",
+			&"font_hover_pressed_color", &"font_focus_color"]:
+		theme.set_color(state, &"CheckButton", T.INK)
+
+	var track: StyleBoxFlat = box(T.SURFACE_ALT, T.BORDER, T.OUTLINE, T.RADIUS_ROUND, 0, T.SPACE_1)
+	var fill: StyleBoxFlat = box(T.PRIMARY, T.PRIMARY_DARK, T.OUTLINE, T.RADIUS_ROUND, 0, T.SPACE_1)
+	theme.set_stylebox(&"slider", &"HSlider", track)
+	theme.set_stylebox(&"grabber_area", &"HSlider", fill)
+	theme.set_stylebox(&"grabber_area_highlight", &"HSlider", fill)
+	theme.set_stylebox(&"focus", &"HSlider", focus_frame(T.RADIUS_SMALL))
+
+	var field: StyleBoxFlat = box(T.SURFACE, T.BORDER, T.OUTLINE, T.RADIUS_MEDIUM, T.SPACE_3, T.SPACE_2)
+	theme.set_stylebox(&"normal", &"LineEdit", field)
+	theme.set_stylebox(&"focus", &"LineEdit", focus_frame(T.RADIUS_MEDIUM))
+	theme.set_color(&"font_color", &"LineEdit", T.INK)
+
+	theme.set_stylebox(&"background", &"ProgressBar",
+			box(T.SURFACE_ALT, T.BORDER, T.OUTLINE, T.RADIUS_ROUND, 0, 0))
+	theme.set_stylebox(&"fill", &"ProgressBar",
+			box(T.PRIMARY, T.PRIMARY_DARK, T.OUTLINE, T.RADIUS_ROUND, 0, 0))
+
+
+# ---------- Прокрутка ----------
+
+func scrolls() -> void:
+	for type: StringName in [&"HScrollBar", &"VScrollBar"]:
+		theme.set_stylebox(&"scroll", type, box(T.SURFACE_ALT, Color.TRANSPARENT, 0, T.RADIUS_ROUND, 0, 0))
+		var grabber: StyleBoxFlat = box(T.BORDER, Color.TRANSPARENT, 0, T.RADIUS_ROUND, T.SPACE_1, T.SPACE_1)
+		theme.set_stylebox(&"grabber", type, grabber)
+		theme.set_stylebox(&"grabber_highlight", type, grabber)
+		theme.set_stylebox(&"grabber_pressed", type,
+				box(T.PRIMARY, Color.TRANSPARENT, 0, T.RADIUS_ROUND, T.SPACE_1, T.SPACE_1))
+	theme.set_stylebox(&"focus", &"ScrollContainer", focus_frame(T.RADIUS_MEDIUM))
