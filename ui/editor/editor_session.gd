@@ -185,6 +185,11 @@ func mark_saved() -> void:
 	is_dirty = false
 
 
+## Клетки для отрисовки: включая ещё не завершённый жест рисования
+func current_cells() -> Dictionary:
+	return _cells.duplicate() if _before != null else data.used_cells()
+
+
 ## Перепроверить данные общим валидатором
 func validate(game_speed: float = 1.2) -> Array[LevelIssue]:
 	if data == null:

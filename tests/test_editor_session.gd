@@ -42,6 +42,7 @@ func test_paint_history(tiles: GDScript) -> void:
 	session.begin_transaction()
 	session.set_tile(Vector2i(1, 10), tiles.Kind.GROUND)
 	session.set_tile(Vector2i(2, 10), tiles.Kind.GROUND)
+	check(session.current_cells().has(Vector2i(2, 10)), "незавершённый жест виден на полотне")
 	check(session.commit_transaction(), "один свайп фиксируется")
 	check(session.data.get_tile(Vector2i(2, 10)) == tiles.Kind.GROUND, "клетки применились")
 	check(session.undo() and session.data.get_tile(Vector2i(1, 10)) == tiles.Kind.AIR,

@@ -5,6 +5,8 @@ extends Control
 
 enum ToolMode { BUILD, EDIT, DELETE }
 
+signal camera_changed
+
 const MIN_ZOOM: float = 0.35
 const MAX_ZOOM: float = 3.0
 const ZOOM_STEP: float = 1.15
@@ -66,12 +68,14 @@ func zoom_at(point: Vector2, factor: float) -> void:
 	var after: Vector2 = screen_to_world(point)
 	camera_center += before - after
 	queue_redraw()
+	camera_changed.emit()
 
 
 ## Переместить камеру на экранное смещение
 func pan_by(delta: Vector2) -> void:
 	camera_center -= delta / zoom
 	queue_redraw()
+	camera_changed.emit()
 
 
 func _draw() -> void:
@@ -102,7 +106,7 @@ func _draw_level() -> void:
 		return
 	var top_left: Vector2 = screen_to_world(Vector2.ZERO)
 	var bottom_right: Vector2 = screen_to_world(size)
-	var cells: Dictionary = session.data.used_cells()
+	var cells: Dictionary = session.current_cells()
 	for cell: Vector2i in cells:
 		var rect: Rect2 = _cell_rect(cell)
 		if not rect.intersects(Rect2(top_left, bottom_right - top_left)):
