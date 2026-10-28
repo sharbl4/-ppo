@@ -1,7 +1,11 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://ui/menus/shop.gd" id="1_screen"]
-[ext_resource type="Theme" path="res://ui/theme/menu_theme.tres" id="2_theme"]
+[ext_resource type="Theme" path="res://ui/theme/game_theme.tres" id="2_theme"]
+[ext_resource type="PackedScene" path="res://ui/components/menu_background.tscn" id="3_background"]
+[ext_resource type="PackedScene" path="res://ui/components/screen_header.tscn" id="4_header"]
+[ext_resource type="Script" path="res://ui/components/wallet_chip.gd" id="5_wallet"]
+[ext_resource type="PackedScene" path="res://ui/components/segmented_tabs.tscn" id="6_tabs"]
 
 [node name="Shop" type="Control"]
 layout_mode = 3
@@ -13,15 +17,8 @@ grow_vertical = 2
 theme = ExtResource("2_theme")
 script = ExtResource("1_screen")
 
-[node name="Background" type="ColorRect" parent="."]
+[node name="Background" parent="." instance=ExtResource("3_background")]
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-color = Color(0.12, 0.14, 0.2, 1)
 
 [node name="Margin" type="MarginContainer" parent="."]
 layout_mode = 1
@@ -30,40 +27,37 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 16
-theme_override_constants/margin_top = 12
-theme_override_constants/margin_right = 16
-theme_override_constants/margin_bottom = 12
 
-[node name="VBox" type="VBoxContainer" parent="Margin"]
+[node name="Layout" type="VBoxContainer" parent="Margin"]
 layout_mode = 2
-theme_override_constants/separation = 12
 
-[node name="Header" type="HBoxContainer" parent="Margin/VBox"]
+[node name="Header" parent="Margin/Layout" instance=ExtResource("4_header")]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 16
+title = "Магазин"
 
-[node name="BackButton" type="Button" parent="Margin/VBox/Header"]
-custom_minimum_size = Vector2(110, 40)
+[node name="Wallet" type="PanelContainer" parent="Margin/Layout/Header/Slot"]
+unique_name_in_owner = true
 layout_mode = 2
-text = "‹ Назад"
+script = ExtResource("5_wallet")
 
-[node name="Title" type="Label" parent="Margin/VBox/Header"]
+[node name="Tabs" parent="Margin/Layout" node_paths=PackedStringArray("pages") instance=ExtResource("6_tabs")]
+unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 26
-text = "Магазин"
-vertical_alignment = 1
+size_flags_horizontal = 4
+pages = NodePath("../Pages")
 
-[node name="Wallet" type="Label" parent="Margin/VBox/Header"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.91, 0.46, 0.17, 1)
-theme_override_font_sizes/font_size = 18
-text = "Жетоны: 0"
-vertical_alignment = 1
-
-[node name="Tabs" type="TabContainer" parent="Margin/VBox"]
+[node name="Pages" type="Control" parent="Margin/Layout"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
 
-[connection signal="pressed" from="Margin/VBox/Header/BackButton" to="." method="go_back"]
+[node name="Effects" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2

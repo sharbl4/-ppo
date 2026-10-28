@@ -18,6 +18,9 @@ var catalog: GDScript
 var levels: GDScript
 var save_store: Node
 var progress: Node
+var settings: Node
+var tokens: GDScript
+var sounds: Array[StringName] = []
 
 
 func _initialize() -> void:
@@ -29,6 +32,9 @@ func run() -> void:
 	levels = load("res://core/levels.gd")
 	save_store = root.get_node("SaveStore")
 	progress = root.get_node("Progress")
+	settings = root.get_node("Settings")
+	tokens = load("res://ui/design/tokens.gd")
+	root.get_node("Sfx").played.connect(func(id: StringName) -> void: sounds.append(id))
 	save_store.save_path = SAVE
 	clean()
 	save_store.reload()
@@ -55,6 +61,10 @@ func check(ok: bool, text: String) -> void:
 	else:
 		failed += 1
 		print("  ПРОВАЛ: ", text)
+
+
+func wait(seconds: float) -> void:
+	await create_timer(seconds).timeout
 
 
 func clean() -> void:
@@ -219,11 +229,13 @@ func test_screen() -> void:
 	var shop: Control = load(SHOP_SCENE).instantiate()
 	root.add_child(shop)
 	await process_frame
-	var tabs: TabContainer = shop.get_node("Margin/VBox/Tabs")
-	check(tabs.get_tab_count() == 3, "три вкладки")
-	check(tabs.get_tab_title(0) == "Скины" and tabs.get_tab_title(1) == "Локации"
-			and "скоро" in tabs.get_tab_title(2), "Скины / Локации / Уровни (скоро)")
-	check(shop.get_node("Margin/VBox/Header/Wallet").text == "Жетоны: 20", "кошелёк наверху")
+	var titles: PackedStringArray = shop.get_node("%Tabs").tabs
+	check(titles.size() == 3 and shop.get_node("%Pages").get_child_count() == 3, "три вкладки")
+	check(titles[0] == "Скины" and titles[1] == "Локации" and "скоро" in titles[2],
+			"Скины / Локации / Уровни (скоро)")
+	check(shop.get_node("%Wallet").get_text() == "20", "кошелёк наверху")
+	check(shop.card_of("student").selected and not shop.card_of("snegir").selected,
+			"надетый скин — выбранная карточка")
 	check(card_button(shop, 0, "Student").text == "Надето", "«Студент» надет")
 	var buy: Button = card_button(shop, 0, "Snegir")
 	check(buy.text == "Купить" and not buy.disabled, "«Снегирь» можно купить")
@@ -243,23 +255,60 @@ func test_screen() -> void:
 	var dialog: Control = shop._buy_dialog
 	check(dialog != null and dialog.visible, "покупка — с подтверждением")
 	check(progress.wallet_tokens == 20, "до подтверждения не списано")
+	settings.reduce_motion = false
+	settings.reduce_flashes = false
+	sounds.clear()
 	dialog.get_ok_button().pressed.emit()
 	await process_frame
 	check(progress.is_owned("snegir") and progress.wallet_tokens == 5, "подтвердили — куплено")
-	check(shop.get_node("Margin/VBox/Header/Wallet").text == "Жетоны: 5", "кошелёк обновился")
+	check(shop.get_node("%Wallet").target == 5, "кошелёк обновился")
+	check(tokens.SOUND_PURCHASE in sounds, "звук покупки")
+	var toasts: Array[Node] = get_nodes_in_group(&"ui_toast")
+	check(toasts.size() == 1 and toasts[0].get_text() == "Куплено!", "тост «Куплено!»")
+	check(shop.get_node("%Effects").get_child_count() == tokens.COIN_FLY_COUNT, "жетоны летят из кошелька")
+	await wait(tokens.COIN_FLY_TIME + tokens.STAGGER * 2.0 * tokens.COIN_FLY_COUNT + 0.05)
+	check(shop.card_of("snegir").modulate.r > 1.0, "долетели — карточка вспыхнула")
+	await wait(tokens.SPRING_DURATION + 0.1)
+	check(shop.get_node("%Effects").get_child_count() == 0, "жетоны убраны")
+	check(shop.card_of("snegir").modulate.is_equal_approx(Color.WHITE), "вспышка погасла")
 	var equip: Button = card_button(shop, 0, "Snegir")
 	check(equip.text == "Надеть", "купленный — «Надеть»")
 	equip.pressed.emit()
-	await process_frame
+	await wait(0.1)
 	check(progress.equipped_skin == "snegir", "надет")
 	check(card_button(shop, 0, "Snegir").text == "Надето" and card_button(shop, 0, "Student").text == "Надеть",
 			"кнопки поменялись")
+	check(shop.card_of("snegir").selected and not shop.card_of("student").selected, "выделение переехало")
+	check(shop.preview_of("snegir").position.y < 0.0, "герой на карточке подпрыгнул")
+	await wait(tokens.DURATION_NORMAL * 2.0 + 0.1)
+	check(is_zero_approx(shop.preview_of("snegir").position.y), "и приземлился")
+	check(not shop.preview_of("snegir").scale.is_equal_approx(Vector2.ONE)
+			or not shop.preview_of("student").scale.is_equal_approx(Vector2.ONE), "превью героев дышат")
+
+	# «Меньше вспышек» — без вспышки; «меньше анимаций» — без полёта, дыхания и прыжка
+	progress.wallet_tokens = 100
+	settings.reduce_flashes = true
+	settings.reduce_motion = true
+	shop.refresh()
+	card_button(shop, 0, "Partizan").pressed.emit()
+	shop._buy_dialog.get_ok_button().pressed.emit()
+	await process_frame
+	check(progress.is_owned("partizan"), "куплено и без анимаций")
+	check(shop.get_node("%Effects").get_child_count() == 0, "«меньше анимаций» — жетоны не летят")
+	await wait(0.1)
+	check(shop.card_of("partizan").modulate.is_equal_approx(Color.WHITE), "«меньше вспышек» — без вспышки")
+	card_button(shop, 0, "Partizan").pressed.emit()
+	await wait(0.1)
+	check(is_zero_approx(shop.preview_of("partizan").position.y)
+			and shop.preview_of("partizan").scale.is_equal_approx(Vector2.ONE), "«меньше анимаций» — герой стоит")
+	settings.reduce_flashes = false
+	settings.reduce_motion = false
 	shop.free()
 	await process_frame
 
 
 func card(shop: Node, tab: int, card_name: String) -> Node:
-	return shop.get_node("Margin/VBox/Tabs").get_child(tab).get_node("Cards/" + card_name)
+	return shop.get_node("%Pages").get_child(tab).get_node("Scroll/Cards/" + card_name)
 
 
 func card_button(shop: Node, tab: int, card_name: String) -> Button:
