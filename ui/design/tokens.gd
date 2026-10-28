@@ -192,6 +192,19 @@ const PAGE_DOT_CURRENT: int = 12
 ## «Дыхание» главной кнопки «Играть»: масштаб на вдохе и период (вдох + выдох), секунд
 const PULSE_SCALE: float = 1.04
 const BREATHE_PERIOD: float = 2.4
+## Магазин: карточка товара и превью на ней, px
+const SHOP_CARD_WIDTH: int = 132
+const SHOP_CARD_HEIGHT: int = 188
+const SHOP_PREVIEW: int = 64
+## Превью героя «дышит»: насколько вытягивается на вдохе (доля роста) и прыгает при «Надеть», px
+const HERO_BREATHE: float = 0.04
+const HERO_JUMP: int = 18
+## Покупка: сколько жетонов летит из кошелька в карточку, их размер и время полёта, с
+const COIN_FLY_COUNT: int = 5
+const COIN_FLY_SIZE: int = 16
+const COIN_FLY_TIME: float = 0.5
+## Вспышка купленной карточки: во сколько раз ярче в начале (гасится «меньше вспышек»)
+const FLASH_BRIGHTNESS: float = 1.6
 
 # ---------- Движение ----------
 
