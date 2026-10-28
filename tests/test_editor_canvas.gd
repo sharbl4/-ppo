@@ -2,10 +2,18 @@ extends SceneTree
 
 ## Тест камеры полотна редактора: преобразование координат, масштаб и панорамирование.
 
+const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
+
 var failed: int = 0
+var user_dir: RefCounted
 
 
 func _initialize() -> void:
+	run.call_deferred()
+
+
+func run() -> void:
+	user_dir = USER_DIR_SCRIPT.new(self)
 	var canvas: Control = load("res://ui/editor/editor_canvas.gd").new()
 	canvas.size = Vector2(640, 360)
 	canvas.camera_center = Vector2(320, 160)
@@ -13,6 +21,7 @@ func _initialize() -> void:
 	test_zoom(canvas)
 	test_pan(canvas)
 	print("Итого провалов: ", failed)
+	user_dir.cleanup()
 	quit(1 if failed > 0 else 0)
 
 

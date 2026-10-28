@@ -2,10 +2,18 @@ extends SceneTree
 
 ## Тест перевода safe area из пикселей окна в координаты viewport разных пропорций.
 
+const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
+
 var failed: int = 0
+var user_dir: RefCounted
 
 
 func _initialize() -> void:
+	run.call_deferred()
+
+
+func run() -> void:
+	user_dir = USER_DIR_SCRIPT.new(self)
 	var safe_area: GDScript = load("res://ui/components/safe_area.gd")
 	test_no_cutout(safe_area)
 	test_landscape_notch(safe_area)
@@ -13,6 +21,7 @@ func _initialize() -> void:
 	test_invalid_rect(safe_area)
 	test_margin_offsets()
 	print("Итого провалов: ", failed)
+	user_dir.cleanup()
 	quit(1 if failed > 0 else 0)
 
 

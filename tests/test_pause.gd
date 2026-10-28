@@ -11,9 +11,11 @@ extends SceneTree
 
 const LEVEL: String = "res://levels/sandbox/level_sandbox.tscn"
 const WIN_SCREEN: String = "res://ui/screens/win_screen.tscn"
-const SAVE: String = "user://test_pause_save.json"
+const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
 
 var failed: int = 0
+var user_dir: RefCounted
+var save_file: String
 var game_state: Node
 var save_store: Node
 
@@ -23,10 +25,12 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	user_dir = USER_DIR_SCRIPT.new(self)
+	save_file = user_dir.path("save.json")
 	game_state = root.get_node("GameState")
 	save_store = root.get_node("SaveStore")
-	save_store.save_path = SAVE
-	DirAccess.remove_absolute(SAVE)
+	save_store.save_path = save_file
+	DirAccess.remove_absolute(save_file)
 	# Здесь проверяем паузу, а не переходы: «Заново» и «В меню» — без шторки, сразу
 	root.get_node("UiRouter").instant = true
 	var args: PackedStringArray = OS.get_cmdline_user_args()
@@ -42,8 +46,8 @@ func run() -> void:
 	await test_no_pause_on_game_over()
 	await test_no_pause_on_win()
 
-	DirAccess.remove_absolute(SAVE)
 	print("Итого провалов: ", failed)
+	user_dir.cleanup()
 	quit(1 if failed > 0 else 0)
 
 

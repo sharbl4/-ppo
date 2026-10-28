@@ -15,9 +15,11 @@ const SHOP: String = "res://ui/menus/shop.tscn"
 const CREDITS: String = "res://ui/menus/credits.tscn"
 const LEVEL_SELECT: String = "res://ui/menus/level_select.tscn"
 const SANDBOX: String = "res://levels/sandbox/level_sandbox.tscn"
-const SAVE: String = "user://test_router_save.json"
+const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
 
 var failed: int = 0
+var user_dir: RefCounted
+var save_file: String
 var tokens: GDScript
 var router: Node
 var settings: Node
@@ -30,13 +32,15 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	user_dir = USER_DIR_SCRIPT.new(self)
+	save_file = user_dir.path("save.json")
 	tokens = load("res://ui/design/tokens.gd")
 	router = root.get_node("UiRouter")
 	settings = root.get_node("Settings")
 	game_state = root.get_node("GameState")
 	var save_store: Node = root.get_node("SaveStore")
-	save_store.save_path = SAVE
-	DirAccess.remove_absolute(SAVE)
+	save_store.save_path = save_file
+	DirAccess.remove_absolute(save_file)
 	save_store.reload()
 	router.transition_finished.connect(func(path: String) -> void: finished.append(path))
 	settings.reduce_motion = false
@@ -52,8 +56,8 @@ func run() -> void:
 	await test_instant()
 
 	settings.reduce_motion = false
-	DirAccess.remove_absolute(SAVE)
 	print("Итого провалов: ", failed)
+	user_dir.cleanup()
 	quit(1 if failed > 0 else 0)
 
 

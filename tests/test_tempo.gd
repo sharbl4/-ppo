@@ -9,7 +9,10 @@ extends SceneTree
 ## Код выхода 0 — всё хорошо, 1 — что-то сломалось (смотри строки «ПРОВАЛ»).
 ## class_name проекта здесь не используем (см. CLAUDE.md), только сцены и get().
 
+const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
+
 var failed: int = 0
+var user_dir: RefCounted
 var world: Node2D
 var game_state: Node
 # Скорость героя (= Tempo.HERO_SPEED)
@@ -22,10 +25,11 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	user_dir = USER_DIR_SCRIPT.new(self)
 	game_state = root.get_node("GameState")
 	save_store = root.get_node("SaveStore")
 	# Своё сохранение: герой отмечает подсказки (save.json), настоящее не трогаем
-	save_store.save_path = "user://test_tempo_save.json"
+	save_store.save_path = user_dir.path("save.json")
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	if not args.is_empty():
 		game_state.game_speed = float(args[0])
@@ -59,7 +63,7 @@ func run() -> void:
 	await test_bounce_on_moving_scooter()
 
 	print("Итого провалов: ", failed)
-	DirAccess.remove_absolute("user://test_tempo_save.json")
+	user_dir.cleanup()
 	quit(1 if failed > 0 else 0)
 
 

@@ -3,11 +3,13 @@ extends SceneTree
 ## JSON-уровень идёт через UiRouter и runtime-хост; плейтест «отсюда» возвращается
 ## в редактор и ставит отметку только для успешно пройденного неизменённого уровня.
 
-const DIRECTORY: String = "user://test_json_playtest"
 const RUNTIME_SCENE: String = "res://levels/template/level_runtime.tscn"
 const SPAWN: Vector2 = Vector2(320, 304)
+const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
 
 var failed: int = 0
+var user_dir: RefCounted
+var levels_dir: String
 var runtime: Node
 var router: Node
 var repository: RefCounted
@@ -20,13 +22,15 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	user_dir = USER_DIR_SCRIPT.new(self)
+	levels_dir = user_dir.path("levels")
 	runtime = root.get_node("LevelEditorRuntime")
 	router = root.get_node("UiRouter")
 	previous_repository = runtime.get("repository")
 	previous_router_instant = router.get("instant")
 	router.set("instant", true)
 	repository = load("res://core/level_format/level_repository.gd").new()
-	repository.directory = DIRECTORY
+	repository.directory = levels_dir
 	runtime.set("repository", repository)
 	clean()
 	var data: RefCounted = _make_level()
@@ -43,6 +47,7 @@ func run() -> void:
 	runtime.set("repository", previous_repository)
 	router.set("instant", previous_router_instant)
 	print("Итого провалов: ", failed)
+	user_dir.cleanup()
 	quit(1 if failed > 0 else 0)
 
 
@@ -122,14 +127,14 @@ func test_routed_playtest(level_id: String) -> void:
 
 
 func clean() -> void:
-	var dir: DirAccess = DirAccess.open(DIRECTORY)
+	var dir: DirAccess = DirAccess.open(levels_dir)
 	if dir == null:
 		return
 	dir.list_dir_begin()
 	var filename: String = dir.get_next()
 	while filename != "":
 		if not dir.current_is_dir():
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(DIRECTORY.path_join(filename)))
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(levels_dir.path_join(filename)))
 		filename = dir.get_next()
 	dir.list_dir_end()
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(DIRECTORY))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(levels_dir))

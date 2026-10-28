@@ -2,7 +2,10 @@ extends SceneTree
 
 ## Тест сессии редактора: транзакции, кисть, объекты, свойства, clipboard, undo/redo.
 
+const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
+
 var failed: int = 0
+var user_dir: RefCounted
 var session: RefCounted
 var data: RefCounted
 
@@ -12,6 +15,7 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	user_dir = USER_DIR_SCRIPT.new(self)
 	var data_script: GDScript = load("res://core/level_format/level_data.gd")
 	var tiles: GDScript = load("res://core/level_format/level_tiles.gd")
 	data = data_script.new()
@@ -26,6 +30,7 @@ func run() -> void:
 	test_objects()
 	test_transaction_cancel()
 	print("Итого провалов: ", failed)
+	user_dir.cleanup()
 	quit(1 if failed > 0 else 0)
 
 

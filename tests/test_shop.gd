@@ -7,13 +7,15 @@ extends SceneTree
 ## class_name проекта здесь не используем (см. CLAUDE.md): каталог — через load().
 ## Сохранение пишется в отдельный файл, настоящее не трогаем.
 
-const SAVE: String = "user://test_shop_save.json"
 const LEVEL: String = "res://levels/sandbox/level_sandbox.tscn"
 const TOKEN_SCENE: String = "res://objects/pickups/token.tscn"
 const SHOP_SCENE: String = "res://ui/menus/shop.tscn"
 const SHEETS: Array[String] = ["idle", "run", "jump", "fall", "glide", "hurt"]
+const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
 
 var failed: int = 0
+var user_dir: RefCounted
+var save_file: String
 var catalog: GDScript
 var levels: GDScript
 var save_store: Node
@@ -28,6 +30,8 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	user_dir = USER_DIR_SCRIPT.new(self)
+	save_file = user_dir.path("save.json")
 	catalog = load("res://core/shop_catalog.gd")
 	levels = load("res://core/levels.gd")
 	save_store = root.get_node("SaveStore")
@@ -35,7 +39,7 @@ func run() -> void:
 	settings = root.get_node("Settings")
 	tokens = load("res://ui/design/tokens.gd")
 	root.get_node("Sfx").played.connect(func(id: StringName) -> void: sounds.append(id))
-	save_store.save_path = SAVE
+	save_store.save_path = save_file
 	clean()
 	save_store.reload()
 
@@ -52,6 +56,7 @@ func run() -> void:
 
 	clean()
 	print("Итого провалов: ", failed)
+	user_dir.cleanup()
 	quit(1 if failed > 0 else 0)
 
 
@@ -69,11 +74,11 @@ func wait(seconds: float) -> void:
 
 func clean() -> void:
 	for suffix: String in ["", ".bak", ".tmp"]:
-		DirAccess.remove_absolute(SAVE + suffix)
+		DirAccess.remove_absolute(save_file + suffix)
 
 
 func write_save(data: Dictionary) -> void:
-	var file: FileAccess = FileAccess.open(SAVE, FileAccess.WRITE)
+	var file: FileAccess = FileAccess.open(save_file, FileAccess.WRITE)
 	file.store_string(JSON.stringify(data))
 	file.close()
 

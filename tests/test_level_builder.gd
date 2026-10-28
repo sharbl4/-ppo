@@ -11,15 +11,17 @@ extends SceneTree
 ## class_name проекта здесь не используем (см. CLAUDE.md): классы — через load().
 ## Сохранение пишется в отдельный файл, настоящее не трогаем.
 
-const SAVE: String = "user://test_level_builder_save.json"
-const LEVEL_PATH: String = "user://levels/test_builder.json"
 const TEMPLATE: String = "res://levels/template/level_template.tscn"
 ## Бюджет сборки уровня ~700 тайлов на ПК, мс (на телефоне в несколько раз дольше)
 const BUILD_BUDGET_MS: float = 50.0
 ## Сколько раз собрать для замера (берём лучшее: первый раз ещё грузятся сцены)
 const BUILD_RUNS: int = 5
+const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
 
 var failed: int = 0
+var user_dir: RefCounted
+var save_file: String
+var json_level_path: String
 var data_script: GDScript
 var builder_script: GDScript
 var tiles: GDScript
@@ -33,6 +35,9 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	user_dir = USER_DIR_SCRIPT.new(self)
+	save_file = user_dir.path("save.json")
+	json_level_path = user_dir.path("levels/test_builder.json")
 	data_script = load("res://core/level_format/level_data.gd")
 	builder_script = load("res://core/level_format/level_builder.gd")
 	tiles = load("res://core/level_format/level_tiles.gd")
@@ -41,8 +46,8 @@ func run() -> void:
 	progress = root.get_node("Progress")
 	root.get_node("UiRouter").instant = true
 	var save_store: Node = root.get_node("SaveStore")
-	save_store.save_path = SAVE
-	DirAccess.remove_absolute(SAVE)
+	save_store.save_path = save_file
+	DirAccess.remove_absolute(save_file)
 	save_store.reload()
 
 	test_build()
@@ -50,8 +55,8 @@ func run() -> void:
 	await test_play()
 	test_speed()
 
-	DirAccess.remove_absolute(SAVE)
 	print("Итого провалов: ", failed)
+	user_dir.cleanup()
 	quit(1 if failed > 0 else 0)
 
 
@@ -91,7 +96,7 @@ func sample(width: int = 60) -> RefCounted:
 
 func build(data: RefCounted) -> Array:
 	var builder: RefCounted = builder_script.new()
-	var level: Node2D = builder.build(data, LEVEL_PATH)
+	var level: Node2D = builder.build(data, json_level_path)
 	return [level, builder.issues]
 
 
@@ -130,7 +135,7 @@ func test_build() -> void:
 	var finish: Node2D = level.get_node("FinishFlag1")
 	check(finish != null and finish.get_index() < player.get_index(), "финиш в корне, рисуется за героем")
 	check(finish.position == Vector2((data.size.x - 3) * 16 + 8, 20 * 16 - 24), "финиш — на 24 px над землёй")
-	check(level.get("level_path") == LEVEL_PATH, "источник уровня — путь JSON")
+	check(level.get("level_path") == json_level_path, "источник уровня — путь JSON")
 	check(level.scene_file_path == TEMPLATE, "путь сцены не подменён")
 	level.free()
 
@@ -163,7 +168,7 @@ func test_play() -> void:
 	root.add_child(level)
 	current_scene = level
 	await frames(40)
-	check(game_state.current_level_path == LEVEL_PATH, "GameState знает источник уровня")
+	check(game_state.current_level_path == json_level_path, "GameState знает источник уровня")
 	var player: CharacterBody2D = level.get_node("Player")
 	check(player.is_on_floor(), "герой стоит на собранной земле")
 	var shape: RectangleShape2D = level.get_node("Hints/HintZone1/CollisionShape2D").shape
@@ -171,8 +176,8 @@ func test_play() -> void:
 	game_state.reset_game()
 	game_state.start_timer()
 	level.get_node("FinishFlag1").call("_on_body_entered", player)
-	check(not progress.get_record(LEVEL_PATH).is_empty(), "финиш записал рекорд по пути JSON")
-	check(game_state.last_level_path == LEVEL_PATH, "итоги уровня — по пути JSON")
+	check(not progress.get_record(json_level_path).is_empty(), "финиш записал рекорд по пути JSON")
+	check(game_state.last_level_path == json_level_path, "итоги уровня — по пути JSON")
 	# Ждём экран итогов: выйти посреди смены сцены — утечка при выходе
 	for i in 60:
 		await physics_frame

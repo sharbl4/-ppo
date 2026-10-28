@@ -14,8 +14,10 @@ const WIDTH: int = 120
 const ROAD_ROW: int = 20
 const SANDBOX: String = "res://levels/sandbox/level_sandbox.tscn"
 const CLAUDE_MD: String = "res://CLAUDE.md"
+const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
 
 var failed: int = 0
+var user_dir: RefCounted
 var data_script: GDScript
 var validator_script: GDScript
 var jump_script: GDScript
@@ -27,6 +29,7 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	user_dir = USER_DIR_SCRIPT.new(self)
 	data_script = load("res://core/level_format/level_data.gd")
 	validator_script = load("res://core/level_format/level_validator.gd")
 	jump_script = load("res://core/level_format/jump_model.gd")
@@ -42,6 +45,7 @@ func run() -> void:
 	test_catalog()
 	test_table()
 	print("Итого провалов: ", failed)
+	user_dir.cleanup()
 	quit(1 if failed > 0 else 0)
 
 

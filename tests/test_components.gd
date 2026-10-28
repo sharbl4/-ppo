@@ -12,8 +12,10 @@ const DIR: String = "res://ui/components/"
 const THEME_PATH: String = "res://ui/theme/game_theme.tres"
 const GALLERY: String = "res://ui/debug/component_gallery.tscn"
 const MAIN_MENU: String = "res://ui/menus/main_menu.tscn"
+const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
 
 var failed: int = 0
+var user_dir: RefCounted
 var tokens: GDScript
 var settings: Node
 var sfx: Node
@@ -27,6 +29,7 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	user_dir = USER_DIR_SCRIPT.new(self)
 	tokens = load("res://ui/design/tokens.gd")
 	settings = root.get_node("Settings")
 	sfx = root.get_node("Sfx")
@@ -52,6 +55,7 @@ func run() -> void:
 
 	settings.reduce_motion = false
 	print("Итого провалов: ", failed)
+	user_dir.cleanup()
 	quit(1 if failed > 0 else 0)
 
 
