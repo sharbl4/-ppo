@@ -174,6 +174,10 @@ const DURATION_SMOOTH: float = 0.3
 const DURATION_SHEET: float = 0.35
 ## Самый долгий переход (в игру и обратно) — не больше
 const DURATION_TRANSITION: float = 0.45
+## Шторка в игру и из игры: опускается и поднимается (вместе — DURATION_TRANSITION,
+## не больше полсекунды; сцена меняется, пока шторка закрывает экран)
+const CURTAIN_COVER: float = 0.2
+const CURTAIN_REVEAL: float = 0.25
 
 ## Кривые: появление — ease out, уход — ease in, смена состояния — ease in-out
 const TRANS: Tween.TransitionType = Tween.TRANS_CUBIC
@@ -198,6 +202,8 @@ const STAGGER: float = 0.04
 const PULSE_FREQUENCY: float = 2.0
 ## Сдвиг экранов при переходе (доля ширины экрана)
 const SCREEN_SHIFT: float = 0.12
+## Слой переходов (снимок экрана, шторка) — поверх всего, и HUD, и окон
+const ROUTER_LAYER: int = 100
 ## Сдвиг страницы при смене вкладки, px
 const PAGE_SHIFT: int = 32
 
