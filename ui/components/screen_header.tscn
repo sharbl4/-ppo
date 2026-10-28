@@ -1,0 +1,26 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://ui/components/screen_header.gd" id="1_header"]
+[ext_resource type="Script" path="res://ui/components/game_button.gd" id="2_button"]
+
+[node name="ScreenHeader" type="HBoxContainer"]
+script = ExtResource("1_header")
+
+[node name="BackButton" type="Button" parent="."]
+layout_mode = 2
+text = "Назад"
+script = ExtResource("2_button")
+variant = 1
+icon_name = &"chevron-left"
+sound = &"ui_back"
+
+[node name="Title" type="Label" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"LabelTitle"
+vertical_alignment = 1
+text_overrun_behavior = 3
+
+[node name="Slot" type="HBoxContainer" parent="."]
+layout_mode = 2
+alignment = 2
