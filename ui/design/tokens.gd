@@ -153,6 +153,10 @@ const DIALOG_APPEAR_SCALE: float = 0.9
 ## ручка сверху (ширина × высота, px)
 const SHEET_WIDTH: int = 520
 const SHEET_MAX_HEIGHT: float = 0.85
+## Шторка настроек выше обычной: в ней вкладки и по нескольку строк, доля экрана
+const SETTINGS_SHEET_HEIGHT: float = 0.94
+## Шторка настроек: ширина числа справа от ползунка, px
+const SETTINGS_VALUE_WIDTH: int = 44
 const SHEET_HANDLE_WIDTH: int = 40
 const SHEET_HANDLE_HEIGHT: int = 5
 ## Шторку смахивают к её краю экрана: закрывается, если утащили дальше этой доли её высоты

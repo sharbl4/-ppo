@@ -1,23 +1,21 @@
 extends CanvasLayer
 
 ## Экран паузы поверх уровня: «Продолжить», «Заново», «Настройки», «В меню».
-## Настройки открываются поверх паузы (тот же экран, что из главного меню);
-## пока они открыты, Escape и «назад» закрывают их, а не паузу.
+## Настройки — шторка сверху поверх паузы (та же, что в главном меню, SettingsSheet);
+## пока она открыта, Escape и «назад» закрывают её, а не паузу.
 ## Работает всегда (process_mode = Always): ловит Escape и уход приложения в фон
 ## и на паузе, и без неё. Сама пауза — в GameState (pause_game / resume_game).
 ## Открывается кнопкой в HUD, Escape, кнопкой «назад» на телефоне и сама,
 ## когда приложение уходит в фон или окно теряет фокус. Назад игра сама не
 ## продолжается — ждём «Продолжить». На экранах проигрыша и победы не открывается.
 
-const SETTINGS_SCENE: PackedScene = preload("res://ui/screens/settings_screen.tscn")
-
 ## Главное меню
 @export_file("*.tscn") var main_menu: String = "res://ui/menus/main_menu.tscn"
 
 # Как «назад» работал до уровня — вернём при выходе
 var quit_on_go_back_before: bool = true
-# Открытые поверх паузы настройки (или null)
-var settings: Control = null
+# Открытая поверх паузы шторка настроек (или null)
+var settings: SettingsSheet = null
 
 @onready var _continue_button: Button = $Root/Center/VBox/Buttons/ContinueButton
 @onready var restart_button: Button = $Root/Center/VBox/Buttons/RestartButton
@@ -57,9 +55,11 @@ func _notification(what: int) -> void:
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, \
 				NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 			GameState.pause_game()
-		# Кнопка «назад» на телефоне — как Escape. Открыты настройки — их закроют они сами
+		# Кнопка «назад» на телефоне — как Escape. Открыты настройки — закрывает их
 		NOTIFICATION_WM_GO_BACK_REQUEST:
-			if settings == null:
+			if settings != null:
+				settings.close()
+			else:
 				toggle()
 
 
@@ -94,12 +94,10 @@ func _on_menu_pressed() -> void:
 	GameState.go_to_scene(main_menu)
 
 
-## Настройки поверх паузы. «Назад» в них — снова пауза
+## Настройки поверх паузы. Закрыли — снова пауза
 func _open_settings() -> void:
-	settings = SETTINGS_SCENE.instantiate()
-	settings.set("overlay", true)
+	settings = SettingsSheet.show_over($Root)
 	settings.closed.connect(_on_settings_closed)
-	$Root.add_child(settings)
 
 
 func _on_settings_closed() -> void:

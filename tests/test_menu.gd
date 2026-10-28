@@ -23,7 +23,6 @@ const SCREENS: Dictionary = {
 	"PlayButton": "LevelSelect",
 	"ShopButton": "Shop",
 	"MyLevelsButton": "MyLevels",
-	"SettingsButton": "SettingsScreen",
 	"CreditsButton": "Credits",
 }
 
@@ -78,7 +77,6 @@ func frames(count: int) -> void:
 	await process_frame
 
 
-## Ждём сцену с таким корнем не дольше max_sec настоящих секунд. true — дождались
 ## Ждать, пока узел удалится (окно доиграет уход), не дольше max_sec
 func wait_freed(node: Node, max_sec: float) -> bool:
 	var end: int = Time.get_ticks_msec() + int(max_sec * 1000.0)
@@ -87,6 +85,7 @@ func wait_freed(node: Node, max_sec: float) -> bool:
 	return not is_instance_valid(node)
 
 
+## Ждём сцену с таким корнем не дольше max_sec настоящих секунд. true — дождались
 func wait_scene(scene_name: String, max_sec: float = 1.0) -> bool:
 	var end: int = Time.get_ticks_msec() + int(max_sec * 1000.0)
 	while Time.get_ticks_msec() < end:
@@ -304,20 +303,33 @@ func test_settings_from_menu() -> void:
 	print("Настройки из меню")
 	await open(MAIN_MENU, "MainMenu")
 	button("%SettingsButton").pressed.emit()
-	await wait_scene("SettingsScreen")
-	var tabs: TabContainer = current_scene.get_node("Margin/VBox/Tabs")
-	var names: PackedStringArray = []
-	for i in tabs.get_tab_count():
-		names.append(tabs.get_tab_title(i))
-	check(names == PackedStringArray(["Звук", "Экран", "Управление", "Игра", "Доступность", "Данные"]),
+	await frames(1)
+	var sheet: Control = current_scene.get_node_or_null("SettingsSheet")
+	check(sheet != null and sheet.is_open and sheet.edge == 0, "настройки — шторка сверху поверх меню")
+	check(current_scene.name == "MainMenu", "меню осталось под шторкой")
+	var names: PackedStringArray = sheet.tabs.tabs
+	check(names == PackedStringArray(["Звук", "Экран", "Кнопки", "Игра", "Доступность", "Данные"]),
 			"вкладки: " + ", ".join(names))
-	var controls: Dictionary = current_scene.get("controls")
-	controls["music"].value = 35.0
+	var controls: Dictionary = sheet.controls
+	check(controls["music"].get_class() == "HSlider" and controls["show_timer"].get_class() == "Button"
+			and controls.has("reduce_motion"), "ползунки, тумблеры, «меньше анимаций» на месте")
+	controls["music"].value = 0.35
 	check(is_equal_approx(settings.music_volume, 0.35), "ползунок музыки применился сразу")
 	controls["show_timer"].button_pressed = false
-	check(not settings.show_timer, "флажок таймера применился сразу")
+	check(not settings.show_timer, "тумблер таймера применился сразу")
+	sheet.tabs.select(5)
+	await frames(2)
+	check(sheet.tabs.current == 5 and sheet.find_child("ResetButton", true, false).is_visible_in_tree(),
+			"вкладка «Данные» открывается")
+	sheet.find_child("ResetButton", true, false).pressed.emit()
+	await frames(1)
+	var dialog: Node = current_scene.get_node_or_null("ResetDialog")
+	check(dialog != null and dialog.is_open, "«Сбросить прогресс» — с подтверждением поверх шторки")
 	await press_key(KEY_ESCAPE)
-	await wait_scene("MainMenu")
+	check(not dialog.is_open and sheet.is_open, "Escape — сначала диалог, шторка осталась")
+	await press_key(KEY_ESCAPE)
+	check(not sheet.is_open and current_scene.name == "MainMenu", "Escape ещё раз — шторка закрылась, меню на месте")
+	check(await wait_freed(sheet, 1.0), "шторка ушла и удалилась")
 	var file: FileAccess = FileAccess.open(SAVE, FileAccess.READ)
 	var data: Dictionary = JSON.parse_string(file.get_as_text())
 	check(is_equal_approx(data["settings"]["music"], 0.35) and data["settings"]["show_timer"] == false,
@@ -343,14 +355,15 @@ func test_settings_over_pause() -> void:
 		pause.get_node("Root/Center/VBox/Buttons/SettingsButton").pressed.emit()
 		await frames(1)
 		var settings_screen: Node = pause.get("settings")
-		check(settings_screen != null and settings_screen.is_inside_tree(), "«Настройки» открылись поверх паузы")
+		check(settings_screen != null and settings_screen.is_inside_tree() and settings_screen.edge == 0,
+				"«Настройки» — шторка сверху поверх паузы")
 		if way == "Escape":
 			await press_key(KEY_ESCAPE)
 		else:
 			await go_back_request()
 		await frames(1)
-		check(pause.get("settings") == null and not is_instance_valid(settings_screen),
-				way + " закрывает настройки")
+		check(pause.get("settings") == null and not settings_screen.is_open, way + " закрывает настройки")
+		check(await wait_freed(settings_screen, 1.0), way + ": шторка ушла и удалилась")
 		check(pause.visible and paused and game_state.paused_by_player, way + ": пауза осталась")
 	await press_key(KEY_ESCAPE)
 	check(not paused and not pause.visible, "Escape ещё раз — игра продолжается")

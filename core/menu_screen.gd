@@ -4,7 +4,7 @@ extends Control
 ## Общее для экранов меню (выбор уровня, настройки, авторы…):
 ## - Escape — cancel_pressed(), кнопка «назад» на телефоне — go_back().
 ##   Обычно это одно и то же — «Назад»: в главное меню. Экран может открыться поверх
-##   другого (настройки поверх паузы) — тогда overlay = true и «Назад» его закрывает.
+##   другого — тогда overlay = true и «Назад» его закрывает (closed).
 ##   Пока экран открыт, «назад» на телефоне не закрывает игру: решает go_back().
 ## - Рамка фокуса видна, только если последний ввод был с клавиатуры (стрелки, Tab,
 ##   Enter) или пульта. Касание и мышь её прячут. Режим общий для всех экранов.
@@ -80,14 +80,7 @@ func go_back() -> void:
 ## Фокус на «Отмена» — случайный Enter ничего не сделает. on_ok — по «Да».
 ## danger — «Да» красная (сброс, удаление). Закрыли окно любым способом — оно удаляется само
 func confirm(title: String, text: String, ok_text: String, on_ok: Callable, danger: bool = false) -> Dialog:
-	var dialog: Dialog = Dialog.new()
-	dialog.title = title
-	dialog.text = text
-	dialog.ok_text = ok_text
-	dialog.danger = danger
-	dialog.confirmed.connect(on_ok)
-	dialog.open(self)
-	return dialog
+	return Dialog.ask(self, title, text, ok_text, on_ok, danger)
 
 
 ## Запомнить, чем пользуется игрок. true — режим поменялся (пора перекрасить рамки)
