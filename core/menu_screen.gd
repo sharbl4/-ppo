@@ -23,8 +23,8 @@ const KEYBOARD_ACTIONS: Array[StringName] = [&"ui_up", &"ui_down", &"ui_left", &
 
 ## Последний ввод был с клавиатуры или пульта — рамка фокуса видна
 static var keyboard_used: bool = false
-# Та же тема, но без рамок фокуса (собирается при первой надобности)
-static var theme_without_focus: Theme = null
+# Темы без рамок фокуса: исходная тема -> её копия без рамок (собирается при первой надобности)
+static var _without_focus: Dictionary = {}
 
 ## Открыт поверх другого экрана: «Назад» закрывает его, а не ведёт в меню
 var overlay: bool = false
@@ -107,19 +107,32 @@ static func note_input(event: InputEvent) -> bool:
 	return true
 
 
-## Рамка фокуса на экране root: с клавиатуры — обычная тема, иначе — без рамок.
-## Тема с корня достаётся всем кнопкам и окнам экрана
+## Рамка фокуса на экране root: с клавиатуры — своя тема экрана, иначе — она же без рамок.
+## Тема с корня достаётся всем кнопкам и окнам экрана. Своя тема — та, что стояла
+## на корне при первом вызове (нет — старая MENU_THEME); запоминается в метаданных корня
 static func apply_focus_frame(root: Control) -> void:
-	if keyboard_used:
-		root.theme = MENU_THEME
-		return
-	if theme_without_focus == null:
-		theme_without_focus = MENU_THEME.duplicate()
-		var empty: StyleBoxEmpty = StyleBoxEmpty.new()
-		for type: String in ["Button", "CheckButton", "HSlider", "ScrollContainer"]:
-			theme_without_focus.set_stylebox(&"focus", type, empty)
-		theme_without_focus.set_stylebox(&"tab_focus", &"TabContainer", empty)
-	root.theme = theme_without_focus
+	if not root.has_meta(&"base_theme"):
+		root.set_meta(&"base_theme", root.theme if root.theme != null else MENU_THEME)
+	var base: Theme = root.get_meta(&"base_theme")
+	root.theme = base if keyboard_used else _theme_without_focus(base)
+
+
+## Копия темы без рамок фокуса: у всех типов и вариаций focus и tab_focus — пустые
+static func _theme_without_focus(base: Theme) -> Theme:
+	if _without_focus.has(base):
+		return _without_focus[base]
+	var copy: Theme = base.duplicate()
+	var empty: StyleBoxEmpty = StyleBoxEmpty.new()
+	for type: StringName in copy.get_type_list():
+		for item: StringName in [&"focus", &"tab_focus"]:
+			if copy.has_stylebox(item, type):
+				copy.set_stylebox(item, type, empty)
+	# Встроенные типы без своей рамки в теме берут её из темы по умолчанию — гасим явно
+	for type: StringName in [&"Button", &"CheckButton", &"HSlider", &"ScrollContainer"]:
+		copy.set_stylebox(&"focus", type, empty)
+	copy.set_stylebox(&"tab_focus", &"TabContainer", empty)
+	_without_focus[base] = copy
+	return copy
 
 
 func _on_dialog_visibility_changed(dialog: ConfirmationDialog) -> void:
