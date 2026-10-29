@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://ui/hud/hud.gd" id="1_hud"]
 [ext_resource type="Script" path="res://ui/hud/debug_speed.gd" id="2_debug_speed"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://ui/components/counter_chip.gd" id="5_counter"]
 [ext_resource type="Script" path="res://ui/components/progress_ring.gd" id="6_ring"]
 [ext_resource type="Texture2D" path="res://assets/ui/icons/pause.svg" id="7_pause"]
+[ext_resource type="Script" path="res://ui/debug/fps_counter.gd" id="8_fps"]
 
 [node name="HUD" type="CanvasLayer"]
 layer = 10
@@ -136,6 +137,21 @@ mouse_filter = 2
 theme_override_font_sizes/font_size = 8
 horizontal_alignment = 2
 script = ExtResource("2_debug_speed")
+
+[node name="FpsCounter" type="Label" parent="."]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -152.0
+offset_top = 32.0
+offset_right = -52.0
+offset_bottom = 48.0
+grow_horizontal = 0
+mouse_filter = 2
+theme = ExtResource("4_theme")
+theme_type_variation = &"LabelSmall"
+horizontal_alignment = 2
+script = ExtResource("8_fps")
 
 [node name="PauseButton" type="Button" parent="."]
 anchors_preset = 1

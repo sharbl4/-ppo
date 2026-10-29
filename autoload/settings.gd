@@ -31,6 +31,7 @@ const SPECS: Dictionary = {
 	"reduce_flashes": ["reduce_flashes", false],
 	"reduce_motion": ["reduce_motion", false],
 	"show_hints": ["show_hints", true],
+	"battery_saver": ["battery_saver", false],
 }
 ## Раздел в save.json
 const SAVE_KEY: String = "settings"
@@ -38,6 +39,8 @@ const SAVE_KEY: String = "settings"
 const MIN_VOLUME: float = 0.0001
 ## Слой яркости и контраста поверх всего экрана
 const SCREEN_FILTER: PackedScene = preload("res://ui/components/screen_filter.tscn")
+## Ограничение отрисовки при энергосбережении. Частота физики не меняется.
+const BATTERY_SAVER_MAX_FPS: int = 30
 
 # Громкость 0..1: общая, музыка, звуки; «без звука» глушит всё
 var master_volume: float = 1.0
@@ -64,11 +67,15 @@ var reduce_flashes: bool = false
 var reduce_motion: bool = false
 # Обучающие подсказки (зоны hint_zone): показывать, пока действие не выполнено
 var show_hints: bool = true
+## Ограничивать частоту отрисовки для экономии заряда
+var battery_saver: bool = false
 ## Слой яркости и контраста (создаётся в _ready)
 var screen_filter: CanvasLayer
+var _normal_max_fps: int = 0
 
 
 func _ready() -> void:
+	_normal_max_fps = Engine.max_fps
 	screen_filter = SCREEN_FILTER.instantiate()
 	add_child(screen_filter)
 	SaveStore.loaded.connect(_on_save_loaded)
@@ -112,8 +119,13 @@ func can_vibrate() -> bool:
 func _apply() -> void:
 	_apply_volumes()
 	_apply_fullscreen()
+	_apply_battery_saver()
 	screen_filter.set_levels(brightness, contrast)
 	changed.emit()
+
+
+func _apply_battery_saver() -> void:
+	Engine.max_fps = BATTERY_SAVER_MAX_FPS if battery_saver else _normal_max_fps
 
 
 ## Читаем раздел настроек. Чего нет или что испорчено — по умолчанию

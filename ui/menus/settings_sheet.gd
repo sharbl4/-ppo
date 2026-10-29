@@ -79,6 +79,8 @@ func _build_tabs() -> void:
 	_add_toggle(game, "show_timer", "Показывать таймер")
 	_add_toggle(game, "show_hints", "Показывать подсказки")
 	_add_note(game, "Подсказка видна, пока ни разу не сделаешь то, чему она учит.")
+	_add_toggle(game, "battery_saver", "Экономия батареи")
+	_add_note(game, "Картинка обновляется реже — до 30 кадров в секунду, заряд расходуется меньше.")
 
 	var access: VBoxContainer = _add_page("Доступность", titles)
 	_add_toggle(access, "reduce_motion", "Меньше анимаций")
