@@ -19,6 +19,7 @@ const GALLERY_KEY: Key = KEY_G
 # Открытое окно «Выйти из игры?» (или null)
 var _quit_dialog: Dialog = null
 var _pulse_tween: Tween
+var _row_pulse_tween: Tween
 
 @onready var _play_button: RoundButton = %PlayButton
 @onready var _play_pulse: Control = %PlayPulse
@@ -93,3 +94,16 @@ func _breathe() -> void:
 	UiMotion.ease_property(_pulse_tween, _play_pulse, ^"scale", Vector2.ONE * UiTokens.PULSE_SCALE, half,
 			UiTokens.EASE_CHANGE)
 	UiMotion.ease_property(_pulse_tween, _play_pulse, ^"scale", Vector2.ONE, half, UiTokens.EASE_CHANGE)
+	_breathe_row()
+
+
+## Ряд круглых кнопок с подписями дышит ещё медленнее и едва заметно,
+## чтобы меню не выглядело статичным. «Меньше анимаций» — стоит
+func _breathe_row() -> void:
+	UiMotion.center_pivot(_round_row)
+	var half: float = UiTokens.ROW_BREATHE_PERIOD / 2.0
+	_row_pulse_tween = UiMotion.restart(self, _row_pulse_tween).set_loops()
+	UiMotion.ease_property(_row_pulse_tween, _round_row, ^"scale",
+			Vector2.ONE * UiTokens.ROW_PULSE_SCALE, half, UiTokens.EASE_CHANGE)
+	UiMotion.ease_property(_row_pulse_tween, _round_row, ^"scale", Vector2.ONE, half,
+			UiTokens.EASE_CHANGE)
