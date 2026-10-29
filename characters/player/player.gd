@@ -126,6 +126,7 @@ var _turn_dust_timer: float = 0.0
 
 
 func _ready() -> void:
+	HitStop.reset()
 	start_position = global_position
 	pose.use_sheets(ShopCatalog.skin_dir(Progress.equipped_skin))
 	# По группе героя находят враги (например, сорока)
@@ -162,6 +163,9 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# Микро-пауза после топота: на пару кадров замираем вместе с врагами
+	if HitStop.active():
+		return
 	# Упал за нижнюю границу уровня
 	if global_position.y > fall_limit_y:
 		hurt()
