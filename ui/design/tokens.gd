@@ -196,6 +196,9 @@ const PAGE_DOT_CURRENT: int = 12
 ## «Дыхание» главной кнопки «Играть»: масштаб на вдохе и период (вдох + выдох), секунд
 const PULSE_SCALE: float = 1.04
 const BREATHE_PERIOD: float = 2.4
+## «Дыхание» ряда круглых кнопок в главном меню: ещё медленнее и едва заметнее
+const ROW_PULSE_SCALE: float = 1.015
+const ROW_BREATHE_PERIOD: float = 4.5
 ## Магазин: карточка товара и превью на ней, px
 const SHOP_CARD_WIDTH: int = 132
 const SHOP_CARD_HEIGHT: int = 188
@@ -227,6 +230,8 @@ const RECORD_BLINK_TIME: float = 0.3
 const RECORD_BLINK_ALPHA: float = 0.35
 ## HUD: отступ от краёв экрана, px; размер сердечка и иконки таймера, px
 const HUD_MARGIN: int = 8
+## Появление HUD при старте уровня: насколько группа слева ниже/выше своего места, px
+const HUD_APPEAR_SHIFT: int = 8
 const HUD_HEART_SIZE: int = 18
 const HUD_ICON_SIZE: int = 18
 ## Сердечко «лопается»: раздувается до HEART_POP_SCALE и гаснет; вернулось — пружиной
