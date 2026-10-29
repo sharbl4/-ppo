@@ -134,6 +134,7 @@ func test_round_trip() -> void:
 		"master": 0.6, "music": 0.25, "sfx": 0.75, "mute": true, "brightness": 0.9,
 		"contrast": 1.15, "touch_scale": 1.3, "touch_opacity": 0.55, "left_handed": true,
 		"vibration": false, "show_timer": false, "reduce_flashes": true,
+		"battery_saver": true,
 	}
 	for key: String in values:
 		settings.set_value(key, values[key])
@@ -196,6 +197,10 @@ func test_touch_and_hud() -> void:
 	game_state.reset_game()
 	await load_level()
 	var touch: CanvasLayer = current_scene.get_node("TouchControls")
+	var fps_counter: Label = current_scene.get_node("HUD/FpsCounter")
+	check(fps_counter.visible == OS.is_debug_build(), "счётчик FPS виден только в debug-сборке")
+	check(fps_counter.get_parent() == current_scene.get_node("HUD"),
+			"счётчик FPS не занимает строку в колонке бонусов")
 	var arrows: Control = touch.get_node("LeftCorner")
 	var jump: Control = touch.get_node("RightCorner")
 	var jump_button: Node2D = jump.get_node("JumpButton")

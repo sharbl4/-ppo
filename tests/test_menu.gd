@@ -317,7 +317,8 @@ func test_settings_from_menu() -> void:
 			"вкладки: " + ", ".join(names))
 	var controls: Dictionary = sheet.controls
 	check(controls["music"].get_class() == "HSlider" and controls["show_timer"].get_class() == "Button"
-			and controls.has("reduce_motion"), "ползунки, тумблеры, «меньше анимаций» на месте")
+			and controls.has("reduce_motion") and controls.has("battery_saver"),
+			"ползунки, тумблеры и энергосбережение на месте")
 	controls["music"].value = 0.35
 	check(is_equal_approx(settings.music_volume, 0.35), "ползунок музыки применился сразу")
 	controls["show_timer"].button_pressed = false

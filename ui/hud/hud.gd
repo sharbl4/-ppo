@@ -19,8 +19,9 @@ var _bonus_durations: Dictionary[StringName, float] = {}
 var _pause_tween: Tween
 # Анимации сердечек: сердечко -> его твин
 var _heart_tweens: Dictionary[TextureRect, Tween] = {}
-# Отладочная скорость: правый край и верх из сцены (к ним прибавляется вырез)
+# Отладочные надписи: правый край и верх из сцены (к ним прибавляется вырез)
 var _debug_speed_base: Vector2 = Vector2.ZERO
+var _fps_counter_base: Vector2 = Vector2.ZERO
 
 @onready var _margin: MarginContainer = $Margin
 @onready var _hearts_row: HBoxContainer = %HeartsRow
@@ -32,8 +33,9 @@ var _debug_speed_base: Vector2 = Vector2.ZERO
 @onready var _level_time_label: Label = %TimeText
 @onready var _pause_button: Button = $PauseButton
 @onready var _pause_icon: Panel = $PauseButton/Icon
-# Отладочная скорость игры (видна только в отладочной сборке)
+# Отладочная скорость игры и FPS (видны только в отладочной сборке)
 @onready var _debug_speed: Label = $DebugSpeed
+@onready var _fps_counter: Label = $FpsCounter
 # Строки бонусов (кольцо + обратный отсчёт): имя бонуса -> строка.
 # Новый бонус: добавь строку в сцену и запись сюда
 @onready var _bonus_rows: Dictionary[StringName, Control] = {
@@ -107,6 +109,7 @@ func _build() -> void:
 	glyph.modulate = UiTokens.INK
 	glyph.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_debug_speed_base = Vector2(_debug_speed.offset_right, _debug_speed.offset_top)
+	_fps_counter_base = Vector2(_fps_counter.offset_right, _fps_counter.offset_top)
 
 
 ## Отступы от края экрана и выреза: слева и сверху — пилюли, сверху — таймер,
@@ -123,6 +126,8 @@ func _apply_safe_area() -> void:
 	_pause_button.offset_bottom = hit + insets.y
 	_debug_speed.offset_right = _debug_speed_base.x - insets.z
 	_debug_speed.offset_top = _debug_speed_base.y + insets.y
+	_fps_counter.offset_right = _fps_counter_base.x - insets.z
+	_fps_counter.offset_top = _fps_counter_base.y + insets.y
 
 
 ## Обновляем таймер уровня и, пока бонусы идут, их отсчёт.
