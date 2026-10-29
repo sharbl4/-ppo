@@ -7,12 +7,16 @@ extends SceneTree
 ##   с «Меньше анимаций» стоят на месте.
 ## Запуск: <godot> --headless --path . -s tests/test_game_feel.gd
 
-const HIT_STOP: GDScript = preload("res://core/hit_stop.gd")
 const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
+const POPUP: String = "res://objects/effects/score_popup.tscn"
 
 var failed: int = 0
 var settings: Node
 var user_dir: RefCounted
+var world: Node2D
+# Скрипт грузим в run(): он зависит от автозагрузок (Settings, UiMotion),
+# а preload в тесте компилируется раньше, чем они появляются
+var hit_stop: GDScript
 
 
 func _initialize() -> void:
@@ -22,7 +26,11 @@ func _initialize() -> void:
 func run() -> void:
 	user_dir = USER_DIR_SCRIPT.new(self)
 	settings = root.get_node("Settings")
+	hit_stop = load("res://core/hit_stop.gd")
+	world = Node2D.new()
+	root.add_child(world)
 	await test_hit_stop()
+	await test_popup()
 
 	print("Итого провалов: ", failed)
 	user_dir.cleanup()
@@ -40,16 +48,50 @@ func check(ok: bool, text: String) -> void:
 func test_hit_stop() -> void:
 	print("Микро-пауза при топоте")
 	settings.set_value("reduce_motion", false)
-	HIT_STOP.reset()
-	check(not HIT_STOP.active(), "без топота паузы нет")
-	HIT_STOP.start(0.05)
-	check(HIT_STOP.active(), "после топота пауза идёт")
+	hit_stop.reset()
+	check(not hit_stop.active(), "без топота паузы нет")
+	hit_stop.start(0.05)
+	check(hit_stop.active(), "после топота пауза идёт")
 	for i in 4:
 		await physics_frame
-	check(not HIT_STOP.active(), "пауза короткая и отпускает сама")
+	check(not hit_stop.active(), "пауза короткая и отпускает сама")
 
 	settings.set_value("reduce_motion", true)
-	HIT_STOP.reset()
-	HIT_STOP.start(0.05)
-	check(not HIT_STOP.active(), "с «Меньше анимаций» паузы нет")
+	hit_stop.reset()
+	hit_stop.start(0.05)
+	check(not hit_stop.active(), "с «Меньше анимаций» паузы нет")
 	settings.set_value("reduce_motion", false)
+
+
+func test_popup() -> void:
+	print("Всплывающие очки")
+	settings.set_value("reduce_motion", false)
+	var popup: Node2D = load(POPUP).instantiate()
+	popup.set("text", "+3")
+	world.add_child(popup)
+	popup.global_position = Vector2(100.0, 100.0)
+	await physics_frame
+	check(popup.get_node("Label").text == "+3", "текст очков — «+3»")
+	var start_y: float = popup.global_position.y
+	for i in 20:
+		await physics_frame
+	check(popup.global_position.y < start_y - 8.0,
+			"очки всплывают вверх (%.0f px)" % (start_y - popup.global_position.y))
+
+	settings.set_value("reduce_motion", true)
+	var still: Node2D = load(POPUP).instantiate()
+	still.set("text", "+1")
+	world.add_child(still)
+	still.global_position = Vector2(200.0, 100.0)
+	await physics_frame
+	var still_y: float = still.global_position.y
+	for i in 20:
+		await physics_frame
+	check(absf(still.global_position.y - still_y) < 0.5,
+			"с «Меньше анимаций» очки не двигаются")
+	settings.set_value("reduce_motion", false)
+
+	for i in 90:
+		await physics_frame
+	check(not is_instance_valid(popup), "очки за врага исчезают сами")
+	check(not is_instance_valid(still), "очки за жетон исчезают сами")

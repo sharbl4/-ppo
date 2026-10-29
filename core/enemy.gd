@@ -6,6 +6,8 @@ extends Area2D
 ## Другое поведение при прыжке сверху — переписать _handle_stomp, другую картинку гибели —
 ## start_death_animation и fall (так сделан самокат: ломается пополам).
 
+const SCORE_POPUP: PackedScene = preload("res://objects/effects/score_popup.tscn")
+
 ## Сколько очков за прыжок на врага
 @export var stomp_score: int = 3
 ## Звук гибели (имя файла в assets/sounds/sfx)
@@ -122,6 +124,7 @@ func _die(player: Player) -> void:
 	player.bounce()
 	HitStop.start()
 	_pop()
+	_show_score()
 
 	_death_y = global_position.y
 	stars = _make_stars()
@@ -137,6 +140,15 @@ func _pop() -> void:
 	scale = Vector2.ONE * UiTokens.HIT_POP_SCALE
 	var tween: Tween = create_tween()
 	UiMotion.spring_property(tween, self, ^"scale", Vector2.ONE)
+
+
+## Очки за врага всплывают над ним и остаются на месте, пока враг падает
+func _show_score() -> void:
+	var popup: Node2D = SCORE_POPUP.instantiate()
+	popup.set(&"text", "+%d" % stomp_score)
+	popup.set(&"color", UiTokens.WHITE)
+	get_parent().add_child(popup)
+	popup.global_position = global_position + Vector2(0.0, -20.0)
 
 
 ## Три жёлтые звёздочки по кругу над головой
