@@ -7,3 +7,6 @@
 
 # Локальные разрешения Claude Code
 .claude/settings.local.json
+
+# Сборка экспорта
+/build/
