@@ -1,0 +1,18 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://objects/effects/score_popup.gd" id="1_popup"]
+[ext_resource type="Theme" path="res://ui/theme/game_theme.tres" id="2_theme"]
+
+[node name="ScorePopup" type="Node2D"]
+script = ExtResource("1_popup")
+
+[node name="Label" type="Label" parent="."]
+offset_left = -32.0
+offset_top = -12.0
+offset_right = 32.0
+offset_bottom = 12.0
+theme = ExtResource("2_theme")
+theme_type_variation = &"LabelBold"
+text = "+1"
+horizontal_alignment = 1
+vertical_alignment = 1

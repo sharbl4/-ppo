@@ -2,6 +2,8 @@ extends Area2D
 
 ## Жетон омского метро: герой касается — получает жетон, жетон исчезает
 
+const SCORE_POPUP: PackedScene = preload("res://objects/effects/score_popup.tscn")
+
 ## Наклон качается в 0.7 раза реже парения — чтобы не совпадал с ним
 const SWAY_FREQUENCY: float = 0.7
 
@@ -43,4 +45,14 @@ func _on_body_entered(body: Node2D) -> void:
 		GameState.add_tokens(value)
 		Sfx.play(&"token")
 		Progress.mark_done(&"token")
+		_show_tokens()
 		queue_free()
+
+
+## Жетоны всплывают над местом сбора, пока сам жетон исчезает
+func _show_tokens() -> void:
+	var popup: Node2D = SCORE_POPUP.instantiate()
+	popup.set(&"text", "+%d" % value)
+	popup.set(&"color", UiTokens.GOLD)
+	get_parent().add_child(popup)
+	popup.global_position = global_position + Vector2(0.0, -16.0)
