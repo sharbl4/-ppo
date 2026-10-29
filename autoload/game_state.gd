@@ -115,7 +115,7 @@ func start_level() -> void:
 ## Герой дошёл до финиша: бонус за жизни, жетоны в кошелёк, рекорды, сохранение.
 ## level_path — путь сцены уровня (ключ рекорда)
 func finish_level(level_path: String) -> void:
-	timer_running = false
+	stop_timer()
 	last_life_bonus = lives * LIFE_BONUS
 	add_score(last_life_bonus)
 	last_level_tokens = level_tokens
@@ -135,11 +135,13 @@ func start_timer() -> void:
 	level_time = 0.0
 	_debug_tuned = false
 	timer_running = true
+	Settings.set_game_active(true)
 
 
 ## Ушли с уровня (в меню и т.п.) — таймер больше не идёт
 func stop_timer() -> void:
 	timer_running = false
+	Settings.set_game_active(false)
 
 
 ## Время в виде мм:сс.д (десятые секунды)
@@ -180,6 +182,7 @@ func lose_life() -> void:
 	life_lost.emit()
 	if lives <= 0:
 		_release_actions()
+		Settings.set_game_active(false)
 		get_tree().paused = true
 		# Счёт пока не откатываем — его покажет экран проигрыша
 		game_over.emit()
@@ -198,6 +201,7 @@ func pause_game() -> void:
 	_release_actions()
 	get_tree().paused = true
 	paused_by_player = true
+	Settings.set_game_active(false)
 	game_paused.emit()
 
 
@@ -207,6 +211,7 @@ func resume_game() -> void:
 		return
 	paused_by_player = false
 	get_tree().paused = false
+	Settings.set_game_active(true)
 	game_resumed.emit()
 
 
@@ -247,6 +252,7 @@ func replay_last_level() -> void:
 ## Перейти на другую сцену (меню, уровень) — с анимацией перехода (UiRouter).
 ## back — это «Назад»: экран уезжает в обратную сторону. Пауза снимается
 func go_to_scene(path: String, back: bool = false) -> void:
+	Settings.set_game_active(false)
 	get_tree().paused = false
 	paused_by_player = false
 	# Незачисленные жетоны и чекпоинт не уносим с собой (например, в меню)
