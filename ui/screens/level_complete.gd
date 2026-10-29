@@ -14,6 +14,7 @@ extends MenuScreen
 
 const LEVEL_SELECT: String = "res://ui/menus/level_select.tscn"
 const WIN_SCREEN: String = "res://ui/screens/win_screen.tscn"
+const FINAL_SCENE: String = "res://ui/screens/final_scene.tscn"
 
 ## Пауза перед первой строкой и между строками, секунд
 @export var first_delay: float = UiTokens.TALLY_FIRST_DELAY
@@ -150,7 +151,7 @@ func _setup_next_button() -> void:
 	else:
 		_next_button.text = "Финал"
 		_next_button.icon_name = &"trophy"
-		_next_target = WIN_SCREEN
+		_next_target = FINAL_SCENE
 
 
 ## Строки по очереди, кнопки — в конце. Под шторкой — ждём, пока она поднимется
