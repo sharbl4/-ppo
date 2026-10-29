@@ -34,6 +34,9 @@ var _death_y: float = 0.0
 
 
 func _physics_process(delta: float) -> void:
+	# Микро-пауза после топота: замираем вместе с героем
+	if HitStop.active():
+		return
 	if dead:
 		fall(delta)
 		return
@@ -117,11 +120,23 @@ func _die(player: Player) -> void:
 	Sfx.play(death_sound)
 	Progress.mark_done(&"stomp")
 	player.bounce()
+	HitStop.start()
+	_pop()
 
 	_death_y = global_position.y
 	stars = _make_stars()
 	add_child(stars)
 	start_death_animation()
+
+
+## Короткий «поп» при гибели: враг пружинит от HIT_POP_SCALE к обычному размеру.
+## С «Меньше анимаций» — без движения, сразу обычный размер
+func _pop() -> void:
+	if UiMotion.reduced():
+		return
+	scale = Vector2.ONE * UiTokens.HIT_POP_SCALE
+	var tween: Tween = create_tween()
+	UiMotion.spring_property(tween, self, ^"scale", Vector2.ONE)
 
 
 ## Три жёлтые звёздочки по кругу над головой
