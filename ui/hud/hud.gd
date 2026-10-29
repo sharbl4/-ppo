@@ -17,6 +17,8 @@ var _shown_lives: int = -1
 # Полная длительность бонуса, игровых секунд: для доли кольца
 var _bonus_durations: Dictionary[StringName, float] = {}
 var _pause_tween: Tween
+# Появление HUD при старте уровня
+var _appear_tween: Tween
 # Анимации сердечек: сердечко -> его твин
 var _heart_tweens: Dictionary[TextureRect, Tween] = {}
 # Отладочные надписи: правый край и верх из сцены (к ним прибавляется вырез)
@@ -64,6 +66,11 @@ func _ready() -> void:
 	for id: StringName in _bonus_rows:
 		_bonus_rows[id].visible = GameState.has_bonus(id)
 		_bonus_durations[id] = GameState.get_bonus_time(id)
+	# Появление: до первого кадра HUD прозрачный, чтобы не мигнуть на месте
+	_margin.modulate.a = 0.0
+	_level_time.modulate.a = 0.0
+	_pause_button.modulate.a = 0.0
+	_appear.call_deferred()
 
 
 ## Размеры и сердечки — из токенов (один раз; отступы от выреза — _apply_safe_area)
@@ -110,6 +117,25 @@ func _build() -> void:
 	glyph.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_debug_speed_base = Vector2(_debug_speed.offset_right, _debug_speed.offset_top)
 	_fps_counter_base = Vector2(_fps_counter.offset_right, _fps_counter.offset_top)
+
+
+## Плавное появление при старте уровня: группа слева (сердечки, счёт, жетоны, бонусы)
+## чуть опускается на место и проявляется, таймер и пауза — только проявляются.
+## С «Меньше анимаций» сдвига нет, остаётся быстрое проявление
+func _appear() -> void:
+	var base_y: float = _margin.position.y
+	_appear_tween = UiMotion.restart(self, _appear_tween)
+	_appear_tween.set_parallel(true)
+	if not UiMotion.reduced():
+		_margin.position.y = base_y - UiTokens.HUD_APPEAR_SHIFT
+		UiMotion.ease_property(_appear_tween, _margin, ^"position:y", base_y,
+				UiMotion.motion_time(UiTokens.DURATION_SMOOTH), UiTokens.EASE_APPEAR)
+	UiMotion.ease_property(_appear_tween, _margin, ^"modulate:a", 1.0,
+			UiMotion.fade_time(UiTokens.DURATION_SMOOTH), UiTokens.EASE_APPEAR)
+	UiMotion.ease_property(_appear_tween, _level_time, ^"modulate:a", 1.0,
+			UiMotion.fade_time(UiTokens.DURATION_SMOOTH), UiTokens.EASE_APPEAR)
+	UiMotion.ease_property(_appear_tween, _pause_button, ^"modulate:a", 1.0,
+			UiMotion.fade_time(UiTokens.DURATION_SMOOTH), UiTokens.EASE_APPEAR)
 
 
 ## Отступы от края экрана и выреза: слева и сверху — пилюли, сверху — таймер,
