@@ -32,6 +32,7 @@ const SPECS: Dictionary = {
 	"reduce_motion": ["reduce_motion", false],
 	"show_hints": ["show_hints", true],
 	"battery_saver": ["battery_saver", false],
+	"keep_screen_on": ["keep_screen_on", true],
 }
 ## Раздел в save.json
 const SAVE_KEY: String = "settings"
@@ -69,9 +70,15 @@ var reduce_motion: bool = false
 var show_hints: bool = true
 ## Ограничивать частоту отрисовки для экономии заряда
 var battery_saver: bool = false
+## Не давать экрану гаснуть только во время активной игры
+var keep_screen_on: bool = true
 ## Слой яркости и контраста (создаётся в _ready)
 var screen_filter: CanvasLayer
 var _normal_max_fps: int = 0
+var _game_active: bool = false
+var _app_active: bool = true
+var _keep_on_overridden: bool = false
+var _previous_keep_on: bool = false
 
 
 func _ready() -> void:
@@ -81,6 +88,24 @@ func _ready() -> void:
 	SaveStore.loaded.connect(_on_save_loaded)
 	SaveStore.saving.connect(_on_save_saving)
 	_on_save_loaded()
+
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, \
+				NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST:
+			_app_active = false
+			_apply_keep_screen_on()
+		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN, \
+				NOTIFICATION_WM_WINDOW_FOCUS_IN:
+			_app_active = true
+			_apply_keep_screen_on()
+
+
+func _exit_tree() -> void:
+	_game_active = false
+	_app_active = false
+	_apply_keep_screen_on()
 
 
 ## Поменять настройку (ключ — как в SPECS) и сразу применить. На диск не пишет — для этого SaveStore.save()
@@ -115,17 +140,42 @@ func can_vibrate() -> bool:
 	return OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("web")
 
 
+## Сообщить, идёт ли сейчас активная игра на уровне (не пауза и не проигрыш)
+func set_game_active(active: bool) -> void:
+	_game_active = active
+	_apply_keep_screen_on()
+
+
+## Нужно ли удерживать экран включённым в текущем состоянии
+func should_keep_screen_on() -> bool:
+	return keep_screen_on and _game_active and _app_active
+
+
 ## Применить все настройки: громкость, полный экран, яркость; экраны узнают по сигналу changed
 func _apply() -> void:
 	_apply_volumes()
 	_apply_fullscreen()
 	_apply_battery_saver()
+	_apply_keep_screen_on()
 	screen_filter.set_levels(brightness, contrast)
 	changed.emit()
 
 
 func _apply_battery_saver() -> void:
 	Engine.max_fps = BATTERY_SAVER_MAX_FPS if battery_saver else _normal_max_fps
+
+
+func _apply_keep_screen_on() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if should_keep_screen_on():
+		if not _keep_on_overridden:
+			_previous_keep_on = DisplayServer.screen_is_kept_on()
+			_keep_on_overridden = true
+		DisplayServer.screen_set_keep_on(true)
+	elif _keep_on_overridden:
+		DisplayServer.screen_set_keep_on(_previous_keep_on)
+		_keep_on_overridden = false
 
 
 ## Читаем раздел настроек. Чего нет или что испорчено — по умолчанию

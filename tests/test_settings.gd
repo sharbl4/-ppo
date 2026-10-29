@@ -134,7 +134,7 @@ func test_round_trip() -> void:
 		"master": 0.6, "music": 0.25, "sfx": 0.75, "mute": true, "brightness": 0.9,
 		"contrast": 1.15, "touch_scale": 1.3, "touch_opacity": 0.55, "left_handed": true,
 		"vibration": false, "show_timer": false, "reduce_flashes": true,
-		"battery_saver": true,
+		"battery_saver": true, "keep_screen_on": false,
 	}
 	for key: String in values:
 		settings.set_value(key, values[key])
