@@ -10,8 +10,8 @@ const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd"
 const TESTS_DIR: String = "res://tests"
 # Строка пути в user:// прямо в тесте — значит, тест пишет мимо своей папки
 const USER_LITERAL: String = "\"user:" + "//"
-# Процесс с таким номером не запущен: его папка — от упавшего теста
-const DEAD_PID: int = 2147480000
+# Номер чужого процесса: для этого Godot он «не запущен», как и любой другой живой тест
+const OTHER_PID: int = 2147480000
 
 var failed: int = 0
 var user_dir: RefCounted
@@ -66,14 +66,24 @@ func test_redirect() -> void:
 func test_stale_folders() -> void:
 	print("Папки упавших тестов убираются, чужие живые — нет")
 	var root_dir: String = USER_DIR_SCRIPT.ROOT
-	var dead: String = root_dir.path_join("test_ghost_%d" % DEAD_PID)
-	var alive: String = root_dir.path_join("test_other_%d" % OS.get_process_id())
+	var now: int = int(Time.get_unix_time_from_system())
+	var dead: String = root_dir.path_join("test_ghost_%d" % OTHER_PID)
 	DirAccess.make_dir_recursive_absolute(dead.path_join("levels"))
+	USER_DIR_SCRIPT.write_started(dead, now - USER_DIR_SCRIPT.STALE_SECONDS - 60)
+	# Живой тест в другом процессе: OS.is_process_running его pid не видит — папку не трогать
+	var alive: String = root_dir.path_join("test_other_%d" % (OTHER_PID + 1))
 	DirAccess.make_dir_recursive_absolute(alive)
+	USER_DIR_SCRIPT.write_started(alive, now)
+	# Другой тест только что создал папку и ещё не записал время старта
+	var fresh: String = root_dir.path_join("test_fresh_%d" % (OTHER_PID + 2))
+	DirAccess.make_dir_recursive_absolute(fresh)
 	var second: RefCounted = USER_DIR_SCRIPT.new(self)
-	check(not DirAccess.dir_exists_absolute(dead), "папка процесса, которого нет, удалена")
-	check(DirAccess.dir_exists_absolute(alive), "папка запущенного процесса на месте")
-	DirAccess.remove_absolute(alive)
+	check(not DirAccess.dir_exists_absolute(dead), "папка старше %d с удалена" % USER_DIR_SCRIPT.STALE_SECONDS)
+	check(DirAccess.dir_exists_absolute(alive), "свежая папка чужого процесса на месте")
+	check(DirAccess.dir_exists_absolute(fresh), "только что созданная папка без времени старта на месте")
+	for folder: String in [alive, fresh]:
+		DirAccess.remove_absolute(folder.path_join(USER_DIR_SCRIPT.STARTED_FILE))
+		DirAccess.remove_absolute(folder)
 	second.call("cleanup")
 
 
