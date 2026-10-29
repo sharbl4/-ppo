@@ -1,0 +1,94 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://ui/screens/final_scene.gd" id="1_final"]
+[ext_resource type="Theme" path="res://ui/theme/game_theme.tres" id="2_theme"]
+[ext_resource type="PackedScene" path="res://ui/components/menu_background.tscn" id="3_background"]
+[ext_resource type="Script" path="res://ui/components/game_button.gd" id="4_button"]
+[ext_resource type="Script" path="res://ui/components/confetti.gd" id="5_confetti"]
+[ext_resource type="Script" path="res://ui/components/safe_area_margin.gd" id="safe_area_margin"]
+
+[node name="FinalScene" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_theme")
+script = ExtResource("1_final")
+
+[node name="Background" parent="." instance=ExtResource("3_background")]
+layout_mode = 1
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("safe_area_margin")
+
+[node name="Layout" type="VBoxContainer" parent="Margin"]
+unique_name_in_owner = true
+layout_mode = 2
+alignment = 1
+
+[node name="HoursLabel" type="Label" parent="Margin/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"LabelTitle"
+text = "Спустя 8 часов..."
+horizontal_alignment = 1
+
+[node name="Sign" type="PanelContainer" parent="Margin/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+theme_type_variation = &"PanelCard"
+
+[node name="SignLabel" type="Label" parent="Margin/Layout/Sign"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"LabelBold"
+text = "Добро пожаловать в Омск"
+horizontal_alignment = 1
+
+[node name="FinalLabel" type="Label" parent="Margin/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"LabelDisplay"
+text = "Из Омска не выбраться"
+horizontal_alignment = 1
+
+[node name="Buttons" type="HBoxContainer" parent="Margin/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+alignment = 1
+
+[node name="NextButton" type="Button" parent="Margin/Layout/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Дальше"
+script = ExtResource("4_button")
+icon_name = &"chevron-right"
+
+[node name="MenuButton" type="Button" parent="Margin/Layout/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "В меню"
+script = ExtResource("4_button")
+variant = 1
+icon_name = &"house"
+sound = &"ui_back"
+
+[node name="Confetti" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("5_confetti")

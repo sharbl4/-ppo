@@ -380,7 +380,12 @@ func test_final_and_win_screen() -> void:
 	check(button("NextButton").text == "Финал", "без следующего уровня — «Финал»")
 	var total: int = game_state.score
 	button("NextButton").pressed.emit()
-	check(await wait_scene("WinScreen"), "«Финал» — экран победы")
+	check(await wait_scene("FinalScene"), "«Финал» — финальная сцена")
+	check(current_scene.get_node("%HoursLabel").text.begins_with("Спустя "), "финальная сцена: прошло время")
+	check(current_scene.get_node("%FinalLabel").text == "Из Омска не выбраться",
+			"финальная сцена: итоговый титр")
+	current_scene.get_node("%NextButton").pressed.emit()
+	check(await wait_scene("WinScreen"), "«Дальше» — экран победы")
 	check(current_scene.get_node("%ScoreLabel").text == "Общий счёт: %d" % total,
 			current_scene.get_node("%ScoreLabel").text)
 	check(current_scene.get_node("%TimeLabel").text == "Общее время: 00:25.0",
