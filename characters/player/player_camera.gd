@@ -54,6 +54,10 @@ var _ahead: float = 0.0
 var _ground_y: float = 0.0
 # Первый кадр — ставим камеру сразу на место, без проезда
 var _started: bool = false
+# Тряска при уроне: текущая доля силы (1 → 0) и сила, px
+var _shake: float = 0.0
+var _shake_power: float = 0.0
+var _shake_tween: Tween
 
 @onready var player: Player = get_parent()
 
@@ -69,7 +73,32 @@ func _physics_process(delta: float) -> void:
 		_follow_look_ahead(delta)
 	else:
 		_follow_locked(delta)
-	global_position = center
+	global_position = center + _shake_offset()
+
+
+## Тряхнуть камеру: сила в px, затухание за duration секунд.
+## С «Меньше анимаций» не трясём совсем — это движение, а не проявление
+func shake(strength: float, duration: float = UiTokens.SHAKE_TIME) -> void:
+	if UiMotion.reduced():
+		return
+	_shake_power = maxf(_shake_power, strength)
+	_shake = 1.0
+	_shake_tween = UiMotion.restart(self, _shake_tween)
+	_shake_tween.tween_method(_set_shake, 1.0, 0.0, duration) \
+			.set_trans(UiTokens.TRANS).set_ease(UiTokens.EASE_APPEAR)
+
+
+func _set_shake(value: float) -> void:
+	_shake = value
+
+
+## Случайное смещение на кадр. Центр камеры (center) при этом не меняется,
+## поэтому тряска не накапливается и не спорит со сглаживанием
+func _shake_offset() -> Vector2:
+	if _shake <= 0.0:
+		return Vector2.ZERO
+	var amount: float = _shake_power * _shake
+	return Vector2(randf_range(-amount, amount), randf_range(-amount, amount))
 
 
 ## Герой в центре по x, по y — к земле, на которой он стоял последней

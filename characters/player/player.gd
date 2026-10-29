@@ -244,6 +244,7 @@ func hurt() -> void:
 	Sfx.play(&"fall")
 	GameState.lose_life()
 	_respawn()
+	_shake_camera(UiTokens.SHAKE_FALL)
 
 
 ## Удар врага: жизнь минус, отброс и неуязвимость, но без возврата на старт
@@ -264,6 +265,7 @@ func hit_by_enemy(enemy_x: float) -> void:
 	body.scale.x = facing
 	knockback_timer = knockback_time
 	start_invulnerability()
+	_shake_camera(UiTokens.SHAKE_HIT)
 
 
 ## Неуязвимость с миганием на invulnerable_time секунд.
@@ -378,6 +380,13 @@ func _spawn_dust() -> void:
 	var dust: Node2D = DUST_SCENE.instantiate()
 	get_parent().add_child(dust)
 	dust.global_position = Vector2(global_position.x, _bottom_y())
+
+
+## Тряхнуть камеру героя (Camera2D — ребёнок Player, в тестах её может не быть)
+func _shake_camera(strength: float) -> void:
+	var camera: Node = get_node_or_null(^"Camera2D")
+	if camera != null and camera.has_method(&"shake"):
+		camera.call(&"shake", strength)
 
 
 ## Неуязвимость закончилась: перестаём мигать

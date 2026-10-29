@@ -19,6 +19,7 @@ var user_dir: RefCounted
 var world: Node2D
 var game_state: Node
 var save_store: Node
+var settings: Node
 
 
 func _initialize() -> void:
@@ -29,6 +30,7 @@ func run() -> void:
 	user_dir = USER_DIR_SCRIPT.new(self)
 	game_state = root.get_node("GameState")
 	save_store = root.get_node("SaveStore")
+	settings = root.get_node("Settings")
 	# Своё сохранение: герой отмечает подсказки (save.json), настоящее не трогаем
 	save_store.save_path = user_dir.path("save.json")
 	var args: PackedStringArray = OS.get_cmdline_user_args()
@@ -61,6 +63,7 @@ func run() -> void:
 	check(coffee_ahead > normal_ahead + 30.0,
 			"с кофе камера смотрит дальше (%.0f px против %.0f)" % [coffee_ahead, normal_ahead])
 	await test_limits("look_ahead")
+	await test_shake()
 
 	print("Итого провалов: ", failed)
 	user_dir.cleanup()
@@ -311,5 +314,38 @@ func test_limits(mode: String) -> void:
 		var dx: float = absf(camera.get_screen_center_position().x - player.global_position.x)
 		check(dx <= 0.5, "отъехав от границы, герой снова в центре (%.1f px)" % dx)
 	game_state.clear_bonuses()
+	player.queue_free()
+	await physics_frame
+
+
+## Тряска при уроне: смещает картинку на несколько пикселей и возвращается ровно
+## в центр; с «Меньше анимаций» не трясёт совсем
+func test_shake() -> void:
+	print("Тряска камеры при уроне")
+	var pair: Array = add_player(Vector2(0, 300), "locked")
+	var player: CharacterBody2D = pair[0]
+	var camera: Camera2D = pair[1]
+	for i in ticks(0.5):
+		await physics_frame
+	camera.call("shake", 6.0)
+	var max_offset: float = 0.0
+	for i in ticks(0.12):
+		await physics_frame
+		max_offset = maxf(max_offset, absf(camera.global_position.x - player.global_position.x))
+	check(max_offset > 1.0, "камеру трясёт (%.1f px)" % max_offset)
+	for i in ticks(0.4):
+		await physics_frame
+	check(absf(camera.global_position.x - player.global_position.x) < 0.5,
+			"после тряски камера вернулась в центр")
+
+	settings.set_value("reduce_motion", true)
+	camera.call("shake", 6.0)
+	var reduced_offset: float = 0.0
+	for i in ticks(0.12):
+		await physics_frame
+		reduced_offset = maxf(reduced_offset,
+				absf(camera.global_position.x - player.global_position.x))
+	settings.set_value("reduce_motion", false)
+	check(reduced_offset < 0.5, "с «Меньше анимаций» тряски нет (%.1f px)" % reduced_offset)
 	player.queue_free()
 	await physics_frame
