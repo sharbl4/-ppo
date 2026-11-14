@@ -64,7 +64,7 @@ func import_share_code(code: String) -> LevelData:
 	var saved: LevelData = repository.import_level(imported)
 	if saved == null:
 		last_import_issues.append(LevelIssue.error(&"share_location_locked",
-				"Чтобы импортировать этот уровень, открой его локацию в магазине"))
+				"Чтобы импортировать этот уровень, пройди уровень в этом округе"))
 	return saved
 
 

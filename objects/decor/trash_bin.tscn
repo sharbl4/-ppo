@@ -3,13 +3,13 @@
 [node name="TrashBin" type="Node2D"]
 
 [node name="Body" type="Polygon2D" parent="."]
-color = Color(0.3, 0.42, 0.34, 1)
+color = Color(0.156862745098039, 0.337254901960784, 0.423529411764706, 1)
 polygon = PackedVector2Array(-4, 0, -5, -12, 5, -12, 4, 0)
 
 [node name="Rim" type="Polygon2D" parent="."]
-color = Color(0.22, 0.3, 0.25, 1)
+color = Color(0.156862745098039, 0.337254901960784, 0.423529411764706, 1)
 polygon = PackedVector2Array(-6, -12, -6, -14, 6, -14, 6, -12)
 
 [node name="Stripe" type="Polygon2D" parent="."]
-color = Color(0.22, 0.3, 0.25, 1)
+color = Color(0.156862745098039, 0.337254901960784, 0.423529411764706, 1)
 polygon = PackedVector2Array(-4.6, -7, -4.6, -8, 4.6, -8, 4.6, -7)

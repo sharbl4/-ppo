@@ -142,7 +142,7 @@ func _add_row(label_name: String, icon: StringName, text: String, is_record: boo
 ## «Дальше», «Финал» или «К уровням» — смотря что за уровень пройден
 func _setup_next_button() -> void:
 	var index: int = Levels.find(GameState.last_level_path)
-	if index >= 0 and Levels.LIST[index]["kind"] == "bonus":
+	if index >= 0 and Levels.LIST[index]["kind"] != "main" and GameState.last_next_level.is_empty():
 		_next_button.text = "К уровням"
 		_next_target = LEVEL_SELECT
 	elif GameState.last_next_level != "":

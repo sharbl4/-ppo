@@ -36,19 +36,19 @@ offset = Vector2(0, -12)
 position = Vector2(0, -9)
 
 [node name="Torso" type="Polygon2D" parent="Body/Pose/Placeholder"]
-color = Color(0.6, 0.62, 0.66, 1)
+color = Color(0.254901960784314, 0.286274509803922, 0.313725490196078, 1)
 polygon = PackedVector2Array(-12, 0, -6, -4.5, 4.5, -4.5, 7.5, 0, 4.5, 9, -7.5, 9)
 
 [node name="Wing" type="Polygon2D" parent="Body/Pose/Placeholder"]
-color = Color(0.48, 0.5, 0.55, 1)
+color = Color(0.254901960784314, 0.286274509803922, 0.313725490196078, 1)
 polygon = PackedVector2Array(-7.5, 0, 1.5, -1.5, 3, 3, -6, 4.5)
 
 [node name="Head" type="Polygon2D" parent="Body/Pose/Placeholder"]
-color = Color(0.4, 0.42, 0.48, 1)
+color = Color(0.254901960784314, 0.286274509803922, 0.313725490196078, 1)
 polygon = PackedVector2Array(4.5, -4.5, 7.5, -9, 10.5, -9, 12, -4.5, 9, 0)
 
 [node name="Beak" type="Polygon2D" parent="Body/Pose/Placeholder/Head"]
-color = Color(0.95, 0.6, 0.15, 1)
+color = Color(0.827450980392157, 0.650980392156863, 0.290196078431373, 1)
 polygon = PackedVector2Array(12, -7.5, 15, -6, 12, -4.5)
 
 [node name="WallRay" type="RayCast2D" parent="Body"]

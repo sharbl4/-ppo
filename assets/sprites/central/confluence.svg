@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="650" height="220" viewBox="0 0 650 220">
+<polygon fill="#5997ac" points="0,157 181,147 260,153 434,126 650,137 650,220 0,220"/>
+<polygon fill="#397b9b" points="0,182 147,168 260,173 347,157 430,143 531,155 650,153 650,171 513,172 433,161 346,177 251,190 133,182 0,199"/>
+<path fill="#e8edf0" d="M6 175h15v2h-15z"/>
+<path fill="#85b7c8" d="M35 188h22v2h-22z"/>
+<path fill="#85b7c8" d="M64 201h29v2h-29z"/>
+<path fill="#e8edf0" d="M93 183h36v2h-36z"/>
+<path fill="#85b7c8" d="M122 196h21v2h-21z"/>
+<path fill="#85b7c8" d="M151 178h28v2h-28z"/>
+<path fill="#e8edf0" d="M180 191h35v2h-35z"/>
+<path fill="#85b7c8" d="M209 204h20v2h-20z"/>
+<path fill="#85b7c8" d="M238 186h27v2h-27z"/>
+<path fill="#e8edf0" d="M267 199h34v2h-34z"/>
+<path fill="#85b7c8" d="M296 181h19v2h-19z"/>
+<path fill="#85b7c8" d="M325 194h26v2h-26z"/>
+<path fill="#e8edf0" d="M354 176h33v2h-33z"/>
+<path fill="#85b7c8" d="M383 189h18v2h-18z"/>
+<path fill="#85b7c8" d="M412 202h25v2h-25z"/>
+<path fill="#e8edf0" d="M441 184h32v2h-32z"/>
+<path fill="#85b7c8" d="M470 197h17v2h-17z"/>
+<path fill="#85b7c8" d="M499 179h24v2h-24z"/>
+<path fill="#e8edf0" d="M528 192h31v2h-31z"/>
+<path fill="#85b7c8" d="M557 205h16v2h-16z"/>
+<path fill="#85b7c8" d="M586 187h23v2h-23z"/>
+<path fill="#e8edf0" d="M615 200h30v2h-30z"/>
+<g transform="translate(54 23)">
+<polygon fill="#b2c1c7" points="0,122 33,104 55,71 290,71 343,95 331,151 36,160 0,149"/>
+<polygon fill="#e8edf0" points="6,117 52,92 315,90 339,109 330,118 46,125 5,131"/>
+<polygon fill="#28566c" points="24,132 49,120 327,113 325,136 48,145 22,149"/>
+<polygon fill="#e8edf0" points="32,75 53,61 277,60 322,77 311,86 45,88 28,94"/>
+<polygon fill="#4b7382" points="41,89 306,83 312,100 46,106"/>
+<path fill="#f3eee3" d="M47 84h2v29h-2z"/>
+<path fill="#f3eee3" d="M63 85h2v29h-2z"/>
+<path fill="#f3eee3" d="M79 84h2v29h-2z"/>
+<path fill="#f3eee3" d="M95 85h2v29h-2z"/>
+<path fill="#f3eee3" d="M111 84h2v29h-2z"/>
+<path fill="#f3eee3" d="M127 85h2v29h-2z"/>
+<path fill="#f3eee3" d="M143 84h2v29h-2z"/>
+<path fill="#f3eee3" d="M159 85h2v29h-2z"/>
+<path fill="#f3eee3" d="M175 84h2v29h-2z"/>
+<path fill="#f3eee3" d="M191 85h2v29h-2z"/>
+<path fill="#f3eee3" d="M207 84h2v29h-2z"/>
+<path fill="#f3eee3" d="M223 85h2v29h-2z"/>
+<path fill="#f3eee3" d="M239 84h2v29h-2z"/>
+<path fill="#f3eee3" d="M255 85h2v29h-2z"/>
+<path fill="#f3eee3" d="M271 84h2v29h-2z"/>
+<path fill="#f3eee3" d="M287 85h2v29h-2z"/>
+<path fill="#397b9b" d="M17 135h307v4h-307z"/>
+<path fill="#e8edf0" d="M16 148h316v5h-316z"/>
+<g transform="translate(160 -6)">
+<path fill="#e8edf0" d="M0 35h43v64h-43z"/>
+<polygon fill="#f3eee3" points="-5,38 47,38 45,43 -3,43"/>
+<path fill="#28566c" d="M5 45h33v12h-33z"/>
+<path fill="#e8edf0" d="M6 46h2v10h-2z"/>
+<path fill="#e8edf0" d="M14 46h2v10h-2z"/>
+<path fill="#e8edf0" d="M22 46h2v10h-2z"/>
+<path fill="#e8edf0" d="M30 46h2v10h-2z"/>
+<path fill="#b2c1c7" d="M18 16h7v21h-7z"/>
+<path fill="#28566c" d="M20 0h2v20h-2z"/>
+<path fill="#657b87" d="M8 14h27v2h-27z"/>
+</g>
+</g>
+<g transform="translate(412 166)">
+<polygon fill="#28566c" points="0,11 85,11 72,20 9,20"/>
+<path fill="#e8edf0" d="M14 5h52v6h-52z"/>
+<polygon fill="#f3eee3" points="16,5 26,0 61,0 72,7"/>
+<path fill="#85b7c8" d="M28 2h35v3h-35z"/>
+</g>
+</svg>

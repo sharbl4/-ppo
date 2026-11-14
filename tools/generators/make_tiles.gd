@@ -10,6 +10,7 @@ extends SceneTree
 const TILE: int = 16
 const PNG_PATH: String = "res://assets/sprites/tiles/tiles.png"
 const TILESET_PATH: String = "res://levels/tiles/tileset.tres"
+const T = preload("res://ui/design/tokens.gd")
 
 # Раскладка земли: клетка атласа -> с каких сторон есть соседняя земля
 # (T — сверху, R — справа, B — снизу, L — слева)
@@ -22,13 +23,13 @@ const GROUND: Dictionary = {
 const WALL: Vector2i = Vector2i(4, 0)
 const PLATFORMS: Array[Vector2i] = [Vector2i(5, 0), Vector2i(6, 0), Vector2i(7, 0)]
 
-const SOIL: Color = Color(0.45, 0.4, 0.42)
-const SOIL_DARK: Color = Color(0.32, 0.28, 0.3)
-const GRASS: Color = Color(0.35, 0.6, 0.3)
-const BRICK: Color = Color(0.6, 0.3, 0.22)
-const MORTAR: Color = Color(0.78, 0.72, 0.65)
-const PLANK: Color = Color(0.3, 0.6, 0.35)
-const PLANK_DARK: Color = Color(0.2, 0.42, 0.25)
+const SOIL: Color = T.GRAPHITE_LIGHT
+const SOIL_DARK: Color = T.NIGHT_GRAPHITE
+const GRASS: Color = T.IRTYSH_BLUE
+const BRICK: Color = T.FORTRESS_RED
+const MORTAR: Color = T.SNOW_SILVER
+const PLANK: Color = T.STEPPE_GOLD
+const PLANK_DARK: Color = T.GOLD_DARK
 
 
 func _initialize() -> void:

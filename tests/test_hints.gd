@@ -14,6 +14,7 @@ extends SceneTree
 const LEVEL: String = "res://levels/sandbox/level_sandbox.tscn"
 # Точка на земле песочницы, где нет ни одной зоны
 const NO_ZONE: Vector2 = Vector2(740, 300)
+const HINT_HIDE_FRAMES: int = 150
 const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
 
 var failed: int = 0
@@ -175,6 +176,7 @@ func test_show_and_hide() -> void:
 	progress.reset_hints()
 	await load_level()
 	await teleport(NO_ZONE)
+	await frames(HINT_HIDE_FRAMES)
 	check(hidden(), "вне зон плашки нет")
 	await stand_in("HintJump")
 	check(showing("HintJump"), "вошёл в зону прыжка — подсказка видна")
@@ -187,6 +189,8 @@ func test_show_and_hide() -> void:
 			"плашка ниже таймера")
 	check(not box.get_global_rect().intersects(pause.get_global_rect()), "плашка не задевает кнопку паузы")
 	await teleport(NO_ZONE)
+	check(showing("HintJump"), "после выхода есть время дочитать подсказку")
+	await frames(HINT_HIDE_FRAMES)
 	check(hidden(), "вышел — подсказка спряталась")
 
 	# Одна подсказка за раз: из зоны в зону — плашка у новой
@@ -214,6 +218,7 @@ func test_close_by_action() -> void:
 	Input.action_release("jump")
 	await frames(30)
 	check(progress.is_done(&"jump"), "прыжок отмечен")
+	await frames(HINT_HIDE_FRAMES)
 	check(hidden(), "после прыжка подсказка спряталась")
 	check(read_save().get("hints_done", {}).get("jump") == true, "флаг прыжка на диске")
 	await frames(60)
@@ -232,6 +237,7 @@ func test_close_by_action() -> void:
 	# Сделано раньше — подсказка не появляется вовсе (и на других уровнях)
 	progress.mark_done(&"coffee")
 	await stand_in("HintCoffee")
+	await frames(HINT_HIDE_FRAMES)
 	check(hidden(), "действие уже сделано — подсказки нет")
 	await teleport(NO_ZONE)
 

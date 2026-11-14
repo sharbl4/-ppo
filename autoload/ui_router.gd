@@ -42,16 +42,25 @@ var _stack: PackedStringArray = []
 var _generation: int = 0
 var _busy: bool = false
 var _layer: CanvasLayer
+var _splash_backdrop: CanvasLayer
 var _snapshot: TextureRect
 var _curtain: PanelContainer
 var _curtain_title: Label
 var _curtain_district: Label
 var _screen_tween: Tween
 var _curtain_tween: Tween
+var _splash_title: Label
+var _splash_background: MenuBackground
+var _splash_intro_pending: bool = false
+var _splash_handoff_active: bool = false
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_splash_backdrop = CanvasLayer.new()
+	_splash_backdrop.name = "SplashBackdrop"
+	_splash_backdrop.layer = -1
+	add_child(_splash_backdrop)
 	_layer = CanvasLayer.new()
 	_layer.layer = UiTokens.ROUTER_LAYER
 	add_child(_layer)
@@ -72,6 +81,36 @@ func go(path: String, back: bool = false) -> void:
 	var known: bool = _stack.has(path)
 	_update_stack(path)
 	_start(path, _kind_for(path), back or known)
+
+
+## Перейти в главное меню, сохранив фон и заголовок заставки между сценами.
+func go_from_splash(title: Label, background: MenuBackground) -> void:
+	var path: String = MAIN_MENU
+	_update_stack(path)
+	_splash_background = background
+	_splash_title = title.duplicate() as Label
+	_splash_title.name = "SplashTitle"
+	# Тема заставки унаследована от её корня и не переезжает в CanvasLayer.
+	_splash_title.theme = GAME_THEME
+	_splash_title.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_splash_title.position = title.get_parent_control().get_global_transform() * title.position
+	_splash_title.size = title.size
+	_splash_title.scale = Vector2.ONE
+	_splash_title.modulate.a = 1.0
+	_splash_title.hide()
+	_splash_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_splash_title.z_index = 1
+	_layer.add_child(_splash_title)
+	_splash_intro_pending = true
+	_splash_handoff_active = true
+	_start(path, Kind.SCREEN, false)
+
+
+## Главное меню вызывает это при готовности, чтобы подготовить место для заголовка.
+func consume_splash_intro() -> bool:
+	var pending: bool = _splash_intro_pending
+	_splash_intro_pending = false
+	return pending
 
 
 ## Загрузить текущий уровень заново («Заново») — под шторкой. Путь — источник
@@ -103,6 +142,8 @@ func get_curtain() -> Control:
 
 
 func _start(path: String, kind: Kind, backward: bool) -> void:
+	if _splash_handoff_active and path != MAIN_MENU:
+		_clear_splash_handoff()
 	_generation += 1
 	_busy = true
 	_finish_screen_motion()
@@ -170,26 +211,105 @@ func _swap(path: String, kind: Kind, backward: bool, generation: int) -> void:
 		push_error("UiRouter: не удалось загрузить сцену " + scene_path)
 		get_tree().paused = false
 		_hide_curtain()
+		_clear_splash_handoff()
 		_busy = false
 		return
-	if kind == Kind.SCREEN and not instant:
+	if kind == Kind.SCREEN and not instant and not _splash_handoff_active:
 		_take_snapshot()
 	var old: Node = get_tree().current_scene
+	if _splash_handoff_active and not instant:
+		# Старую сцену дерево убирает сразу, а новую добавляет в конце кадра.
+		_splash_background.reparent(_splash_backdrop, false)
+		_splash_background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	# Под шторкой и новая сцена стоит, пока шторка не поднимется: таймер уровня и физика
 	# пойдут ровно тогда, когда игрок их видит
 	get_tree().paused = kind == Kind.CURTAIN and not instant
-	get_tree().change_scene_to_packed(packed)
+	var result: Error = get_tree().change_scene_to_packed(packed)
+	if result != OK:
+		push_error("UiRouter: не удалось открыть сцену %s (%s)" % [scene_path, error_string(result)])
+		if is_instance_valid(old) and _splash_handoff_active and not instant:
+			_attach_splash_background(old)
+		_clear_splash_handoff()
+		_hide_curtain()
+		get_tree().paused = false
+		_busy = false
+		return
+	if _splash_handoff_active and not instant:
+		_splash_title.show()
 	# Новая сцена встаёт в дерево в конце кадра
 	while get_tree().current_scene == old or get_tree().current_scene == null:
 		await get_tree().process_frame
 		if generation != _generation:
 			return
-	if instant:
+	if _splash_handoff_active and path == MAIN_MENU and not instant:
+		_animate_splash_handoff(path, generation)
+	elif instant:
+		if _splash_handoff_active:
+			_clear_splash_handoff()
+			var scene: Node = get_tree().current_scene
+			if scene != null and scene.has_method("finish_splash_menu_entrance"):
+				scene.call("finish_splash_menu_entrance")
 		_finish(path)
 	elif kind == Kind.CURTAIN:
 		_reveal(path, generation)
 	else:
 		_slide_in(path, backward, generation)
+
+
+## Заголовок заставки поднимается на место логотипа; затем меню появляется снизу.
+func _animate_splash_handoff(path: String, generation: int) -> void:
+	var scene: Node = get_tree().current_scene
+	_attach_splash_background(scene)
+	var logo: Control = scene.get_node_or_null("%Logo") as Control
+	if logo == null or _splash_title == null:
+		_clear_splash_handoff()
+		_finish(path)
+		return
+	await get_tree().process_frame
+	if generation != _generation or not is_instance_valid(logo) or not is_instance_valid(_splash_title):
+		return
+	var target: Vector2 = logo.get_global_rect().get_center() - _splash_title.size / 2.0
+	_screen_tween = _new_tween(_screen_tween)
+	var move_time: float = UiMotion.motion_time(UiTokens.DURATION_TRANSITION)
+	UiMotion.ease_property(_screen_tween, _splash_title, ^"position", target, move_time,
+			UiTokens.EASE_APPEAR)
+	_screen_tween.tween_callback(_finish_splash_title.bind(path, generation, logo))
+
+
+func _attach_splash_background(scene: Node) -> void:
+	var background: Node = scene.get_node_or_null("Background")
+	if background != null:
+		background.queue_free()
+		scene.remove_child(background)
+	_splash_background.reparent(scene, false)
+	scene.move_child(_splash_background, 0)
+	_splash_background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_splash_background = null
+
+
+func _finish_splash_title(path: String, generation: int, logo: Control) -> void:
+	if generation != _generation:
+		return
+	_clear_splash_handoff()
+	if is_instance_valid(logo):
+		logo.modulate.a = 1.0
+	var scene: Node = get_tree().current_scene
+	if scene != null and scene.has_method("begin_splash_menu_entrance"):
+		scene.call("begin_splash_menu_entrance")
+	_finish(path)
+
+
+func _clear_splash_handoff() -> void:
+	if is_instance_valid(_splash_title):
+		_splash_title.hide()
+		_splash_title.queue_free()
+	_splash_title = null
+	if is_instance_valid(_splash_background) and _splash_background.get_parent() == _splash_backdrop:
+		_splash_background.hide()
+		_splash_background.queue_free()
+	_splash_background = null
+	_splash_intro_pending = false
+	_splash_handoff_active = false
 
 
 func _finish(path: String) -> void:
@@ -270,6 +390,7 @@ func _build_curtain() -> void:
 	_curtain_title.name = "Title"
 	_curtain_title.theme_type_variation = &"LabelDisplay"
 	_curtain_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_curtain_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_curtain_title)
 	_curtain_district = Label.new()
 	_curtain_district.name = "District"
@@ -284,11 +405,15 @@ func _cover(path: String, backward: bool, generation: int) -> void:
 	if index >= 0:
 		_curtain_title.text = Levels.LIST[index]["title"]
 		_curtain_district.text = Levels.LIST[index]["district"]
+		if _curtain_title.text.begins_with(_curtain_district.text + " · "):
+			_curtain_district.text = ""
 	else:
 		var meta: Dictionary = _json_level_meta(path) if path.get_extension().to_lower() == "json" else {}
 		_curtain_title.text = str(meta.get("title", ""))
 		var district: String = str(meta.get("district", ""))
 		_curtain_district.text = str(ShopCatalog.find(district).get("name", district))
+	_curtain_title.add_theme_font_size_override(&"font_size", UiTokens.FONT_SUBTITLE \
+			if _curtain_title.text.contains(" · ") else UiTokens.FONT_TITLE)
 	# Старая сцена замирает под шторкой: герой не получит урон, кнопки не нажмутся дважды
 	get_tree().paused = true
 	var was_hidden: bool = not _curtain.visible

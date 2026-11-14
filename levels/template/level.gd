@@ -6,6 +6,8 @@ extends Node2D
 
 ## Высота экрана, если в настройках проекта её нет
 const DEFAULT_SCREEN_HEIGHT: float = 360.0
+const HUD_SCRIPT: GDScript = preload("res://ui/hud/hud.gd")
+const FINISH_SCRIPT: GDScript = preload("res://objects/finish/finish.gd")
 
 ## Сколько неба оставить над самой высокой землёй, пикселей
 @export var sky_height: float = 128.0
@@ -25,6 +27,8 @@ var music_player: AudioStreamPlayer
 @onready var ground: TileMapLayer = $Ground
 @onready var player: Player = $Player
 @onready var camera: Camera2D = $Player/Camera2D
+@onready var ground_backdrop: ColorRect = $Background/Sky/GroundBackdrop
+@onready var _hud: HUD_SCRIPT = $HUD
 
 
 ## Уровень встаёт в дерево раньше своих объектов: финиш уже знает, какой это уровень
@@ -35,10 +39,18 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	Settings.changed.connect(_update_ground_backdrop)
+	get_viewport().size_changed.connect(_update_ground_backdrop)
+	_update_ground_backdrop()
 	# Темп игры: всё в уровне идёт в game_speed раз быстрее
 	Engine.time_scale = GameState.game_speed
 	# Таймер прохождения — с нуля (и при «Заново»: сцена загружается снова)
 	GameState.start_timer()
+	for finish: FINISH_SCRIPT in get_tree().get_nodes_in_group(&"level_finish"):
+		if is_ancestor_of(finish):
+			_hud.track_level_progress(player, finish.global_position.x)
+			finish.reached.connect(_hud.complete_level_progress)
+			break
 	if music != null:
 		music_player = AudioStreamPlayer.new()
 		music_player.name = "Music"
@@ -60,6 +72,16 @@ func _ready() -> void:
 	var screen_height: float = ProjectSettings.get_setting("display/window/size/viewport_height", DEFAULT_SCREEN_HEIGHT)
 	camera.limit_top = int(minf(bounds.position.y - sky_height, bounds.end.y - screen_height))
 	player.fall_limit_y = bounds.end.y + fall_margin
+
+
+## Подложка доходит до верхнего края сенсорных кнопок даже при их максимальном
+## размере. Это только фон: коллизии и высота игрового пола не меняются.
+func _update_ground_backdrop() -> void:
+	var safe_bottom: float = SafeArea.viewport_insets(get_viewport()).w
+	var controls_height: float = (UiTokens.TOUCH_MARGIN + UiTokens.TOUCH_HEIGHT
+			+ UiTokens.TOUCH_BACKDROP_EXTRA) * Settings.touch_scale + safe_bottom
+	ground_backdrop.offset_top = -controls_height
+	ground_backdrop.color = UiTokens.GRAPHITE_LIGHT
 
 
 ## Ушли с уровня (меню, экран победы, перезапуск) — там обычная скорость и таймер стоит

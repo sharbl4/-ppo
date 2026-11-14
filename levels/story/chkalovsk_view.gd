@@ -1,0 +1,619 @@
+extends Node2D
+
+const F: int = 296
+const SNOW: Color = Color("e8edf0")
+const PALE: Color = Color("f4f4ec")
+const ICE: Color = Color("bacbd6")
+const BLUE: Color = Color("397b9b")
+const SHADE: Color = Color("8296a5")
+const INK: Color = Color("252a30")
+const GLASS: Color = Color("355460")
+const WALL: Color = Color("9ba9af")
+const GOLD: Color = Color("d3a64a")
+const RED: Color = Color("b83232")
+const WOOD: Color = Color("806353")
+const FONT: Font = preload("res://assets/fonts/RussoOne-Regular.ttf")
+const BLOCK: Texture2D = preload("res://assets/sprites/chkalovsk/osminina_5.svg")
+const LONG_BLOCK: Texture2D = preload("res://assets/sprites/chkalovsk/osminina_7.svg")
+const ROCKET: Texture2D = preload("res://assets/sprites/chkalovsk/kosmos_3m.svg")
+const CINEMA: Texture2D = preload("res://assets/sprites/chkalovsk/kosmos_cinema.svg")
+const LETOV: Texture2D = preload("res://assets/sprites/chkalovsk/letov_wall.svg")
+const BUS: Texture2D = preload("res://assets/sprites/chkalovsk/bus_73.svg")
+const HERO: Texture2D = preload("res://assets/sprites/characters/hero/student/idle.png")
+
+var chapter: Node
+var chapter_two: bool = false
+var _palette: Array[Color] = [Color("9aabb5"), Color("a9b7be"), Color("8c9fab")]
+
+
+func _draw() -> void:
+	if chapter_two:
+		draw_bus(true, true, chapter.window_time)
+		return
+	var stage: int = chapter.place
+	var w: int = chapter.WIDTHS[stage]
+	var t: float = chapter._clock
+	if stage == chapter.Place.BUS:
+		draw_bus(chapter.hero_turned, chapter.reflection_turned, t)
+		return
+	if stage == chapter.Place.ROOM:
+		_room(t)
+		return
+	if stage == chapter.Place.CAFE:
+		_coffee()
+		return
+	_winter(w, stage)
+	match stage:
+		chapter.Place.COURT: _court(t)
+		chapter.Place.KOSMOS: _kosmos()
+		chapter.Place.GARAGES: _garages(t)
+		chapter.Place.PRIVATE: _private(t)
+		chapter.Place.VALYA: _valya(t)
+		chapter.Place.STOP: _bus_stop()
+		chapter.Place.LETOV: _letov(w)
+		chapter.Place.DEAD_END: _dead_end()
+	if not chapter._shot.is_empty():
+		var shot: Vector2 = chapter.snowball_position()
+		draw_circle(shot, 5, SHADE)
+		draw_circle(shot - Vector2(0, 1), 4, PALE)
+
+
+func box(x: float, y: float, w: float, h: float, color: Color) -> void:
+	draw_rect(Rect2(x, y, w, h), color)
+
+
+func line(points: Array[Vector2], color: Color, width: float = 1) -> void:
+	draw_polyline(PackedVector2Array(points), color, width)
+
+
+func polygon(points: Array[Vector2], color: Color) -> void:
+	draw_colored_polygon(PackedVector2Array(points), color)
+
+
+func sign_text(text: String, area: Rect2, size_px: int, color: Color = SNOW) -> void:
+	var width: float = FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size_px).x
+	var baseline: float = area.get_center().y + (FONT.get_ascent(size_px) - FONT.get_descent(size_px)) * 0.5
+	var origin: Vector2 = Vector2(roundf(area.get_center().x - width * 0.5), roundf(baseline))
+	draw_string(FONT, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, color)
+
+
+func _wayfinding(text: String, center_x: float, y: float) -> void:
+	var w: float = ceilf(FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 9).x) + 24
+	var x: float = roundf(center_x - w * 0.5)
+	box(x, y, w, 18, INK)
+	box(x + 1, y + 1, w - 2, 15, Color("285975"))
+	box(x + 1, y + 1, w - 2, 1, Color("85aec1"))
+	sign_text(text, Rect2(x + 3, y + 1, w - 20, 15), 9)
+	var ax: float = x + w - 8
+	box(ax - 1, y + 4, 2, 5, GOLD)
+	polygon([Vector2(ax - 4, y + 8), Vector2(ax + 4, y + 8), Vector2(ax, y + 12)], GOLD)
+
+
+func _branch_sign(label: String, x: float, y: float = 228) -> void:
+	box(x - 2, y + 16, 4, 274 - y, Color("52636b"))
+	box(x - 10, 289, 20, 3, ICE)
+	_wayfinding(label, x, y)
+
+
+func sprite(asset: Texture2D, x: float, bottom_y: float, factor: float = 1) -> void:
+	var dimensions: Vector2 = asset.get_size() * factor
+	draw_texture_rect(asset, Rect2(Vector2(x, bottom_y - dimensions.y), dimensions), false)
+
+
+func _winter(w: int, stage: int) -> void:
+	box(0, -450, w, 592, Color("94afc4"))
+	box(0, 142, w, 80, Color("afc4d1"))
+	box(0, 222, w, 220, ICE)
+	for i: int in range(24):
+		var x: int = i * 68
+		var h: int = 31 + (i * 73) % 53
+		if stage == 7:
+			h = 15 + (i * 31) % 32
+		box(x + 7, 218 - h, 48 + (i * 19) % 39, h, _palette[i % 3])
+		box(x + 7, 218 - h, 48 + (i * 19) % 39, 2, SNOW.darkened(0.14))
+		if stage >= 3 and i % 5 == 2:
+			box(x + 21, 103, 7, 112, Color("7d8d99"))
+			box(x + 21, 121, 7, 9, Color("997f80"))
+	box(0, 262, w, 150, SNOW)
+	box(0, 279, w, 17, Color("c1ccd0"))
+	box(0, F, w, 6, SHADE)
+	box(0, F + 6, w, 130, Color("56656c"))
+	box(0, F + 6, w, 12, Color("7a8d99"))
+	for i: int in range(0, w, 22):
+		var x: int = (i * 53) % w
+		box(x, 277 + i % 18, 4 + i % 6, 1, Color("9aadb9"))
+		box(i, 297, 16, 2, ICE)
+		box(i, 320 + i % 25, 8, 1, Color("6e7c83"))
+
+
+func _room(t: float) -> void:
+	box(-500, -300, 1700, 700, Color("beb2a1"))
+	box(0, 70, 640, 38, Color("aa9d8f"))
+	box(0, 106, 640, 177, Color("cfc1aa"))
+	for i: int in 25:
+		box(i * 26, 111, 1, 172, Color("c5b5a0"))
+	box(0, 282, 640, 14, WOOD)
+	box(0, 296, 640, 105, Color("795e53"))
+	for i: int in 20:
+		line([Vector2(i * 38, 296), Vector2(i * 44 - 42, 395)], Color("624d47"), 1)
+	box(88, 128, 138, 89, Color("797973"))
+	box(93, 133, 128, 76, Color("a4bacb"))
+	for wing: int in 2:
+		var x: int = 97 + wing * 66
+		box(x, 167, 54, 42, Color("a8a39a"))
+		for story: int in 5:
+			for pane: int in 5:
+				box(x + 2 + pane * 10, 170 + story * 8, 6, 4, GLASS.lightened(0.15))
+	box(156, 132, 4, 81, PALE)
+	box(90, 161, 134, 4, PALE)
+	box(82, 211, 150, 7, PALE)
+	polygon([Vector2(83, 129), Vector2(107, 129), Vector2(112, 201), Vector2(88, 211)], Color("a76465"))
+	polygon([Vector2(209, 128), Vector2(228, 129), Vector2(225, 211), Vector2(209, 198)], Color("a76465"))
+	if chapter.pigeon_arrived:
+		draw_circle(Vector2(185, 203), 9, SHADE)
+		draw_circle(Vector2(191, 196), 4, GLASS)
+		box(193, 196, 4, 2, GOLD)
+		box(179, 205, 10, 2, GLASS)
+	elif t > 0.35:
+		var x: float = fposmod(t * 53, 95.0) + 106
+		line([Vector2(x - 7, 151), Vector2(x, 154), Vector2(x + 6, 149)], SHADE)
+	box(18, 248, 148, 44, WOOD)
+	box(20, 247, 142, 7, Color("615653"))
+	box(24, 255, 131, 25, BLUE.darkened(0.1))
+	box(32, 252, 47, 16, PALE)
+	box(24, 283, 141, 7, GLASS)
+	box(237, 244, 25, 36, WOOD)
+	box(232, 273, 44, 7, WOOD)
+	box(234, 279, 4, 17, INK)
+	box(267, 279, 4, 17, INK)
+	if not chapter.backpack:
+		box(242, 251, 18, 23, RED)
+		box(243, 252, 5, 18, RED.darkened(0.25))
+		box(247, 248, 9, 4, INK)
+		box(250, 266, 9, 5, GOLD)
+	box(304, 266, 97, 8, WOOD)
+	box(310, 271, 4, 25, INK)
+	box(394, 271, 4, 25, INK)
+	box(333, 263, 26, 4, SNOW)
+	box(338, 264, 7, 1, BLUE)
+	box(472, 255, 45, 6, WOOD)
+	if not chapter.keys_taken:
+		_key(496, 251, false)
+	_door(545, 183, 58, false)
+	box(563, 176, 24, 4, GOLD)
+	if chapter._ambience.playing:
+		for i: int in 4:
+			var x: float = 105 + i * 23 + fposmod(t * 14, 15)
+			box(x, 192 + i % 2 * 5, 12, 1, PALE)
+
+
+func _tree(x: float, y: float, h: float) -> void:
+	line([Vector2(x, y), Vector2(x - 1, y - h * 0.54), Vector2(x + 3, y - h)], Color("74777a"), 3)
+	for i: int in 4:
+		var yy: float = y - h * (0.29 + i * 0.14)
+		var side: int = -1 if i % 2 == 0 else 1
+		line([Vector2(x, yy), Vector2(x + side * 14, yy - 14), Vector2(x + side * (20 + i), yy - 32)], Color("7b8284"), 2)
+		line([Vector2(x + side * 9, yy - 9), Vector2(x + side * 23, yy - 16)], Color("92989a"))
+	box(x - 4, y - 3, 8, 3, PALE)
+
+
+func _drift(x: float, y: float, w: float, h: float) -> void:
+	polygon([Vector2(x, y), Vector2(x + w * 0.14, y - h * 0.52), Vector2(x + w * 0.29, y - h),
+		Vector2(x + w * 0.75, y - h), Vector2(x + w, y)], SHADE)
+	polygon([Vector2(x + 2, y - 4), Vector2(x + w * 0.24, y - h * 0.86), Vector2(x + w * 0.38, y - h),
+		Vector2(x + w * 0.75, y - h), Vector2(x + w - 4, y - 3)], PALE)
+
+
+func _court(t: float) -> void:
+	sprite(BLOCK, 22, 277, 1.04)
+	sprite(LONG_BLOCK, 500, 274, 0.74)
+	_tree(161, 278, 121)
+	_tree(424, 281, 109)
+	_tree(922, 280, 116)
+	_car()
+	_drift(464, F, 74, 18)
+	_drift(627, F, 135, 30)
+	line([Vector2(640, 278), Vector2(667, 248), Vector2(709, 248), Vector2(758, 293)], BLUE, 4)
+	line([Vector2(677, 250), Vector2(677, 276)], SHADE, 3)
+	var q: float = chapter.penguin_cycle(t)
+	if q < 2.15:
+		var sliding: float = smoothstep(0.0, 2.15, q)
+		_penguin(689 + sliding * 67, 265 + sliding * 29, 1, t, 1)
+		_penguin(773, 295, 0, 0, -1)
+	elif q < 2.7:
+		var collect: float = smoothstep(2.15, 2.7, q)
+		_penguin(756 - collect * 5, 295, 0, t, -1)
+		_penguin(773 - collect * 13, 295, 0, t, -1)
+		box(747 + collect * 15, 293, 17, 2, WOOD)
+	else:
+		var climb: float = clampf((q - 2.7) / 3.4, 0, 1)
+		var walk_home: float = smoothstep(2.7, 6.6, q)
+		_penguin(751 + walk_home * 22, 295, 0, t, 1)
+		_penguin(760 - climb * 71, 295 - climb * 30, 2, t, -1)
+	_person(803, F, WOOD, GOLD, 0, 0)
+	line([Vector2(816, 271), Vector2(826, 294)], WOOD, 3)
+	box(822, 290, 12, 6, WALL)
+
+
+func _car() -> void:
+	draw_set_transform(chapter.COURTYARD_CAR_ORIGIN)
+	draw_colored_polygon(chapter.COURTYARD_CAR_HULL, BLUE)
+	polygon([Vector2(23, -27), Vector2(29, -33), Vector2(55, -33), Vector2(64, -26)], GLASS)
+	polygon([Vector2(22, -32), Vector2(27, -38), Vector2(55, -38), Vector2(64, -31),
+		Vector2(54, -35), Vector2(28, -35)], SNOW)
+	draw_circle(Vector2(19, -9), 9, INK)
+	draw_circle(Vector2(66, -9), 9, INK)
+	draw_circle(Vector2(19, -9), 4, SHADE)
+	draw_circle(Vector2(66, -9), 4, SHADE)
+	box(79, -21, 5, 3, GOLD)
+	draw_set_transform(Vector2.ZERO)
+
+
+func _penguin(x: float, y: float, mode: int, t: float, facing: int) -> void:
+	var bob: float = 0.0 if mode == 1 else roundf(absf(sin(t * 8)))
+	if mode == 1:
+		line([Vector2(x - 11, y - 4), Vector2(x + 12, y)], WOOD, 3)
+	elif mode == 2:
+		line([Vector2(x + 6, y - 8), Vector2(x + 13, y - 2)], WOOD, 1)
+		box(x + 11, y - 1, 15, 2, WOOD)
+	draw_circle(Vector2(x, y - 10 - bob), 7, INK)
+	draw_circle(Vector2(x + facing * 2, y - 7 - bob), 4, SNOW)
+	draw_circle(Vector2(x + facing * 3, y - 16 - bob), 5, INK)
+	box(x + facing * 7 - 2, y - 17 - bob, 4, 2, GOLD)
+	box(x + facing * 4, y - 18 - bob, 1, 1, SNOW)
+	box(x - 6 + roundf(sin(t * 8)) * (0 if mode == 1 else 3), y - 3, 6, 2, GOLD)
+
+
+func _kosmos() -> void:
+	sprite(LONG_BLOCK, 429, 239, 0.72)
+	sprite(CINEMA, 24, 265, 0.94)
+	_tree(602, 268, 94)
+	_tree(864, 273, 108)
+	box(0, 268, 920, 14, GLASS.lightened(0.12))
+	for x: int in range(4, 917, 39):
+		box(x, 273, 18, 1, SNOW)
+	box(0, 282, 920, 3, SHADE)
+	sprite(ROCKET, 269, 298)
+	for i: int in 7:
+		var glyph: String = "КОСМОС".substr(i, 1) if i < 6 else "3М"
+		var offset: float = FONT.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x * 0.5
+		draw_string(FONT, Vector2(roundf(373 - offset), 103 + i * 7), glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, 7, Color("264763"))
+	sign_text("КОСМОС", Rect2(131, 174, 112, 18), 17, Color("8fc2df"))
+	box(139, 166, 3, 7, Color("53626b"))
+	box(232, 166, 3, 11, Color("53626b"))
+	box(132, 153, 110, 15, Color("e1dfd2"))
+	sign_text("DNS", Rect2(135, 153, 27, 15), 13, Color("a8382c"))
+	sign_text("ЦИФРОВАЯ И", Rect2(167, 154, 71, 6), 6, Color("a8382c"))
+	sign_text("БЫТОВАЯ ТЕХНИКА", Rect2(167, 160, 71, 6), 6, Color("a8382c"))
+	_branch_sign("Стена Летова", chapter.WALL_ENTRANCE)
+	if chapter._busy and absf(chapter.player.position.x - 370) < 58:
+		line([Vector2(371, 249), Vector2(366, 232), Vector2(373, 238)], GOLD, 2)
+
+
+func _person(x: float, y: float, coat: Color, hat: Color, step: float = 0, pose: int = 0) -> void:
+	var leg_y: float = y - (8 if pose == 1 else 14)
+	line([Vector2(x - 4, leg_y), Vector2(x - 5 + step, y - 1)], INK, 5)
+	line([Vector2(x + 4, leg_y), Vector2(x + 5 - step, y - 1)], GLASS, 5)
+	box(x - 9, leg_y - 19, 18, 18, coat)
+	box(x - 4, leg_y - 19, 3, 17, coat.lightened(0.2))
+	box(x - 6, leg_y - 27, 12, 9, Color("ce9e85"))
+	box(x - 7, leg_y - 31, 14, 6, hat)
+	box(x + 2, leg_y - 24, 2, 1, INK)
+	line([Vector2(x - 7, leg_y - 17), Vector2(x - 12, leg_y - 10)], coat, 4)
+	line([Vector2(x + 7, leg_y - 17), Vector2(x + 12, leg_y - 8)], coat, 4)
+
+
+func _garage(x: float, y: float, tint: Color) -> void:
+	polygon([Vector2(x, y), Vector2(x, y - 58), Vector2(x + 76, y - 65),
+		Vector2(x + 99, y - 56), Vector2(x + 99, y)], SHADE)
+	box(x + 4, y - 53, 77, 53, tint)
+	polygon([Vector2(x, y - 56), Vector2(x + 74, y - 65), Vector2(x + 99, y - 58),
+		Vector2(x + 94, y - 53), Vector2(x, y - 51)], SNOW)
+	for i: int in 7:
+		box(x + i * 10 + 6, y - 51, 1, 51, tint.darkened(0.25))
+	box(x + 38, y - 52, 3, 52, INK)
+	box(x + 37, y - 25, 7, 3, SHADE)
+
+
+func _garages(t: float) -> void:
+	sprite(LONG_BLOCK, 36, 280, 0.9)
+	_tree(389, 276, 113)
+	_bench(266, F)
+	var colors: Array[Color] = [Color("7d565a"), Color("6f7975"), Color("617987"), Color("65565b")]
+	for i: int in 8:
+		_garage(406 + i * 99, 288, colors[i % 4])
+	_drift(438, F, 96, 22)
+	_drift(664, F, 79, 29)
+	_drift(956, F, 49, 18)
+	_fence(1093, 199, 94, false)
+	_fence(1233, 199, 47, false)
+	_branch_sign("Гаражный тупик", chapter.ALLEY_ENTRANCE)
+	var pos: Vector2 = chapter.vityok.position if chapter.chase else Vector2(284.0, F - 3)
+	var stride: float = sin(chapter.vityok.stride * 0.10) * 5 if chapter.chase else 0
+	if chapter.chase and not chapter.vityok.is_on_floor():
+		stride = 3
+	_person(pos.x, pos.y, Color("504b66"), INK, stride, 0 if chapter.chase else 1)
+
+
+func _bench(x: float, y: float) -> void:
+	box(x - 24, y - 27, 45, 12, WOOD)
+	box(x - 26, y - 14, 51, 5, WOOD.darkened(0.15))
+	box(x - 22, y - 9, 4, 9, INK)
+	box(x + 18, y - 9, 4, 9, INK)
+
+
+func _coffee() -> void:
+	box(-300, -260, 1300, 580, Color("b9b3a2"))
+	box(0, 181, 640, 115, Color("8e7567"))
+	box(0, 290, 640, 120, Color("66524a"))
+	for i: int in 23:
+		box(i * 28, 184, 1, 106, Color("765f56"))
+	box(32, 135, 130, 93, WOOD)
+	_window_view(38, 141, 118, 80, 126, 1.0)
+	box(96, 141, 3, 80, WOOD)
+	box(33, 220, 128, 5, SNOW)
+	box(232, 135, 222, 39, INK)
+	sign_text("В ЛЮБОЕ ВРЕМЯ", Rect2(232, 135, 222, 39), 19, GOLD)
+	_person(393, F - 16, GLASS, RED)
+	_person(227, F, Color("504b66"), INK)
+	box(286, 263, 177, 33, WOOD)
+	box(278, 255, 187, 9, Color("64524b"))
+	for i: int in 3:
+		box(377 + i * 17, 249, 9, 6, PALE)
+	if not chapter.coffee_token:
+		draw_circle(Vector2(339, 251), 5, GOLD)
+		sign_text("М", Rect2(334, 246, 10, 10), 7, INK)
+	_door(546, 193, 59, true)
+	box(529, 169, 93, 18, INK)
+	sign_text("Выход во двор", Rect2(529, 169, 93, 18), 10)
+
+
+func _door(x: float, y: float, w: float, cold: bool) -> void:
+	box(x - 3, y - 3, w + 6, F - y + 3, INK)
+	box(x, y, w, F - y, BLUE.darkened(0.28) if cold else WOOD.darkened(0.18))
+	box(x + 6, y + 7, w - 12, F - y - 16, BLUE.darkened(0.14) if cold else WOOD)
+	box(x + w - 12, (F + y) * 0.5, 6, 3, GOLD)
+
+
+func _fence(x: float, y: float, w: float, blue: bool) -> void:
+	var paint: Color = BLUE if blue else WOOD
+	box(x, y, w, F - y, paint)
+	for i: int in range(int(w / 7)):
+		box(x + i * 7, y + i % 3, 1, F - y - i % 3, paint.darkened(0.28))
+	box(x, y - 2, w, 3, SNOW)
+	box(x, y + 21, w, 2, paint.lightened(0.17))
+
+
+func _house(x: float, y: float, tint: Color) -> void:
+	box(x + 10, y - 74, 150, 74, tint)
+	polygon([Vector2(x, y - 71), Vector2(x + 55, y - 119), Vector2(x + 119, y - 119),
+		Vector2(x + 169, y - 72)], INK)
+	polygon([Vector2(x + 1, y - 74), Vector2(x + 54, y - 122), Vector2(x + 120, y - 122),
+		Vector2(x + 169, y - 74), Vector2(x + 109, y - 75), Vector2(x + 62, y - 103)], SNOW)
+	box(x + 103, y - 138, 12, 29, SHADE)
+	for i: int in 3:
+		var a: float = x + 29 + i * 44
+		box(a, y - 51, 24, 29, SNOW)
+		box(a + 3, y - 48, 18, 21, GLASS)
+		box(a + 12, y - 50, 2, 25, SNOW)
+		box(a + 2, y - 38, 20, 2, SNOW)
+
+
+func _private(t: float) -> void:
+	_house(33, 275, Color("888a74"))
+	_house(463, 279, Color("91716c"))
+	_house(716, 277, Color("a89981"))
+	_fence(3, 230, 193, true)
+	_fence(273, 216, 612, true)
+	_fence(917, 216, 75, true)
+	_person(219, F, BLUE.darkened(0.15), GOLD)
+	var toss: float = fposmod(t, 4.0)
+	if toss < 0.72 and not chapter.bucket_hit:
+		draw_circle(Vector2(230 + toss * 74, 256 - sin(toss / 0.72 * PI) * 26), 3, SNOW)
+	if toss > 0.72 and toss < 1.3 and not chapter.bucket_hit:
+		for i: int in 4:
+			draw_circle(Vector2(221 + i * 3, 238 + (toss - 0.7) * (18 + i * 3)), 2, SNOW)
+	_target(376, 275 if not chapter.bucket_hit else 291, 12, 15, SHADE, not chapter.bucket_hit)
+	_target(554, 258 if not chapter.tin_hit else 291, 8, 11, GOLD, not chapter.tin_hit)
+	_snowpile(782)
+	_ice_gate(898, chapter.ice_hit)
+
+
+func _target(x: float, y: float, w: float, h: float, tint: Color, active: bool) -> void:
+	box(x - w / 2, y - h / 2, w, h, tint.darkened(0.18))
+	box(x - w / 2, y - h / 2, w, 3, tint.lightened(0.23))
+	if active:
+		line([Vector2(x - 4, y - h - 6), Vector2(x, y - h - 2), Vector2(x + 4, y - h - 6)], GOLD, 2)
+
+
+func _snowpile(x: float) -> void:
+	for i: int in 6:
+		draw_circle(Vector2(x + (i % 3) * 7 - 7, F - 5 - (i / 3.0) * 4), 4, SHADE)
+		draw_circle(Vector2(x + (i % 3) * 7 - 7, F - 6 - (i / 3.0) * 4), 3, PALE)
+
+
+func _ice_gate(x: float, opened: bool) -> void:
+	box(x - 8, 207, 6, 89, INK)
+	box(x + 18, 208, 5, 88, INK)
+	if opened:
+		polygon([Vector2(x - 2, 214), Vector2(x + 16, 222), Vector2(x + 16, 282), Vector2(x - 2, 290)], BLUE.darkened(0.28))
+	else:
+		box(x - 2, 215, 20, 77, BLUE.darkened(0.22))
+		box(x + 1, 243, 17, 6, ICE)
+		box(x + 6, 245, 6, 8, PALE)
+
+
+func _valya(t: float) -> void:
+	_house(89, 283, Color("a18876"))
+	_house(613, 278, Color("8f9b8b"))
+	_fence(3, 216, 792, false)
+	_fence(841, 208, 55, true)
+	_tree(280, 255, 111)
+	_tree(703, 255, 98)
+	_person(747 if chapter.battle < chapter.Battle.PIES else 789, F,
+		Color("834e5c"), Color("bd736e"), 0)
+	_ice_gate(815, chapter.boss_ice_hit)
+	for i: int in 9:
+		_log(368 + i % 3 * 11, 281 - floorf(i / 3.0) * 8)
+	for x: float in chapter._logs:
+		_log(x, F - 7)
+	if chapter.battle == chapter.Battle.LOGS and not chapter.carrying_log and chapter.returned_logs == 0:
+		_log(318, 287)
+	if chapter.battle == chapter.Battle.LOGS and not chapter.carrying_log and chapter.returned_logs == 1:
+		_log(511, 287)
+	if chapter.carrying_log:
+		_log(chapter.player.position.x + chapter.player.facing * 10, chapter.player.position.y + 2)
+	box(696, 278, 20, 18, WOOD)
+	box(696, 276, 20, 4, GOLD.darkened(0.31))
+	if chapter.battle == chapter.Battle.AXE:
+		_snowpile(576)
+		line([Vector2(704, 276), Vector2(717, 245 + sin(t * 11) * 4)], GOLD.darkened(0.2), 3)
+		box(700, 270, 12, 5, SHADE)
+	if chapter.battle >= chapter.Battle.PIES:
+		box(620, 273, 54, 6, WOOD)
+		box(624, 276, 4, 20, INK)
+		box(661, 276, 4, 20, INK)
+		if not chapter.pie_eaten:
+			box(638, 267, 16, 6, GOLD)
+			line([Vector2(644, 265), Vector2(642, 260), Vector2(644, 255)], SNOW)
+
+
+func _log(x: float, y: float) -> void:
+	box(x - 6, y - 5, 13, 10, WOOD.darkened(0.14))
+	draw_circle(Vector2(x + 6, y), 5, GOLD.darkened(0.23))
+	draw_circle(Vector2(x + 6, y), 2, WOOD)
+
+
+func _letov(w: int) -> void:
+	sprite(LETOV, 28, 278)
+	box(0, 282, w, 5, PALE)
+	for i: int in range(w / 47):
+		box(10 + i * 47, 278 + i % 3, 21, 3, ICE)
+	# The snow path and the foreground tracks follow the front of the wall.
+	box(0, 319, w, 29, Color("6f7880"))
+	box(0, 319, w, 3, ICE)
+	for x: int in range(0, w, 18):
+		box(x, 324, 5, 20, Color("59646d"))
+		box(x, 325, 3, 17, Color("8e9493"))
+	box(0, 327, w, 3, Color("424c55"))
+	box(0, 339, w, 3, Color("424c55"))
+	box(0, 327, w, 1, Color("aebbc2"))
+	box(0, 339, w, 1, Color("aebbc2"))
+	box(386, 284, 16, 8, INK)
+	box(389, 286, 10, 4, PALE)
+	_key(515, 287, true)
+	_branch_sign("К проспекту", chapter.BRANCH_EXIT, 245)
+	_branch_sign("К проспекту", chapter.WALL_FAR_EXIT)
+
+
+func _dead_end() -> void:
+	_garage(45, 278, WOOD)
+	_garage(145, 278, GLASS)
+	_garage(246, 278, Color("7e5858"))
+	_fence(435, 181, 116, false)
+	_drift(356, F, 115, 14)
+	_branch_sign("К гаражам", chapter.BRANCH_EXIT, 218)
+	line([Vector2(380, 286), Vector2(390, 281)], SHADE, 2)
+	line([Vector2(379, 287), Vector2(376, 288)], INK)
+	line([Vector2(391, 292), Vector2(401, 290)], SHADE, 2)
+	line([Vector2(391, 292), Vector2(386, 293)], INK)
+
+
+func _key(x: float, y: float, broken: bool) -> void:
+	draw_arc(Vector2(x - 4, y), 3, 0, TAU, 8, GOLD, 2)
+	box(x, y - 1, 4 if broken else 9, 2, GOLD)
+	box(x + 7, y + (2 if broken else 0), 2, 3, GOLD)
+
+
+func _bus_stop() -> void:
+	box(0, 261, 900, 22, Color("63747e"))
+	box(0, 280, 900, 4, ICE)
+	for i: int in 22:
+		box(i * 43, 269, 18, 1, SNOW)
+	_tree(212, 247, 87)
+	_tree(405, 238, 74)
+	_fence(10, 205, 150, false)
+	box(396, 202, 128, 6, SHADE)
+	polygon([Vector2(395, 207), Vector2(426, 199), Vector2(533, 212), Vector2(525, 217),
+		Vector2(397, 211)], SNOW)
+	polygon([Vector2(401, 211), Vector2(443, 219), Vector2(443, 288), Vector2(401, 286)], WALL)
+	box(443, 219, 79, 67, GLASS.darkened(0.14))
+	box(452, 225, 63, 60, Color("727c7b"))
+	box(520, 218, 4, 68, GLASS)
+	box(406, 222, 12, 9, SNOW)
+	for i: int in 9:
+		box(404 + i * 4, 236 + (i * 13) % 39, 3, 2, Color("806e67"))
+	_stop_sign(327, 174)
+	sprite(BUS, 542, 286)
+	sign_text("73", Rect2(558, 198, 23, 11), 9, GOLD)
+	box(690, 281, 26, 8, SHADE)
+	box(687, 288, 31, 8, ICE)
+
+
+func _stop_sign(x: float, y: float) -> void:
+	box(x + 56, y + 21, 4, 280 - y - 21, INK)
+	box(x + 55, 280, 6, 5, ICE)
+	box(x, y, 164, 25, INK)
+	box(x + 1, y + 1, 162, 23, SNOW)
+	box(x + 2, y + 2, 160, 21, Color("285975"))
+	box(x + 25, y + 4, 1, 17, Color("85aec1"))
+	# Bus pictogram beside the name, all on the same horizontal sign.
+	box(x + 8, y + 6, 12, 11, SNOW)
+	box(x + 10, y + 8, 8, 4, Color("285975"))
+	box(x + 10, y + 14, 2, 1, Color("285975"))
+	box(x + 16, y + 14, 2, 1, Color("285975"))
+	box(x + 9, y + 17, 2, 2, SNOW)
+	box(x + 17, y + 17, 2, 2, SNOW)
+	sign_text(chapter.STOP_NAME, Rect2(x + 29, y + 2, 129, 21), 12)
+
+
+func _window_view(x: float, y: float, w: float, h: float, travel: float, tint: float) -> void:
+	box(x, y, w, h, Color("a2bbc9"))
+	box(x, y + h * 0.71, w, h * 0.29, Color("beced4"))
+	for i: int in 7:
+		var local_x: float = fposmod(i * 31.0 - travel, w + 16) - 16.0
+		var visible_left: float = maxf(local_x, 0)
+		var visible_right: float = minf(w, local_x + 24)
+		if visible_right <= visible_left:
+			continue
+		var roof: float = y + h * (0.28 + i % 4 * 0.055)
+		box(x + visible_left, roof, visible_right - visible_left, y + h * 0.82 - roof,
+			Color("859ca6").lightened(i % 3 * 0.047))
+		box(x + visible_left, roof, visible_right - visible_left, 2, SNOW)
+		for row: int in 4:
+			for column: int in 4:
+				var pane: float = local_x + 4 + column * 5
+				if pane >= 0 and pane + 2 < w:
+					box(x + pane, roof + 5 + row * 6, 2, 3, Color("526c79"))
+	box(x, y + h - 7, w, 7, Color("d6e1e5"))
+	box(x, y, w, h, Color(0.17, 0.32, 0.39, 0.10 * tint))
+	box(x + 3, y + 3, w - 6, 2, Color(0.85, 0.94, 0.99, 0.23))
+
+
+func draw_bus(turned: bool, reflected: bool, t: float) -> void:
+	box(-600, -300, 2200, 700, Color("5c6c74"))
+	box(0, 95, 720, 173, Color("aab7b5"))
+	box(0, 103, 720, 20, Color("4e6266"))
+	box(0, 212, 720, 58, Color("6b8587"))
+	box(0, 267, 720, 112, Color("424f57"))
+	box(0, 294, 720, 3, Color("738a92"))
+	for i: int in 3:
+		var x: int = 57 + i * 200
+		box(x, 128, 179, 89, INK)
+		_window_view(x + 5, 133, 169, 79, t * 17 + i * 33, 1.0)
+		box(x + 95, 130, 3, 85, Color("40565d"))
+		box(x - 9, 225, 32, 38, Color("324f54"))
+		box(x - 6, 229, 25, 28, Color("608789"))
+		box(x - 8, 257, 41, 9, Color("3a646e"))
+		box(x - 4, 266, 5, 21, Color("424e50"))
+	for x: int in range(33, 720, 115):
+		box(x, 113, 3, 178, GOLD.darkened(0.29))
+		box(x - 1, 112, 5, 3, PALE)
+	if not chapter_two:
+		var frame: Rect2 = Rect2(0, 0, 32, 32)
+		var really_reflected: Rect2 = Rect2(322 if reflected else 278, 157, -44 if reflected else 44, 44)
+		draw_texture_rect_region(HERO, really_reflected, frame, Color(0.62, 0.82, 0.9, 0.52))
+		var hero_rect: Rect2 = Rect2(325 if turned else 275, 233, -50 if turned else 50, 50)
+		draw_texture_rect_region(HERO, hero_rect, frame)
+	box(479, 235, 83, 20, Color("29373e"))
+	sign_text("Маршрут 73", Rect2(479, 235, 83, 20), 11, GOLD)

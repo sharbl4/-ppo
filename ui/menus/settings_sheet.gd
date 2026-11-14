@@ -182,7 +182,16 @@ func _add_button(rows: VBoxContainer, node_name: String, text: String, variant: 
 	button.size_preset = GameButton.Size.SMALL
 	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	button.pressed.connect(on_pressed)
-	rows.add_child(button)
+	# Кнопки увеличиваются при наведении. В ScrollContainer край страницы обрезается,
+	# поэтому даём масштабированию свободное место со всех сторон.
+	var frame: MarginContainer = MarginContainer.new()
+	frame.name = node_name + "Frame"
+	frame.add_theme_constant_override(&"margin_left", UiTokens.SPACE_2)
+	frame.add_theme_constant_override(&"margin_top", UiTokens.SPACE_1)
+	frame.add_theme_constant_override(&"margin_right", UiTokens.SPACE_2)
+	frame.add_theme_constant_override(&"margin_bottom", UiTokens.SPACE_1)
+	frame.add_child(button)
+	rows.add_child(frame)
 
 
 ## Пояснение мелким шрифтом

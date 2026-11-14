@@ -35,7 +35,7 @@ func list_levels() -> Array[LevelData]:
 	return result
 
 
-## Создать пустой черновик в выбранной купленной локации
+## Создать пустой черновик в доступной локации
 func create_level(title: String, district: String, author: String = "Игрок") -> LevelData:
 	if title.strip_edges().is_empty() or not _can_use_district(district):
 		return null
@@ -133,14 +133,15 @@ func path_for(level_id: String) -> String:
 	return directory.path_join(level_id + FILE_EXTENSION)
 
 
-## Можно ли создавать уровни в округе: товар LOCATION должен быть доступен игроку
+## Можно ли создавать уровни в округе: стартовая локация, старая покупка или финиш.
 func can_use_district(district: String) -> bool:
 	return _can_use_district(district)
 
 
 func _can_use_district(district: String) -> bool:
 	var item: Dictionary = ShopCatalog.find(district)
-	return item.get("type") == ShopCatalog.LOCATION and Progress.is_owned(district)
+	return item.get("type") == ShopCatalog.LOCATION \
+			and (Progress.is_owned(district) or Levels.is_district_completed(district))
 
 
 func _ensure_directory() -> bool:

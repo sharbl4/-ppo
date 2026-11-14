@@ -48,7 +48,7 @@ func _draw() -> void:
 			canvas.screen_to_world(canvas.size) - canvas.screen_to_world(Vector2.ZERO))
 	var camera_rect: Rect2 = Rect2(top_left + (visible.position / TILE - Vector2(data.origin)) * scale,
 			visible.size / TILE * scale)
-	draw_rect(camera_rect, UiTokens.PRIMARY_DARK, false, 1.5)
+	draw_rect(camera_rect, UiTokens.IRTYSH_BLUE, false, 1.5)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -62,6 +62,7 @@ func _gui_input(event: InputEvent) -> void:
 			var top_left: Vector2 = available.position + (available.size - map_size) * 0.5
 			var world: Vector2 = (get_local_mouse_position() - top_left) / scale + Vector2(data.origin) * TILE
 			canvas.camera_center = world
+			canvas.queue_redraw()
 			canvas.camera_changed.emit()
 			queue_redraw()
 		accept_event()
@@ -70,7 +71,7 @@ func _gui_input(event: InputEvent) -> void:
 func _tile_color(kind: int) -> Color:
 	match kind:
 		LevelTiles.Kind.GROUND:
-			return UiTokens.PRIMARY
+			return UiTokens.IRTYSH_BLUE
 		LevelTiles.Kind.PLATFORM:
 			return UiTokens.GOLD
 		LevelTiles.Kind.WALL:
