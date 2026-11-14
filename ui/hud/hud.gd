@@ -2,7 +2,7 @@ extends CanvasLayer
 
 ## HUD уровня в дизайн-системе: белые пилюли поверх уровня.
 ## Слева сверху — сердечки (потерянное «лопается»: раздувается и гаснет, вернувшееся —
-## пружиной), счёт (звезда) и жетоны за уровень; числа прокручиваются (CounterChip).
+## пружиной), счёт (звезда) и общий запас жетонов; числа прокручиваются (CounterChip).
 ## Под ними — бонусы: кольцо с иконкой (сколько осталось) и обратный отсчёт; в последние
 ## BONUS_WARNING_SECONDS отсчёт красный, кольцо красное и пульсирует.
 ## Сверху по центру — таймер уровня (прячется настройкой), справа — кнопка паузы:
@@ -37,7 +37,7 @@ var _timer_allowed: bool = true
 @onready var _margin: MarginContainer = $Margin
 @onready var _hearts_row: HBoxContainer = %HeartsRow
 @onready var _score: CounterChip = %Score
-# Жетоны за уровень
+# Кошелёк и жетоны, собранные за текущую попытку
 @onready var _tokens: CounterChip = %Tokens
 # Таймер прохождения уровня, сверху по центру
 @onready var _level_time: PanelContainer = $LevelTime
@@ -64,7 +64,8 @@ func _ready() -> void:
 	SafeArea.watch(self, _apply_safe_area)
 	GameState.lives_changed.connect(_on_lives_changed)
 	GameState.score_changed.connect(_score.set_count.bind(true))
-	GameState.tokens_changed.connect(_tokens.set_count.bind(true))
+	GameState.tokens_changed.connect(_on_token_total_changed)
+	Progress.wallet_changed.connect(_on_token_total_changed)
 	GameState.bonus_started.connect(_on_bonus_started)
 	GameState.bonus_ended.connect(_on_bonus_ended)
 	_pause_button.pressed.connect(GameState.pause_game)
@@ -75,7 +76,7 @@ func _ready() -> void:
 	# Сразу показываем текущие значения
 	_on_lives_changed(GameState.lives)
 	_score.set_count(GameState.score, false)
-	_tokens.set_count(GameState.level_tokens, false)
+	_tokens.set_count(Progress.wallet_tokens + GameState.level_tokens, false)
 	for id: StringName in _bonus_rows:
 		_bonus_rows[id].visible = GameState.has_bonus(id)
 		_bonus_durations[id] = GameState.get_bonus_time(id)
@@ -84,6 +85,17 @@ func _ready() -> void:
 	_level_time.modulate.a = 0.0
 	_pause_button.modulate.a = 0.0
 	_appear.call_deferred()
+
+
+func _on_token_total_changed(_count: int) -> void:
+	# На финише жетоны переезжают в кошелёк за один кадр.
+	_update_token_total.call_deferred()
+
+
+func _update_token_total() -> void:
+	var total: int = Progress.wallet_tokens + GameState.level_tokens
+	if total != _tokens.target:
+		_tokens.set_count(total, true)
 
 
 func _build_boss_panel() -> void:

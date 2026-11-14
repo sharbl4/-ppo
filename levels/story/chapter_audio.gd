@@ -6,6 +6,8 @@ static func clip(kind: StringName) -> AudioStreamWAV:
 	var notes: Array[int] = [40, 40, 43, 46, 45, 43, 40, 38]
 	if kind == &"keys" or kind == &"pigeon":
 		duration = 0.78
+	elif kind in [&"bell", &"brake", &"doors", &"magpie", &"tin"]:
+		duration = 0.63
 	var count: int = roundi(duration * RATE)
 	var pcm: PackedByteArray = PackedByteArray()
 	pcm.resize(count * 2)
@@ -17,6 +19,16 @@ static func clip(kind: StringName) -> AudioStreamWAV:
 		noise = lerpf(noise, rng.randf_range(-1, 1), 0.075)
 		var sample: float = 0.0
 		match kind:
+			&"bell":
+				sample = sin(TAU * (801.0 if t < 0.16 else 644.0) * t) * (0.38 if t < 0.33 else 0.0)
+			&"brake":
+				sample = noise * sin(PI * t / duration) * 0.9 + sin(TAU * (134 * t - 57 * t * t)) * 0.17
+			&"doors":
+				sample = noise * exp(-t * 4) * 1.25 + sin(TAU * (91 * t - 13 * t * t)) * exp(-t * 8) * 0.22
+			&"magpie":
+				sample = (noise * 0.7 + sin(TAU * 1170 * t) * 0.26) * maxf(0, sin(TAU * 7 * t))
+			&"tin":
+				sample = sin(TAU * 706 * t) * exp(-t * 12) * 0.38 + sin(TAU * 1329 * t) * exp(-t * 24) * 0.22
 			&"water":
 				var wave: float = 0.35 + 0.30 * sin(t * TAU * 1.25) + 0.13 * sin(t * TAU * 2.1)
 				sample = noise * wave * 2.1 + sin(TAU * 67 * t) * 0.1 * wave

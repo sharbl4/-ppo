@@ -14,6 +14,8 @@ extends Area2D
 @export var hint_action: StringName = &""
 ## Сколько секунд действует бонус
 @export var duration: float = 5.0
+## For required jumps: let the player try again if they waited out the bonus.
+@export var reappear_on_expiry: bool = false
 ## На сколько пикселей картинка парит вверх-вниз
 @export var bob_height: float = 4.0
 ## Скорость парения (чем больше, тем чаще)
@@ -37,6 +39,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	time += delta
 	body.position.y = sin(time * bob_speed) * bob_height
+	if reappear_on_expiry and collected and not GameState.has_bonus(bonus_id):
+		_set_collected(false)
 
 
 func _on_body_entered(body_in: Node2D) -> void:
