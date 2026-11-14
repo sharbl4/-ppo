@@ -7,7 +7,6 @@ const ART = preload("res://levels/story/chkalovsk_view.gd")
 const PURSUER = preload("res://levels/story/chkalovsk_pursuer.gd")
 const RUSSO: Font = preload("res://assets/fonts/RussoOne-Regular.ttf")
 const CASSETTE_PATH: String = "res://music/Егор Летов Все Идет По Плану.mp3"
-const SAVE_KEY: String = Levels.CHAPTER_ONE_CHECKPOINT
 const FLOOR_Y: float = 296.0
 const COURTYARD_CAR_ORIGIN: Vector2 = Vector2(304, FLOOR_Y)
 const COURTYARD_CAR_HULL: PackedVector2Array = [
@@ -17,7 +16,7 @@ const COURTYARD_CAR_HULL: PackedVector2Array = [
 const BUS_DOOR: float = 700.0
 const MAX_SNOW: int = 3
 const TOKEN_SCENE: PackedScene = preload("res://objects/pickups/token.tscn")
-const STOP_NAME: String = "Посёлок Чкаловский"
+const STOP_NAME: String = "Кинотеатр Космос"
 const WALL_ENTRANCE: int = 690
 const ALLEY_ENTRANCE: int = 171
 const BRANCH_EXIT: int = 77
@@ -126,7 +125,7 @@ func _ready() -> void:
 	_build_controls()
 	_audio = _make_audio(-6)
 	_ambience = _make_audio(-10)
-	_resume_checkpoint()
+	_set_place(Place.ROOM, 192)
 
 
 func _make_audio(volume: float) -> AudioStreamPlayer:
@@ -211,43 +210,6 @@ func _button(node_name: String, code: Key, callback: Callable, host: Node) -> Ga
 	button.pressed.connect(callback)
 	host.add_child(button)
 	return button
-
-
-func _resume_checkpoint() -> void:
-	var data: Dictionary = SaveStore.get_dictionary(SAVE_KEY)
-	if data.is_empty():
-		_set_place(Place.ROOM, 192)
-		return
-	keys_taken = data.get("keys", false) == true
-	backpack = true
-	morning_done = true
-	coffee_token = data.get("token", false) == true
-	var saved_tokens: Variant = data.get("side_tokens", [])
-	if saved_tokens is Array:
-		for tokens: Dictionary in SIDE_TOKENS.values():
-			for id: String in tokens:
-				if id in saved_tokens:
-					_collected_side_tokens[id] = true
-	var saved_time: Variant = data.get("time", 0.0)
-	if saved_time is float or saved_time is int:
-		_chapter_time = maxf(float(saved_time), 0)
-	GameState.set_level_tokens(int(coffee_token) + _collected_side_tokens.size())
-	var saved_place: Variant = data.get("place", Place.CAFE)
-	if saved_place == Place.VALYA:
-		_reset_valya()
-	elif saved_place == Place.STOP:
-		reward_given = true
-		GameState.restore_life(true)
-		_set_place(Place.STOP, 80)
-	else:
-		_set_place(Place.CAFE, 145)
-
-
-func _save_checkpoint(at: Place) -> void:
-	GameState.set_checkpoint(player.global_position)
-	SaveStore.data[SAVE_KEY] = {"place": at, "keys": keys_taken, "token": coffee_token,
-		"side_tokens": _collected_side_tokens.keys(), "time": _chapter_time}
-	SaveStore.save()
 
 
 func _set_place(next: Place, x: float) -> void:
@@ -365,17 +327,17 @@ func _travel(next: Place, x: float) -> void:
 	player.set_physics_process(true)
 	match next:
 		Place.CAFE:
-			_save_checkpoint(Place.CAFE)
+			GameState.set_checkpoint(player.global_position)
 			Sfx.play(&"checkpoint")
 			_say(TEXT.CAFE)
 		Place.VALYA:
 			_logs.clear()
 			_log_time = 1.15
 			_safe = 1.15
-			_save_checkpoint(Place.VALYA)
+			GameState.set_checkpoint(player.global_position)
 			_say(TEXT.VALYA)
 		Place.STOP:
-			_save_checkpoint(Place.STOP)
+			GameState.set_checkpoint(player.global_position)
 		Place.BUS:
 			_start_finale()
 
@@ -438,7 +400,7 @@ func _show_location() -> void:
 	match place:
 		Place.ROOM: _heading_info.text = "Чкаловский посёлок · утро"
 		Place.COURT: _heading_info.text = "Двор дома № 5 · ул. Петра Осминина"
-		Place.STOP: _heading_info.text = "Остановка автобуса № 73"
+		Place.STOP: _heading_info.text = "Автобус № 73 · в сторону Стрельникова"
 		_: _heading_info.text = ""
 	_heading.show()
 	_heading_info.show()
@@ -602,7 +564,6 @@ func interact() -> void:
 		"token":
 			coffee_token = true
 			GameState.add_tokens(1)
-			_save_checkpoint(Place.CAFE)
 			Sfx.play(&"token")
 		"private": _travel(Place.PRIVATE, 86)
 		"snow":
@@ -813,7 +774,6 @@ func _reward() -> void:
 	Sfx.play(&"ui_success")
 	_goal = "Пирожок в дорогу · +1 жизнь"
 	await _say(TEXT.REWARD)
-	_save_checkpoint(Place.STOP)
 
 
 func _update_battle_hud() -> void:
@@ -845,7 +805,7 @@ func _reset_valya() -> void:
 	snow = MAX_SNOW
 	_clear_input()
 	_set_place(Place.VALYA, 97)
-	_save_checkpoint(Place.VALYA)
+	GameState.set_checkpoint(player.global_position)
 	_goal = "Попробуй снова · два полена обратно в поленницу"
 
 
@@ -853,7 +813,8 @@ func _start_finale() -> void:
 	_finishing = true
 	_clear_input()
 	player.set_physics_process(false)
-	await _say([["Гена → мама", "В автобусе, на 73-м."], ["Мама → Гена", "Ключи взял?"]])
+	_play_sound(&"doors")
+	await _say([["Гена → мама", "Сел у «Космоса». На 73-м в сторону Стрельникова."], ["Мама → Гена", "Ключи взял?"]])
 	if keys_taken:
 		keys_jingled = true
 		_play_sound(&"keys")
@@ -870,7 +831,6 @@ func _start_finale() -> void:
 	var fade: Tween = create_tween()
 	fade.tween_property(_curtain, "modulate:a", 1.0, 0.35)
 	await fade.finished
-	SaveStore.data.erase(SAVE_KEY)
 	GameState.level_time = _chapter_time
 	var extra_heart: bool = GameState.lives > GameState.MAX_LIVES
 	GameState.finish_level(level_path)

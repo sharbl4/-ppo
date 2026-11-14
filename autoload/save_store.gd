@@ -29,7 +29,7 @@ const JSON_INDENT: String = "\t"
 ## Поле с версией формата. Файл без него — версия 1 (до появления версий)
 const VERSION_KEY: String = "version"
 ## Текущая версия формата
-const CURRENT_VERSION: int = 3
+const CURRENT_VERSION: int = 4
 ## Версия 1 хранила уровни в папке levels/ без подпапок
 const OLD_LEVELS_DIR: String = "res://levels/"
 const SANDBOX_LEVEL: String = "level_sandbox.tscn"
@@ -109,6 +109,8 @@ func _migrate(saved: Dictionary) -> Dictionary:
 		saved = _migrate_v1(saved)
 	if from < 3:
 		saved = _migrate_v2(saved)
+	if from < 4:
+		_migrate_v3(saved)
 	saved[VERSION_KEY] = CURRENT_VERSION
 	return saved
 
@@ -134,6 +136,17 @@ func _migrate_v2(saved: Dictionary) -> Dictionary:
 		result[id if id != "" else key] = section[key]
 	saved["purchases"] = result
 	return saved
+
+
+## v3 → v4: сюжетные чекпоинты живут только в текущем прохождении.
+func _migrate_v3(saved: Dictionary) -> void:
+	var checkpoint: Variant = saved.get("neftyaniki_checkpoint")
+	if checkpoint is Dictionary and checkpoint.get("coin_held", false) == true:
+		var wallet: Variant = saved.get("wallet_tokens", 0.0)
+		var count: float = maxf(float(wallet), 0.0) if wallet is float or wallet is int else 0.0
+		saved["wallet_tokens"] = floorf(count) + 1.0
+	saved.erase("chkalovsk_checkpoint")
+	saved.erase("neftyaniki_checkpoint")
 
 
 ## Ключи-пути "res://levels/level_x.tscn" → новые пути; остальные — как были

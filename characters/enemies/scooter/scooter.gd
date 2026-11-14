@@ -18,6 +18,9 @@ const PIECE_LIFT_MAX: float = 1.1
 @export_enum("Влево:-1", "Вправо:1") var start_direction: int = -1
 ## Сам встаёт на землю под собой, если она не дальше этого (0 — не искать)
 @export var floor_snap_distance: float = 200.0
+## Если правая граница больше левой, самокат разворачивается внутри своего участка.
+@export var patrol_min_x: float = 0.0
+@export var patrol_max_x: float = 0.0
 
 @export_group("Анимация")
 ## Радиус колёс, пикселей: по нему колёса крутятся точно под скорость
@@ -84,6 +87,11 @@ func move(delta: float) -> void:
 		FloorSnap.snap(self, $CollisionShape2D.shape.size.y / 2.0, floor_snap_distance)
 
 	position.x += direction * speed * delta
+	if patrol_max_x > patrol_min_x and ((direction < 0 and position.x <= patrol_min_x)
+			or (direction > 0 and position.x >= patrol_max_x)):
+		position.x = clampf(position.x, patrol_min_x, patrol_max_x)
+		turn_around()
+		return
 
 	# Лучи обновляем сразу: после разворота они смотрят в другую сторону
 	wall_ray.force_raycast_update()

@@ -18,7 +18,6 @@ const TITLE: String = "Выбор уровня"
 @onready var carousel: Carousel = %Carousel
 @onready var _dots: PageDots = %Dots
 @onready var _play_button: GameButton = %PlayButton
-@onready var _restart_button: GameButton = %RestartChapterButton
 @onready var _prev_button: IconButton = %PrevButton
 @onready var _next_button: IconButton = %NextButton
 @onready var _margin: MarginContainer = $Margin
@@ -29,7 +28,6 @@ func _ready() -> void:
 	for side: StringName in [&"margin_left", &"margin_top", &"margin_right", &"margin_bottom"]:
 		_margin.add_theme_constant_override(side, UiTokens.SPACE_4)
 	_layout.add_theme_constant_override(&"separation", UiTokens.SPACE_2)
-	$Margin/Layout/Actions.add_theme_constant_override(&"separation", UiTokens.SPACE_2)
 	if OS.is_debug_build() and not InputMap.has_action(DEBUG_UNLOCK_ACTION):
 		# Действие создаём здесь, а не в project.godot, чтобы его не было в релизе
 		InputMap.add_action(DEBUG_UNLOCK_ACTION)
@@ -40,7 +38,6 @@ func _ready() -> void:
 	carousel.current_changed.connect(_update_controls.unbind(1))
 	carousel.item_activated.connect(_on_item_activated)
 	_play_button.pressed.connect(_play_current)
-	_restart_button.pressed.connect(_restart_chapter)
 	_prev_button.pressed.connect(func() -> void: carousel.select(carousel.current - 1))
 	_next_button.pressed.connect(func() -> void: carousel.select(carousel.current + 1))
 	_make_cards()
@@ -75,11 +72,8 @@ func _make_cards() -> void:
 	header.title = TITLE + (" · отладка: всё открыто" if Levels.debug_unlock_all else "")
 
 
-## Сначала активное прохождение, иначе первый открытый непройденный уровень.
+## Первый открытый непройденный уровень.
 func _start_index() -> int:
-	var chapter: int = Levels.find(Levels.CHAPTER_ONE)
-	if chapter >= 0 and is_playable(chapter) and GameState.has_saved_checkpoint(Levels.CHAPTER_ONE):
-		return chapter
 	for i: int in Levels.LIST.size():
 		if Levels.LIST[i]["kind"] in ["story", "main"] and is_playable(i) and not Levels.is_completed(i):
 			return i
@@ -183,9 +177,6 @@ func _update_controls() -> void:
 	_prev_button.disabled = index <= 0
 	_next_button.disabled = index >= carousel.item_count() - 1
 	_play_button.disabled = not is_playable(index)
-	var can_resume: bool = not _play_button.disabled and GameState.has_saved_checkpoint(Levels.LIST[index]["path"])
-	_play_button.text = "Продолжить" if can_resume else "Играть"
-	_restart_button.visible = can_resume
 
 
 func _on_item_activated(index: int) -> void:
@@ -201,8 +192,3 @@ func _play_current() -> void:
 		return
 	GameState.reset_game()
 	GameState.go_to_scene(Levels.LIST[index]["path"])
-
-
-func _restart_chapter() -> void:
-	if _restart_button.visible:
-		GameState.start_from_beginning(Levels.CHAPTER_ONE)
