@@ -30,28 +30,31 @@ func run() -> void:
 	state = root.get_node("GameState")
 	router = root.get_node("UiRouter")
 	store = root.get_node("SaveStore")
-	await restart_from_stop()
+	await start_ignores_old_stop()
 	await chapter(true, true)
 	await chapter(false, false)
 	user_dir.cleanup()
 	quit(int(failures > 0))
 
 
-func restart_from_stop() -> void:
+func start_ignores_old_stop() -> void:
 	await load_chapter()
 	var stop: int = level.Place.STOP
 	var room: int = level.Place.ROOM
-	store.data[SAVE_KEY] = {"place": stop, "keys": true, "token": true, "time": 42.0}
-	store.save()
+	var legacy: FileAccess = FileAccess.open(store.save_path, FileAccess.WRITE)
+	legacy.store_string(JSON.stringify({"version": 3, SAVE_KEY: {"place": stop, "keys": true, "token": true}}))
+	legacy.close()
+	store.reload()
 	state.go_to_scene(SELECT)
 	await wait_for_scene(SELECT)
-	var resume: Button = current_scene.get_node("%PlayButton")
-	var restart: Button = current_scene.get_node("%RestartChapterButton")
-	check(resume.text == "Продолжить" and restart.visible, "в выборе главы видны «Продолжить» и «С начала»")
-	resume.pressed.emit()
+	var play: Button = current_scene.get_node("%PlayButton")
+	check(play.text == "Играть", "в выборе главы осталась кнопка «Играть»")
+	play.pressed.emit()
 	await wait_for_scene(ONE)
 	level = current_scene
-	check(level.place == level.Place.STOP and state.level_tokens == 1, "«Продолжить» загружает сохранённую остановку")
+	check(level.place == room and state.level_tokens == 0 and not store.data.has(SAVE_KEY),
+		"старая точка у остановки не мешает началу в комнате")
+	level._set_place(stop, 90)
 	var pause_layer: CanvasLayer = level.get_node("PauseScreen")
 	state.pause_game()
 	for i: int in 26:
@@ -68,13 +71,6 @@ func restart_from_stop() -> void:
 	store.reload()
 	check(level.place == level.Place.ROOM and state.level_tokens == 0 and not store.data.has(SAVE_KEY),
 		"«С начала» из паузы возвращает в комнату и убирает только текущий чекпоинт")
-	store.data[SAVE_KEY] = {"place": level.Place.STOP, "time": 24.0}
-	store.save()
-	state.go_to_scene(SELECT)
-	await wait_for_scene(SELECT)
-	current_scene.get_node("%RestartChapterButton").pressed.emit()
-	await wait_for_scene(ONE)
-	check(current_scene.place == room, "«С начала» из выбора главы возвращает в комнату")
 
 
 func load_chapter() -> void:
@@ -284,10 +280,11 @@ func chapter(with_keys: bool, extra_checks: bool) -> void:
 		await shot("05_cafe")
 	await use_at(339)
 	if extra_checks:
-		store.reload()
-		await load_chapter()
-		check(level.place == level.Place.CAFE and level.keys_taken and state.level_tokens == 7,
-			"чекпоинт в кофейне сохраняет ключи, жетоны ответвлений и жетон со стойки")
+		var wallet: int = root.get_node("Progress").wallet_tokens
+		var token_chip: Control = level.get_node("HUD").get_node("%Tokens")
+		check(token_chip.target == wallet + 7, "HUD складывает кошелёк и жетоны текущего уровня")
+		check(level.place == level.Place.CAFE and level.keys_taken and state.level_tokens == 7
+			and not store.data.has(SAVE_KEY), "жетоны и ключи хранятся в текущем прохождении")
 	await use_at(570)
 	await use_at(223)
 	check(level.snow == 3, "мальчишка даёт три снежка")
@@ -340,6 +337,11 @@ func chapter(with_keys: bool, extra_checks: bool) -> void:
 		if extra_checks:
 			await shot("08_reflection")
 	await wait_for_scene(TWO)
+	var sequel: Node = current_scene
+	check(sequel.place == sequel.Place.BUS and sequel.ride == sequel.Ride.SEAT,
+		"вторая глава начинается на том же месте в салоне")
+	sequel._act.pressed.emit()
+	await frames(5)
 	var arrived: CharacterBody2D = current_scene.get_node("Player")
 	var start: float = arrived.position.x
 	Input.action_press(&"move_right")

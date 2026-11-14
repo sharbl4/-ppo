@@ -125,7 +125,7 @@ func _make_sheet() -> Sheet:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", UiTokens.SPACE_2)
 	sheet.body.add_child(row)
-	var restart_text: String = "С начала" if GameState.current_level_path == Levels.CHAPTER_ONE else "Заново"
+	var restart_text: String = "С начала" if GameState.current_level_path in [Levels.CHAPTER_ONE, Levels.CHAPTER_TWO] else "Заново"
 	_add_button(row, "RestartButton", restart_text, &"rotate-ccw",
 			GameButton.Variant.SECONDARY).pressed.connect(GameState.restart_level)
 	_add_button(row, "SettingsButton", "Настройки", &"settings",

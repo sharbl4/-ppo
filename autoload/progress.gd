@@ -29,6 +29,7 @@ var wallet_tokens: int = 0:
 			return
 		wallet_tokens = value
 		wallet_changed.emit(value)
+var _held_tokens: int = 0
 ## Рекорды уровней: путь сцены уровня -> {"time": секунды, "score": очки}
 var records: Dictionary = {}
 var _completed_levels: Dictionary = {}
@@ -49,6 +50,21 @@ func _ready() -> void:
 ## Положить жетоны в кошелёк (на диск не пишет — для этого SaveStore.save())
 func add_to_wallet(amount: int) -> void:
 	wallet_tokens += amount
+
+
+## Временная потеря внутри сцены. При сохранении жетон остаётся у игрока.
+func hold_token() -> bool:
+	if wallet_tokens <= 0:
+		return false
+	_held_tokens += 1
+	wallet_tokens -= 1
+	return true
+
+
+func return_held_token() -> void:
+	if _held_tokens > 0:
+		_held_tokens -= 1
+		wallet_tokens += 1
 
 
 ## Записать рекорд уровня, если он лучше. Время и счёт — по отдельности.
@@ -144,9 +160,9 @@ func reset_hints() -> void:
 ## Сбросить прогресс: рекорды, кошелёк, покупки (скин — снова «Студент») и выполненные
 ## подсказки. Настройки остаются
 func reset() -> void:
-	SaveStore.data.erase(Levels.CHAPTER_ONE_CHECKPOINT)
 	records = {}
 	_completed_levels = {}
+	_held_tokens = 0
 	wallet_tokens = 0
 	purchases = {}
 	equipped_skin = ShopCatalog.DEFAULT_SKIN
@@ -157,7 +173,7 @@ func reset() -> void:
 
 ## Читаем прогресс из файла. Чего нет или что испорчено — пусто
 func _on_save_loaded() -> void:
-	wallet_tokens = _read_count(SaveStore.data.get(WALLET_KEY, 0))
+	wallet_tokens = maxi(0, _read_count(SaveStore.data.get(WALLET_KEY, 0)) - _held_tokens)
 	records = _read_records(SaveStore.get_dictionary(RECORDS_KEY))
 	_completed_levels = _read_flags(SaveStore.get_dictionary(COMPLETED_LEVELS_KEY), false)
 	purchases = _read_flags(SaveStore.get_dictionary(PURCHASES_KEY), false)
@@ -169,7 +185,7 @@ func _on_save_loaded() -> void:
 
 
 func _on_save_saving() -> void:
-	SaveStore.data[WALLET_KEY] = wallet_tokens
+	SaveStore.data[WALLET_KEY] = wallet_tokens + _held_tokens
 	SaveStore.data[RECORDS_KEY] = records
 	SaveStore.data[COMPLETED_LEVELS_KEY] = _completed_levels
 	SaveStore.data[PURCHASES_KEY] = purchases

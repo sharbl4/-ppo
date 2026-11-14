@@ -526,6 +526,9 @@ func _key(x: float, y: float, broken: bool) -> void:
 
 
 func _bus_stop() -> void:
+	sprite(CINEMA, 15, 250, 0.64)
+	sprite(ROCKET, 28, 256, 0.62)
+	sign_text("КОСМОС", Rect2(112, 193, 87, 15), 11, Color("8fc2df"))
 	box(0, 261, 900, 22, Color("63747e"))
 	box(0, 280, 900, 4, ICE)
 	for i: int in 22:
@@ -616,4 +619,4 @@ func draw_bus(turned: bool, reflected: bool, t: float) -> void:
 		var hero_rect: Rect2 = Rect2(325 if turned else 275, 233, -50 if turned else 50, 50)
 		draw_texture_rect_region(HERO, hero_rect, frame)
 	box(479, 235, 83, 20, Color("29373e"))
-	sign_text("Маршрут 73", Rect2(479, 235, 83, 20), 11, GOLD)
+	sign_text("73 · Стрельникова", Rect2(479, 235, 83, 20), 8, GOLD)

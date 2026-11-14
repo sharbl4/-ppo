@@ -35,6 +35,9 @@ const VIBRATION_MS: int = 200
 ## Действия движения: на паузе их надо отпустить, иначе движение залипнет
 const MOVE_ACTIONS: Array[StringName] = [&"move_left", &"move_right", &"jump"]
 
+## Можно ставить паузу, пока игрок управляет героем, даже без таймера.
+var _playable_without_timer: bool = false
+
 ## Жизни на текущем уровне
 var lives: int = MAX_LIVES
 ## Счёт за всю игру (с начала — reset_game)
@@ -133,6 +136,7 @@ func finish_level(level_path: String) -> void:
 
 ## Таймер с нуля: новый запуск уровня или «Заново» (сцена уровня загружается снова)
 func start_timer() -> void:
+	_playable_without_timer = false
 	level_time = 0.0
 	_debug_tuned = false
 	timer_running = true
@@ -142,7 +146,15 @@ func start_timer() -> void:
 ## Ушли с уровня (в меню и т.п.) — таймер больше не идёт
 func stop_timer() -> void:
 	timer_running = false
+	_playable_without_timer = false
 	Settings.set_game_active(false)
+
+
+## Пройденный сюжетный уровень может оставить героя в доступной для прогулки сцене.
+func enter_untimed_play() -> void:
+	timer_running = false
+	_playable_without_timer = true
+	Settings.set_game_active(true)
 
 
 ## Время в виде мм:сс.д (десятые секунды)
@@ -189,10 +201,10 @@ func lose_life() -> void:
 		game_over.emit()
 
 
-## Можно ли сейчас поставить паузу: идёт уровень (таймер запущен), жизни есть
+## Можно ли сейчас поставить паузу: игрок ещё на уровне, жизни есть
 ## и игра не стоит. На экранах проигрыша и победы, в меню — нельзя
 func can_pause() -> bool:
-	return timer_running and lives > 0 and not get_tree().paused
+	return (timer_running or _playable_without_timer) and lives > 0 and not get_tree().paused
 
 
 ## Пауза: игра и таймер стоят, кнопки отпускаются
@@ -218,7 +230,6 @@ func resume_game() -> void:
 
 ## Перезапустить текущий уровень (после проигрыша или с паузы)
 func restart_level() -> void:
-	_discard_saved_checkpoint(current_level_path)
 	get_tree().paused = false
 	paused_by_player = false
 	# Жетоны появятся снова, поэтому счёт откатываем
@@ -233,22 +244,6 @@ func restart_level() -> void:
 	UiRouter.reload()
 
 
-## Сюжетная глава может хранить точку продолжения между запусками.
-func has_saved_checkpoint(path: String) -> bool:
-	return path == Levels.CHAPTER_ONE and not SaveStore.get_dictionary(Levels.CHAPTER_ONE_CHECKPOINT).is_empty()
-
-
-func start_from_beginning(path: String) -> void:
-	_discard_saved_checkpoint(path)
-	reset_game()
-	go_to_scene(path)
-
-
-func _discard_saved_checkpoint(path: String) -> void:
-	if path == Levels.CHAPTER_ONE and SaveStore.data.erase(Levels.CHAPTER_ONE_CHECKPOINT):
-		SaveStore.save()
-
-
 ## Перейти на уровень дальше по игре (с экрана итогов). Отладочная скорость
 ## (game_speed, бег) держится, как при «Заново», — в отличие от go_to_scene
 func change_level(path: String) -> void:
@@ -260,7 +255,6 @@ func change_level(path: String) -> void:
 ## «Заново» с экрана итогов: пройденный уровень ещё раз. Счёт и общее время
 ## откатываются к началу уровня, жетоны остаются в кошельке, рекорды — на месте
 func replay_last_level() -> void:
-	_discard_saved_checkpoint(last_level_path)
 	score -= last_level_score
 	level_start_score = score
 	score_changed.emit(score)
