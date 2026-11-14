@@ -12,14 +12,14 @@ script = ExtResource("1_token")
 shape = SubResource("CircleShape2D_token")
 
 [node name="Coin" type="Polygon2D" parent="."]
-color = Color(1, 0.82, 0.1, 1)
+color = Color(0.827450980392157, 0.650980392156863, 0.290196078431373, 1)
 polygon = PackedVector2Array(12, 0, 10.392, 6, 6, 10.392, 0, 12, -6, 10.392, -10.392, 6, -12, 0, -10.392, -6, -6, -10.392, 0, -12, 6, -10.392, 10.392, -6)
 
 [node name="Inner" type="Polygon2D" parent="Coin"]
-color = Color(0.85, 0.6, 0.05, 1)
+color = Color(0.827450980392157, 0.650980392156863, 0.290196078431373, 1)
 polygon = PackedVector2Array(8, 0, 6.928, 4, 4, 6.928, 0, 8, -4, 6.928, -6.928, 4, -8, 0, -6.928, -4, -4, -6.928, 0, -8, 4, -6.928, 6.928, -4)
 
 [node name="Letter" type="Line2D" parent="Coin"]
 points = PackedVector2Array(-4, 4, -4, -4, 0, 1, 4, -4, 4, 4)
 width = 2.0
-default_color = Color(0.6, 0.1, 0.1, 1)
+default_color = Color(0.462745098039216, 0.137254901960784, 0.16078431372549, 1)

@@ -29,7 +29,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/margin_left = 8
-theme_override_constants/margin_top = 8
+theme_override_constants/margin_top = 4
 theme_override_constants/margin_right = 8
 theme_override_constants/margin_bottom = 8
 script = ExtResource("safe_area_margin")
@@ -43,91 +43,142 @@ unique_name_in_owner = true
 layout_mode = 2
 title = "Редактор уровня"
 
-[node name="Toolbar" type="HFlowContainer" parent="Margin/Layout"]
+[node name="ToolStatus" type="Label" parent="Margin/Layout/Header/Slot"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/h_separation = 4
-theme_override_constants/v_separation = 4
+theme_type_variation = &"LabelCaption"
 
-[node name="WorkArea" type="HSplitContainer" parent="Margin/Layout"]
+[node name="Canvas" parent="Margin/Layout" instance=ExtResource("5_canvas")]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
-split_offset = -190
-collapsed = false
 
-[node name="CanvasFrame" type="PanelContainer" parent="Margin/Layout/WorkArea"]
+[node name="DockSlot" type="Control" parent="Margin/Layout"]
+unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
+clip_contents = true
+mouse_filter = 2
+
+[node name="Drawer" type="PanelContainer" parent="Margin/Layout/DockSlot"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+grow_horizontal = 2
 theme_type_variation = &"PanelCard"
 
-[node name="Canvas" parent="Margin/Layout/WorkArea/CanvasFrame" instance=ExtResource("5_canvas")]
+[node name="Pages" type="Control" parent="Margin/Layout/DockSlot/Drawer"]
 unique_name_in_owner = true
 layout_mode = 2
+mouse_filter = 2
 
-[node name="SideScroll" type="ScrollContainer" parent="Margin/Layout/WorkArea"]
-custom_minimum_size = Vector2(184, 0)
+[node name="Palette" type="VBoxContainer" parent="Margin/Layout/DockSlot/Drawer/Pages"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 4
+
+[node name="CategoriesScroll" type="ScrollContainer" parent="Margin/Layout/DockSlot/Drawer/Pages/Palette"]
 layout_mode = 2
-size_flags_horizontal = 1
-size_flags_vertical = 3
+follow_focus = true
+horizontal_scroll_mode = 1
+vertical_scroll_mode = 0
 
-[node name="Side" type="VBoxContainer" parent="Margin/Layout/WorkArea/SideScroll"]
+[node name="Categories" type="HBoxContainer" parent="Margin/Layout/DockSlot/Drawer/Pages/Palette/CategoriesScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="ChoicesScroll" type="ScrollContainer" parent="Margin/Layout/DockSlot/Drawer/Pages/Palette"]
+unique_name_in_owner = true
+layout_mode = 2
+follow_focus = true
+horizontal_scroll_mode = 1
+vertical_scroll_mode = 0
+
+[node name="Choices" type="HBoxContainer" parent="Margin/Layout/DockSlot/Drawer/Pages/Palette/ChoicesScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Tools" type="ScrollContainer" parent="Margin/Layout/DockSlot/Drawer/Pages"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+follow_focus = true
+horizontal_scroll_mode = 0
+
+[node name="Toolbar" type="GridContainer" parent="Margin/Layout/DockSlot/Drawer/Pages/Tools"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+columns = 5
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 4
+
+[node name="Properties" type="ScrollContainer" parent="Margin/Layout/DockSlot/Drawer/Pages"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+follow_focus = true
+horizontal_scroll_mode = 0
+
+[node name="PropertyList" type="VBoxContainer" parent="Margin/Layout/DockSlot/Drawer/Pages/Properties"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
-[node name="Status" type="Label" parent="Margin/Layout/WorkArea/SideScroll/Side"]
+[node name="Overview" type="HBoxContainer" parent="Margin/Layout/DockSlot/Drawer/Pages"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 12
+
+[node name="Minimap" type="Control" parent="Margin/Layout/DockSlot/Drawer/Pages/Overview"]
+unique_name_in_owner = true
+clip_contents = true
+layout_mode = 2
+size_flags_horizontal = 3
+script = ExtResource("6_minimap")
+
+[node name="IssuesScroll" type="ScrollContainer" parent="Margin/Layout/DockSlot/Drawer/Pages/Overview"]
+layout_mode = 2
+size_flags_horizontal = 3
+horizontal_scroll_mode = 0
+
+[node name="Issues" type="VBoxContainer" parent="Margin/Layout/DockSlot/Drawer/Pages/Overview/IssuesScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Status" type="Label" parent="Margin/Layout/DockSlot/Drawer/Pages/Overview/IssuesScroll/Issues"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"LabelBold"
 text = "Проверка уровня"
 autowrap_mode = 3
 
-[node name="IssueList" type="VBoxContainer" parent="Margin/Layout/WorkArea/SideScroll/Side"]
+[node name="IssueList" type="VBoxContainer" parent="Margin/Layout/DockSlot/Drawer/Pages/Overview/IssuesScroll/Issues"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="Minimap" type="Control" parent="Margin/Layout/WorkArea/SideScroll/Side"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(128, 72)
-layout_mode = 2
-script = ExtResource("6_minimap")
-
-[node name="PropertiesTitle" type="Label" parent="Margin/Layout/WorkArea/SideScroll/Side"]
-layout_mode = 2
-theme_type_variation = &"LabelSubtitle"
-text = "Свойства"
-
-[node name="PropertyList" type="VBoxContainer" parent="Margin/Layout/WorkArea/SideScroll/Side"]
+[node name="DockBar" type="HBoxContainer" parent="Margin/Layout"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="Palette" type="VBoxContainer" parent="Margin/Layout"]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="CategoriesScroll" type="ScrollContainer" parent="Margin/Layout/Palette"]
-layout_mode = 2
-horizontal_scroll_mode = 1
-vertical_scroll_mode = 0
-
-[node name="Categories" type="HBoxContainer" parent="Margin/Layout/Palette/CategoriesScroll"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="ChoicesScroll" type="ScrollContainer" parent="Margin/Layout/Palette"]
-custom_minimum_size = Vector2(0, 48)
-layout_mode = 2
-horizontal_scroll_mode = 0
-vertical_scroll_mode = 1
-
-[node name="Choices" type="HFlowContainer" parent="Margin/Layout/Palette/ChoicesScroll"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/h_separation = 4
-theme_override_constants/v_separation = 4
+theme_override_constants/separation = 8
 
 [node name="AutoSaveTimer" type="Timer" parent="."]
 unique_name_in_owner = true

@@ -17,35 +17,36 @@ extends SceneTree
 
 const OUT_ROOT: String = "res://assets/sprites/characters/hero/"
 const SIZE: int = 32
+const T = preload("res://ui/design/tokens.gd")
 
 # Палитра
-const OUTLINE: Color = Color("1b1f2a")
-const POMPOM: Color = Color("eeeeee")
-const CAP: Color = Color("2f6fd6")
-const CAP_SHADE: Color = Color("1f4f9e")
-const CAP_RIM: Color = Color("4a8af0")
-const HAIR: Color = Color("5a3a22")
-const SKIN: Color = Color("f2c49b")
-const SKIN_SHADE: Color = Color("d79c74")
-const PACK: Color = Color("3b4a5c")
-const PACK_POCKET: Color = Color("2b3644")
-const JACKET: Color = Color("e8762c")
-const JACKET_LIGHT: Color = Color("f59a52")
-const JACKET_SHADE: Color = Color("c9601f")
-const JACKET_DARK: Color = Color("b8551a")
-const ZIPPER: Color = Color("8a3e12")
+const OUTLINE: Color = T.NIGHT_GRAPHITE
+const POMPOM: Color = T.SNOW_SILVER
+const CAP: Color = T.IRTYSH_BLUE
+const CAP_SHADE: Color = T.BLUE_DARK
+const CAP_RIM: Color = Color("65a0b8")
+const HAIR: Color = T.GRAPHITE_LIGHT
+const SKIN: Color = T.GOLD_LIGHT
+const SKIN_SHADE: Color = T.GOLD_DARK
+const PACK: Color = T.GRAPHITE_LIGHT
+const PACK_POCKET: Color = T.GRAPHITE_DARK
+const JACKET: Color = T.FORTRESS_RED
+const JACKET_LIGHT: Color = Color("d96c6c")
+const JACKET_SHADE: Color = T.RED_DARK
+const JACKET_DARK: Color = T.RED_DARK
+const ZIPPER: Color = T.SNOW_SILVER
 # Рукава темнее куртки, чтобы рука читалась на её фоне
-const SLEEVE: Color = Color("9a4a14")
-const FAR_SLEEVE: Color = Color("7d3a0f")
-const JEANS_BACK: Color = Color("2b4570")
-const JEANS_FRONT: Color = Color("3a5a8c")
-const SHOE_BACK: Color = Color("e6e6e6")
-const SHOE_FRONT: Color = Color("ffffff")
-const SHOE_STRIPE: Color = Color("2f6fd6")
-const SOLE: Color = Color("9a9a9a")
-const WHITE: Color = Color("ffffff")
-const SCARF: Color = Color("c8323a")
-const SCARF_STRIPE: Color = Color("f2f2f2")
+const SLEEVE: Color = T.RED_DARK
+const FAR_SLEEVE: Color = Color("5a2026")
+const JEANS_BACK: Color = T.BLUE_DARK
+const JEANS_FRONT: Color = T.IRTYSH_BLUE
+const SHOE_BACK: Color = T.DISABLED
+const SHOE_FRONT: Color = T.SNOW_SILVER
+const SHOE_STRIPE: Color = T.IRTYSH_BLUE
+const SOLE: Color = T.GRAPHITE_LIGHT
+const WHITE: Color = T.SNOW_SILVER
+const SCARF: Color = T.FORTRESS_RED
+const SCARF_STRIPE: Color = T.SNOW_SILVER
 
 # Шапка с помпоном (студент) и кепка с козырьком (вместо шапки)
 const BEANIE: Array = [
@@ -75,32 +76,32 @@ const SCARF_RECTS: Array = [
 # Скины: папка -> перекраска и детали. student — как нарисовано выше
 const SKINS: Dictionary = {
 	"student": {},
-	# Красный пуховик, чёрная шапка
+	# Красный пуховик, графитовая шапка
 	"snegir": {"colors": {
-		JACKET: Color("d23a2f"), JACKET_LIGHT: Color("ea5a4b"), JACKET_SHADE: Color("b02a22"),
-		JACKET_DARK: Color("9a241c"), ZIPPER: Color("5e140f"), SLEEVE: Color("8a1f18"),
-		FAR_SLEEVE: Color("6e1813"), CAP: Color("2a2c33"), CAP_SHADE: Color("1a1b20"),
-		CAP_RIM: Color("41444d"), POMPOM: Color("41444d"),
+		JACKET: T.FORTRESS_RED, JACKET_LIGHT: JACKET_LIGHT, JACKET_SHADE: T.RED_DARK,
+		JACKET_DARK: T.RED_DARK, ZIPPER: T.SNOW_SILVER, SLEEVE: T.RED_DARK,
+		FAR_SLEEVE: FAR_SLEEVE, CAP: T.NIGHT_GRAPHITE, CAP_SHADE: T.GRAPHITE_DARK,
+		CAP_RIM: T.GRAPHITE_LIGHT, POMPOM: T.GRAPHITE_LIGHT,
 	}},
-	# Чёрный пуховик, зелёная шапка
+	# Графитовый пуховик, золотая шапка
 	"partizan": {"colors": {
-		JACKET: Color("2c2f36"), JACKET_LIGHT: Color("40444d"), JACKET_SHADE: Color("1f2126"),
-		JACKET_DARK: Color("18191d"), ZIPPER: Color("5a5e66"), SLEEVE: Color("23252b"),
-		FAR_SLEEVE: Color("1a1b1f"), CAP: Color("3f8f3a"), CAP_SHADE: Color("2c6b28"),
-		CAP_RIM: Color("58ad52"), POMPOM: Color("58ad52"),
+		JACKET: T.NIGHT_GRAPHITE, JACKET_LIGHT: T.GRAPHITE_LIGHT, JACKET_SHADE: T.GRAPHITE_DARK,
+		JACKET_DARK: T.GRAPHITE_DARK, ZIPPER: T.SNOW_SILVER, SLEEVE: T.GRAPHITE_LIGHT,
+		FAR_SLEEVE: T.GRAPHITE_DARK, CAP: T.STEPPE_GOLD, CAP_SHADE: T.GOLD_DARK,
+		CAP_RIM: T.GOLD_LIGHT, POMPOM: T.GOLD_LIGHT,
 	}},
 	# Светлая «зимняя» куртка и шарф
 	"morzh": {"neck": SCARF_RECTS, "colors": {
-		JACKET: Color("dfe6ee"), JACKET_LIGHT: Color("f4f7fa"), JACKET_SHADE: Color("c3ccd8"),
-		JACKET_DARK: Color("aab4c2"), ZIPPER: Color("7d8898"), SLEEVE: Color("b5c0cf"),
-		FAR_SLEEVE: Color("9aa6b6"),
+		JACKET: T.SNOW_SILVER, JACKET_LIGHT: T.GOLD_LIGHT, JACKET_SHADE: T.DISABLED,
+		JACKET_DARK: T.BORDER, ZIPPER: T.GRAPHITE_LIGHT, SLEEVE: T.DISABLED,
+		FAR_SLEEVE: T.BORDER,
 	}},
-	# Спортивный костюм: тёмно-синий с белыми полосами (вместо швов пуховика), кепка
+	# Спортивный костюм: синий с серебряными полосами (вместо швов пуховика), кепка
 	"chetkiy": {"hat": BASEBALL_CAP, "colors": {
-		JACKET: Color("22336b"), JACKET_LIGHT: Color("2e4488"), JACKET_SHADE: WHITE,
-		JACKET_DARK: Color("1a2752"), ZIPPER: WHITE, SLEEVE: Color("1c2a5a"),
-		FAR_SLEEVE: Color("15204a"), JEANS_BACK: Color("1a2752"), JEANS_FRONT: Color("22336b"),
-		CAP: Color("22336b"), CAP_SHADE: Color("1a2752"), CAP_RIM: WHITE,
+		JACKET: T.BLUE_DARK, JACKET_LIGHT: T.IRTYSH_BLUE, JACKET_SHADE: T.SNOW_SILVER,
+		JACKET_DARK: T.GRAPHITE_DARK, ZIPPER: T.SNOW_SILVER, SLEEVE: T.BLUE_DARK,
+		FAR_SLEEVE: T.GRAPHITE_DARK, JEANS_BACK: T.BLUE_DARK, JEANS_FRONT: T.IRTYSH_BLUE,
+		CAP: T.BLUE_DARK, CAP_SHADE: T.GRAPHITE_DARK, CAP_RIM: T.SNOW_SILVER,
 	}},
 }
 

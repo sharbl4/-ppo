@@ -3,21 +3,21 @@
 [node name="StreetLamp" type="Node2D"]
 
 [node name="Base" type="Polygon2D" parent="."]
-color = Color(0.16, 0.18, 0.2, 1)
+color = Color(0.145098039215686, 0.164705882352941, 0.188235294117647, 1)
 polygon = PackedVector2Array(-3, 0, -3, -4, 3, -4, 3, 0)
 
 [node name="Pole" type="Polygon2D" parent="."]
-color = Color(0.2, 0.22, 0.25, 1)
+color = Color(0.145098039215686, 0.164705882352941, 0.188235294117647, 1)
 polygon = PackedVector2Array(-1, -4, -1, -60, 1, -60, 1, -4)
 
 [node name="Arm" type="Polygon2D" parent="."]
-color = Color(0.2, 0.22, 0.25, 1)
+color = Color(0.145098039215686, 0.164705882352941, 0.188235294117647, 1)
 polygon = PackedVector2Array(-1, -60, 2, -63, 8, -63, 8, -61, 3, -61, 1, -59)
 
 [node name="Lamp" type="Polygon2D" parent="."]
-color = Color(0.16, 0.18, 0.2, 1)
+color = Color(0.145098039215686, 0.164705882352941, 0.188235294117647, 1)
 polygon = PackedVector2Array(5, -61, 11, -61, 12, -58, 4, -58)
 
 [node name="Light" type="Polygon2D" parent="."]
-color = Color(1, 0.88, 0.5, 1)
+color = Color(0.827450980392157, 0.650980392156863, 0.290196078431373, 1)
 polygon = PackedVector2Array(5, -58, 11, -58, 10, -57, 6, -57)

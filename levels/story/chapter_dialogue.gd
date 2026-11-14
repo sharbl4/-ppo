@@ -1,0 +1,109 @@
+extends Overlay
+
+## Реплики идут по одной в общей теме и с обычной кнопкой проекта.
+signal finished
+const RUSSO: Font = preload("res://assets/fonts/RussoOne-Regular.ttf")
+
+var _lines: Array
+var _index: int = 0
+var _speaker: Label
+var _line: Label
+var _next: GameButton
+var _margin: MarginContainer
+
+
+func _init() -> void:
+	super()
+	close_on_backdrop = false
+	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_backdrop.color = Color(0.10, 0.14, 0.20, 0.25)
+	_margin = MarginContainer.new()
+	_margin.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_margin.offset_top = -122
+	_margin.offset_bottom = -10
+	add_child(_margin)
+	var panel: PanelContainer = PanelContainer.new()
+	panel.theme_type_variation = &"PanelDialog"
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_margin.add_child(panel)
+	var stack: VBoxContainer = VBoxContainer.new()
+	stack.add_theme_constant_override(&"separation", 4)
+	panel.add_child(stack)
+	_speaker = Label.new()
+	_speaker.theme_type_variation = &"LabelBold"
+	_speaker.add_theme_font_override(&"font", RUSSO)
+	_speaker.add_theme_color_override(&"font_color", UiTokens.PRIMARY_DARK)
+	stack.add_child(_speaker)
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override(&"separation", 12)
+	stack.add_child(row)
+	_line = Label.new()
+	_line.add_theme_font_override(&"font", RUSSO)
+	_line.add_theme_font_size_override(&"font_size", 15)
+	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_line)
+	_next = GameButton.new()
+	_next.name = "Next"
+	_next.text = "Дальше"
+	_next.size_preset = GameButton.Size.SMALL
+	_next.size_flags_vertical = Control.SIZE_SHRINK_END
+	_next.pressed.connect(advance)
+	row.add_child(_next)
+
+
+func play(host: Node, lines: Array) -> void:
+	_lines = lines
+	_show_line()
+	open(host)
+	SafeArea.watch(self, _fit)
+	GameState.game_paused.connect(_suspend)
+	GameState.game_resumed.connect(_restore)
+
+
+func _suspend() -> void:
+	if is_open:
+		hide()
+		remove_from_group(UiTokens.OVERLAY_GROUP)
+
+
+func _restore() -> void:
+	if is_open:
+		show()
+		add_to_group(UiTokens.OVERLAY_GROUP)
+		_next.grab_focus.call_deferred()
+
+
+func _fit() -> void:
+	var insets: Vector4 = SafeArea.viewport_insets(get_viewport())
+	_margin.offset_left = insets.x + 18
+	_margin.offset_right = -insets.z - 18
+	_margin.offset_bottom = -insets.w - 10
+	_margin.offset_top = _margin.offset_bottom - 112
+
+
+func focus_target() -> Control:
+	return _next
+
+
+func advance() -> void:
+	if not is_open or GameState.paused_by_player:
+		return
+	_index += 1
+	if _index >= _lines.size():
+		close(false)
+		finished.emit()
+	else:
+		_show_line()
+
+
+func _show_line() -> void:
+	_speaker.text = _lines[_index][0]
+	_line.text = _lines[_index][1]
+	_next.text = "Готово" if _index == _lines.size() - 1 else "Дальше"
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if is_open and event.is_action_pressed(&"ui_cancel") and top(get_tree()) == self:
+		GameState.pause_game()
+		get_viewport().set_input_as_handled()

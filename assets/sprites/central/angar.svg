@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="335" height="158" viewBox="0 0 335 158">
+<polygon fill="#313b45" points="1,158 1,86 9,62 22,39 46,20 77,8 119,3 194,5 239,16 280,41 313,69 334,92 334,158"/>
+<polygon fill="#a95c4b" points="1,158 1,86 9,62 22,39 46,20 77,8 119,3 164,5 206,17 232,43 250,76 254,158"/>
+<polygon fill="#75524a" points="254,158 250,76 232,43 206,17 164,5 194,5 239,16 280,41 313,69 334,92 334,158"/>
+<polyline points="12,42.38841915079665 12,156" fill="none" stroke="#805449" stroke-width="2"/>
+<polyline points="33,32.5 33,156" fill="none" stroke="#805449" stroke-width="2"/>
+<polyline points="54,24.008621971351555 54,156" fill="none" stroke="#805449" stroke-width="2"/>
+<polyline points="75,17.492958444838017 75,156" fill="none" stroke="#805449" stroke-width="2"/>
+<polyline points="96,13.397041122148202 96,156" fill="none" stroke="#805449" stroke-width="2"/>
+<polyline points="117,12 117,156" fill="none" stroke="#805449" stroke-width="2"/>
+<polyline points="138,13.397041122148202 138,156" fill="none" stroke="#805449" stroke-width="2"/>
+<polyline points="159,17.49295844483801 159,156" fill="none" stroke="#805449" stroke-width="2"/>
+<polyline points="180,24.00862197135155 180,156" fill="none" stroke="#805449" stroke-width="2"/>
+<polyline points="201,32.5 201,156" fill="none" stroke="#805449" stroke-width="2"/>
+<polyline points="222,42.388419150796636 222,156" fill="none" stroke="#805449" stroke-width="2"/>
+<path fill="#252a30" d="M77 158v-46.5a47.5 47.5 0 0 1 95 0v46.5z"/>
+<path fill="#28566c" d="M83 158v-47.5a41.5 41.5 0 0 1 83 0v47.5z"/>
+<path fill="#252a30" d="M83 113h83v43h-83z"/>
+<path fill="#28566c" d="M97 119h22v36h-22z"/>
+<path fill="#4b7382" d="M99 121h18v32h-18z"/>
+<path fill="#f3eee3" d="M108 119h1v36h-1z"/>
+<path fill="#f3eee3" d="M97 137.72h22v1h-22z"/>
+<path fill="#28566c" d="M130 119h22v36h-22z"/>
+<path fill="#4b7382" d="M132 121h18v32h-18z"/>
+<path fill="#f3eee3" d="M141 119h1v36h-1z"/>
+<path fill="#f3eee3" d="M130 137.72h22v1h-22z"/>
+<polygon fill="#657b87" points="46,106 179,106 190,118 37,118"/>
+<polyline points="40,115 76,81 175,81 188,115 40,115" fill="none" stroke="#252a30" stroke-width="4"/>
+<polyline points="43,113 76,82 110,114 142,82 182,114" fill="none" stroke="#b2c1c7" stroke-width="2"/>
+<path fill="#b2c1c7" d="M30 151h157v7h-157z"/>
+<path fill="#657b87" d="M65 146h112v6h-112z"/>
+<circle cx="94" cy="111" r="2" fill="#d3a64a"/>
+<circle cx="152" cy="111" r="2" fill="#d3a64a"/>
+</svg>

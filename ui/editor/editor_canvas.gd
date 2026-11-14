@@ -32,7 +32,13 @@ var _pinch_center: Vector2 = Vector2.ZERO
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_ALL
+	resized.connect(_on_resized)
 	queue_redraw()
+
+
+func _on_resized() -> void:
+	queue_redraw()
+	camera_changed.emit()
 
 
 ## Привязать модель и обновлять полотно после транзакции

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="116" height="118" viewBox="0 0 116 118">
+<path fill="#657b87" d="M3 107h110v11h-110z"/>
+<path fill="#b2c1c7" d="M11 100h94v8h-94z"/>
+<path fill="#f3eee3" d="M18 93h80v8h-80z"/>
+<circle cx="58" cy="53" r="47" fill="#252a30"/>
+<circle cx="55" cy="48" r="41" fill="#414950"/>
+<polygon fill="#657b87" points="21,30 38,13 61,9 84,17 94,31 67,24 41,25"/>
+<polygon fill="#806127" points="14,50 34,55 54,57 80,55 102,48 102,61 84,69 55,72 32,69 16,63"/>
+<polyline points="18,54 37,60 60,62 83,59 100,53" fill="none" stroke="#d3a64a" stroke-width="3"/>
+<path fill="#d3a64a" d="M26 56h6v8h-6z"/>
+<path fill="#d3a64a" d="M40 59h6v8h-6z"/>
+<path fill="#d3a64a" d="M54 56h6v8h-6z"/>
+<path fill="#d3a64a" d="M68 59h6v8h-6z"/>
+<path fill="#d3a64a" d="M82 56h6v8h-6z"/>
+<path fill="#d3a64a" d="M39 102h38v4h-38z"/>
+</svg>

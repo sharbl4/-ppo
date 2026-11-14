@@ -1,7 +1,7 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=4 format=3 uid="uid://b3fijs3ddmf4c"]
 
-[ext_resource type="Script" path="res://ui/menus/splash.gd" id="1_splash"]
-[ext_resource type="Theme" path="res://ui/theme/game_theme.tres" id="2_theme"]
+[ext_resource type="Script" uid="uid://dqcie0qrixk74" path="res://ui/menus/splash.gd" id="1_splash"]
+[ext_resource type="Theme" uid="uid://b64ofdvn1c28g" path="res://ui/theme/game_theme.tres" id="2_theme"]
 [ext_resource type="PackedScene" path="res://ui/components/menu_background.tscn" id="3_background"]
 
 [node name="Splash" type="Control"]
@@ -44,5 +44,6 @@ horizontal_alignment = 1
 [node name="Title" type="Label" parent="Center/Lines"]
 layout_mode = 2
 theme_type_variation = &"LabelDisplay"
-text = "Выбраться из Омска"
+theme_override_font_sizes/font_size = 28
+text = "Попытайся покинуть Омск"
 horizontal_alignment = 1

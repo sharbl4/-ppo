@@ -35,4 +35,4 @@ func _draw() -> void:
 		var on: bool = i == current
 		var diameter: float = UiTokens.PAGE_DOT_CURRENT if on else UiTokens.PAGE_DOT
 		draw_circle(Vector2(start + i * cell, size.y / 2.0), diameter / 2.0,
-				UiTokens.PRIMARY if on else UiTokens.BORDER, true, -1.0, true)
+				UiTokens.IRTYSH_BLUE if on else UiTokens.BORDER, true, -1.0, true)

@@ -5,7 +5,7 @@
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_finish"]
 size = Vector2(16, 48)
 
-[node name="Finish" type="Area2D"]
+[node name="Finish" type="Area2D" groups=["level_finish"]]
 script = ExtResource("1_finish")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
@@ -17,8 +17,8 @@ offset_top = -24.0
 offset_right = 2.0
 offset_bottom = 24.0
 mouse_filter = 2
-color = Color(0.75, 0.75, 0.78, 1)
+color = Color(0.619607843137255, 0.686274509803922, 0.72156862745098, 1)
 
 [node name="Flag" type="Polygon2D" parent="."]
-color = Color(0.85, 0.1, 0.15, 1)
+color = Color(0.72156862745098, 0.196078431372549, 0.196078431372549, 1)
 polygon = PackedVector2Array(2, -24, 18, -18, 2, -12)

@@ -190,12 +190,12 @@ position = Vector2(-6, -16)
 
 [node name="LeftWing" type="Polygon2D" parent="Body/Pose/Wings"]
 position = Vector2(-1, 0)
-color = Color(0.25, 0.45, 0.85, 1)
+color = Color(0.223529411764706, 0.482352941176471, 0.607843137254902, 1)
 polygon = PackedVector2Array(0, -2, -8, -5, -15, -3, -13, 1, -6, 3, 0, 3)
 
 [node name="RightWing" type="Polygon2D" parent="Body/Pose/Wings"]
 position = Vector2(1, 0)
-color = Color(0.25, 0.45, 0.85, 1)
+color = Color(0.223529411764706, 0.482352941176471, 0.607843137254902, 1)
 polygon = PackedVector2Array(0, -2, 8, -5, 15, -3, 13, 1, 6, 3, 0, 3)
 
 [node name="Sprite" type="AnimatedSprite2D" parent="Body/Pose"]
@@ -212,8 +212,8 @@ offset_top = -12.0
 offset_right = 8.0
 offset_bottom = 12.0
 mouse_filter = 2
-color = Color(1, 0.55, 0.1, 1)
+color = Color(0.827450980392157, 0.650980392156863, 0.290196078431373, 1)
 
 [node name="Face" type="Polygon2D" parent="Body/Pose/Placeholder"]
-color = Color(0.25, 0.15, 0.1, 1)
+color = Color(0.501960784313725, 0.380392156862745, 0.152941176470588, 1)
 polygon = PackedVector2Array(3, -7, 5, -7, 5, -5, 3, -5)

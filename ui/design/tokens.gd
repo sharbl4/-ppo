@@ -7,59 +7,60 @@ extends RefCounted
 ## в экранах и компонентах — никаких Color(…), #hex, длительностей и размеров шрифта
 ## мимо токенов (это проверяет tools/checks/check_ui.gd).
 ##
-## Контраст (WCAG 2.1, проверено расчётом; AA — не ниже 4.5:1, крупный текст — 3:1):
-## ink на primary 5.8, ink на primary_light 11.6, ink на белом 13.3, белый на
-## primary_dark 5.4, белый на danger 5.4, белый на overlay 6.3, muted на surface_alt 5.3,
-## ink на gold 7.4, ink на warning 6.3. Белый на primary — 2.3, поэтому белого текста
-## на зелёном нет: на обычных кнопках текст ink, на крупных GD-надписях — белый
-## с толстой обводкой primary_dark. Выключенное: 4.3 (WCAG не требует, но читается).
-
 # ---------- Цвета: основа ----------
 
-## Основной зелёный: кнопки, активные элементы, индикаторы
-const PRIMARY: Color = Color("34c26b")
-## Тёмно-зелёный: обводки, «тень» кнопок, нажатие, белый текст поверх него
-const PRIMARY_DARK: Color = Color("1e7a44")
-## Светло-зелёный: панели, карточки, подложки
-const PRIMARY_LIGHT: Color = Color("dff5e7")
-## Кнопка под пальцем — чуть темнее основного
-const PRIMARY_PRESSED: Color = Color("2db362")
-## Белый: поверхности, текст на тёмном
-const WHITE: Color = Color("ffffff")
-## Основной текст (тёмно-зелёный, почти чёрный)
-const INK: Color = Color("16352a")
-## Затемнение под шторками, диалогами и паузой (тёмно-зелёный 55%)
-const OVERLAY: Color = Color(0.043, 0.165, 0.11, 0.55)
-## Тот же тёмно-зелёный без прозрачности — фон экранов-«ночи», текст на нём белый
-const DEEP: Color = Color("0b2a1c")
+## Базовые цвета омской палитры
+const FORTRESS_RED: Color = Color("b83232")
+const SNOW_SILVER: Color = Color("e8edf0")
+const NIGHT_GRAPHITE: Color = Color("252a30")
+const IRTYSH_BLUE: Color = Color("397b9b")
+const STEPPE_GOLD: Color = Color("d3a64a")
+
+## Оттенки для состояний и контраста
+const RED_DARK: Color = Color("762329")
+const RED_LIGHT: Color = Color("f2dede")
+const RED_PRESSED: Color = Color("98282e")
+const GRAPHITE_LIGHT: Color = Color("414950")
+const GRAPHITE_DARK: Color = Color("191d22")
+const BLUE_DARK: Color = Color("28566c")
+const BLUE_LIGHT: Color = Color("d7e6ed")
+const GOLD_DARK: Color = Color("806127")
+const GOLD_LIGHT: Color = Color("f1e3c3")
+## Контрастные цвета деталей самоката
+const SCOOTER_YELLOW: Color = Color("ffe14a")
+const SCOOTER_PURPLE: Color = Color("7545a6")
+
+## Семантические алиасы для темы и компонентов
+const PRIMARY: Color = FORTRESS_RED
+const PRIMARY_DARK: Color = RED_DARK
+const PRIMARY_LIGHT: Color = RED_LIGHT
+const PRIMARY_PRESSED: Color = RED_PRESSED
+const WHITE: Color = SNOW_SILVER
+const INK: Color = NIGHT_GRAPHITE
+const OVERLAY: Color = Color(0.145, 0.165, 0.188, 0.62)
+const DEEP: Color = NIGHT_GRAPHITE
 
 # ---------- Цвета: роли ----------
 
-## Жетоны, рекорды, звёзды (заливка и иконки; текст поверх — ink)
-const GOLD: Color = Color("f5b700")
-## Обводка и «тень» золотого
-const GOLD_DARK: Color = Color("b8860b")
-## Жизни, удаление, ошибки (текст поверх — белый)
-const DANGER: Color = Color("c62f35")
-## Обводка и «тень» опасного
-const DANGER_DARK: Color = Color("8e1f24")
-## Опасная кнопка под пальцем (белый текст на ней — 6.8)
-const DANGER_PRESSED: Color = Color("ab2a30")
-## Предупреждение: бонус кончается, «скоро» (текст поверх — ink)
-const WARNING: Color = Color("f2a23a")
-## Выключенный элемент: заливка и текст
-const DISABLED: Color = Color("d3ded7")
-const DISABLED_TEXT: Color = Color("55695e")
-## Нейтральные серо-зелёные: вторая поверхность, рамки, приглушённый текст
-const SURFACE: Color = Color("ffffff")
-const SURFACE_ALT: Color = Color("eef6f1")
-const BORDER: Color = Color("b9d3c3")
-const TEXT_MUTED: Color = Color("4f6b5d")
+## Жетоны, рекорды и предупреждения (графитовый текст на золоте)
+const GOLD: Color = STEPPE_GOLD
+## Жизни, удаление и ошибки
+const DANGER: Color = FORTRESS_RED
+const DANGER_DARK: Color = RED_DARK
+const DANGER_PRESSED: Color = RED_PRESSED
+const WARNING: Color = STEPPE_GOLD
+## Выключенное состояние и нейтральные поверхности
+const DISABLED: Color = Color("cbd2d7")
+const DISABLED_TEXT: Color = Color("56616a")
+const SURFACE: Color = SNOW_SILVER
+const SURFACE_ALT: Color = Color("dce4e8")
+const BORDER: Color = Color("9eafb8")
+const TEXT_MUTED: Color = Color("52616b")
 ## Подсветка прозрачной кнопки под пальцем и в фокусе: primary с такой прозрачностью
-## (видна и на белом, и на primary_light)
+## (видна на снеговом фоне и светлом оттенке красного)
 const GHOST_TINT_ALPHA: float = 0.2
-## Оранжевый героя — акцент только в игре (не для текста интерфейса: ink на нём 4.5)
-const HERO_ACCENT: Color = Color("e8762c")
+## Золотой акцент героя и игровых наград
+const HERO_ACCENT: Color = STEPPE_GOLD
 
 # ---------- Типографика ----------
 
@@ -84,7 +85,7 @@ const FONT_BODY_SIZE: int = 16
 const FONT_CAPTION: int = 13
 ## Мелкий (сноски, отладка) — меньше не бывает
 const FONT_SMALL: int = 11
-## Логотип «Выбраться из Омска»
+## Логотип «Попытайся покинуть Омск»
 const FONT_LOGO: int = 44
 
 ## Обводка крупных GD-надписей (белый текст, обводка primary_dark), px
@@ -121,6 +122,9 @@ const FOCUS_GAP: int = 3
 ## Минимальная зона касания, логических px. Экран 360 px по высоте на телефоне
 ## 6–6.7" — 44 px ≈ 7–8 мм: близко к рекомендациям Apple (44 pt) и Material (48 dp ≈ 9 мм)
 const TOUCH_MIN: int = 44
+const TOUCH_MARGIN: int = 16
+const TOUCH_HEIGHT: int = 56
+const TOUCH_BACKDROP_EXTRA: int = 4
 ## Высота обычной кнопки и большой (главные действия)
 const BUTTON_HEIGHT: int = 44
 const BUTTON_HEIGHT_LARGE: int = 56
@@ -172,7 +176,7 @@ const TOAST_TIME: float = 2.0
 const BACKGROUND_SPEED_FAR: float = 6.0
 const BACKGROUND_SPEED_NEAR: float = 14.0
 const BACKGROUND_SPEED_CLOUDS: float = 4.0
-## Фон: дома — полупрозрачный зелёный (дальние бледнее), высота земли, px
+## Фон: дома — полупрозрачный красный (дальние бледнее), высота земли, px
 const BACKGROUND_FAR_ALPHA: float = 0.16
 const BACKGROUND_NEAR_ALPHA: float = 0.26
 const BACKGROUND_GROUND: int = 14
@@ -200,9 +204,9 @@ const BREATHE_PERIOD: float = 2.4
 const ROW_PULSE_SCALE: float = 1.015
 const ROW_BREATHE_PERIOD: float = 4.5
 ## Магазин: карточка товара и превью на ней, px
-const SHOP_CARD_WIDTH: int = 132
+const SHOP_CARD_WIDTH: int = 168
 const SHOP_CARD_HEIGHT: int = 188
-const SHOP_PREVIEW: int = 64
+const SHOP_PREVIEW: int = 44
 ## Превью героя «дышит»: насколько вытягивается на вдохе (доля роста) и прыгает при «Надеть», px
 const HERO_BREATHE: float = 0.04
 const HERO_JUMP: int = 18
@@ -234,6 +238,12 @@ const HUD_MARGIN: int = 8
 const HUD_APPEAR_SHIFT: int = 8
 const HUD_HEART_SIZE: int = 18
 const HUD_ICON_SIZE: int = 18
+const HUD_PROGRESS_TOP: int = 42
+const HUD_PROGRESS_WIDTH: int = 148
+const HUD_PROGRESS_HEIGHT: int = 8
+
+## Нижняя панель редактора в раскрытом виде.
+const EDITOR_DRAWER_HEIGHT: float = 140.0
 ## Сердечко «лопается»: раздувается до HEART_POP_SCALE и гаснет; вернулось — пружиной
 const HEART_POP_SCALE: float = 1.5
 ## Кольцо бонуса в последние BONUS_WARNING_SECONDS: пульс (насколько больше, раз в секунду)
@@ -244,9 +254,11 @@ const BONUS_PULSE_RATE: float = 3.0
 const PAUSE_BUTTON_SIZE: int = 32
 const PAUSE_BUTTON_HIT: int = 48
 ## Подсказка в HUD: верх плашки, px (под таймером)
-const HINT_TOP: int = 46
+const HINT_TOP: int = 74
+## Подсказка остаётся после выхода из зоны, чтобы игрок успел дочитать
+const HINT_EXIT_HOLD: float = 2.0
 ## Сенсорная кнопка в покое полупрозрачна (не закрывает героя), нажатая — целиком
-const TOUCH_IDLE_ALPHA: float = 0.7
+const TOUCH_IDLE_ALPHA: float = 0.9
 
 # ---------- Движение ----------
 

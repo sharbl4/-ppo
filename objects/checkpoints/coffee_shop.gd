@@ -5,9 +5,9 @@ extends Area2D
 ## Срабатывает один раз: проход назад мимо старой кофейни чекпоинт не меняет.
 
 ## Цвет окна, когда кофейня зажжена
-@export var lit_window_color: Color = Color(1.0, 0.85, 0.4, 1.0)
+@export var lit_window_color: Color = UiTokens.GOLD_LIGHT
 ## Цвет окна, пока кофейня тёмная
-@export var dark_window_color: Color = Color(0.2, 0.22, 0.3, 1.0)
+@export var dark_window_color: Color = UiTokens.BLUE_DARK
 ## Скорость, с которой поднимается пар
 @export var steam_speed: float = 3.0
 ## На сколько пикселей поднимается пар, пока тает
@@ -57,8 +57,8 @@ func _on_body_entered(body: Node2D) -> void:
 func _set_lit(lit: bool) -> void:
 	steam.visible = lit
 	if lit:
-		_sign_label.modulate = Color(1, 1, 1, 1)
+		_sign_label.modulate = UiTokens.WHITE
 		window.color = lit_window_color
 	else:
-		_sign_label.modulate = Color(0.5, 0.5, 0.5, 1)
+		_sign_label.modulate = UiTokens.WHITE
 		window.color = dark_window_color

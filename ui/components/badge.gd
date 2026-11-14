@@ -3,8 +3,8 @@ class_name Badge
 extends PanelContainer
 
 ## Значок-пилюля: «Новое», «Надето», «Скоро», «Рекорд», «−5». Тон — цвет роли:
-## PRIMARY (зелёный), GOLD (жетоны, рекорд), DANGER (красный, текст белый),
-## WARNING (скоро, кончается), NEUTRAL (серо-зелёный, второстепенное).
+## PRIMARY и DANGER (красный, светлый текст), GOLD (жетоны, рекорд),
+## WARNING (скоро, кончается), NEUTRAL (серебристый, второстепенное).
 ## Можно с иконкой слева (icon_name из assets/ui/icons).
 
 enum Tone { PRIMARY, GOLD, DANGER, WARNING, NEUTRAL }
@@ -61,7 +61,7 @@ func _restyle() -> void:
 	if _label == null:
 		return
 	theme_type_variation = TONE_STYLE[tone]
-	var on_dark: bool = tone == Tone.DANGER
+	var on_dark: bool = tone in [Tone.PRIMARY, Tone.DANGER]
 	_label.theme_type_variation = &"LabelBadgeOnDark" if on_dark else &"LabelBadge"
 	_label.text = text
 	# Иконки белые: на светлых тонах красим в ink, как текст

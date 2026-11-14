@@ -55,7 +55,7 @@ func _init() -> void:
 
 
 func _process(_delta: float) -> void:
-	if moving and not UiMotion.reduced():
+	if not Engine.is_editor_hint() and moving and not UiMotion.reduced():
 		queue_redraw()
 
 

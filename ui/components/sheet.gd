@@ -5,7 +5,7 @@ extends Overlay
 ## сверху, BOTTOM — выезжает снизу (мелкие панели). Наверху шторки — заголовок с крестиком,
 ## у внутреннего края — ручка. Содержимое кладут в body; длинное — прокручивается,
 ## шторка не выше max_share экрана. Что не должно уезжать при прокрутке (вкладки) —
-## в top_bar под заголовком.
+## в top_bar под заголовком или в bottom_bar под содержимым.
 ## Закрыть: крестик, касание по затемнению, Escape, «назад» телефона или смахнуть к её краю
 ## (сверху — вверх, снизу — вниз) за ручку или заголовок: дальше SHEET_DISMISS_SHARE высоты
 ## или быстрее SHEET_FLING_SPEED — закрывается, иначе плавно возвращается на место.
@@ -27,6 +27,8 @@ var title: String = "":
 var body: VBoxContainer
 ## Под заголовком, не прокручивается (вкладки); пустая — не видна
 var top_bar: VBoxContainer
+## Нижние действия остаются доступны при прокрутке формы.
+var bottom_bar: VBoxContainer
 ## Шторка не выше этой доли экрана
 var max_share: float = UiTokens.SHEET_MAX_HEIGHT:
 	set(value):
@@ -46,6 +48,7 @@ var _column: VBoxContainer
 var _header: HBoxContainer
 var _grip: VBoxContainer
 var _scroll: ScrollContainer
+var _body_inset: MarginContainer
 var _title_label: Label
 # На сколько px шторка сейчас сдвинута за свой край экрана (0 — открыта)
 var _drop: float = 0.0:
@@ -105,16 +108,31 @@ func _init() -> void:
 	# Пустая не занимает места (и отступа в столбике): видна, когда в неё что-то положили
 	top_bar.visible = false
 	top_bar.child_entered_tree.connect(func(_child: Node) -> void: top_bar.visible = true)
+	bottom_bar = VBoxContainer.new()
+	bottom_bar.name = "BottomBar"
+	bottom_bar.visible = false
+	bottom_bar.child_entered_tree.connect(func(_child: Node) -> void: bottom_bar.visible = true)
+	bottom_bar.minimum_size_changed.connect(_layout)
 
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.follow_focus = true
+	_scroll.get_v_scroll_bar().custom_minimum_size.x = UiTokens.SPACE_2
+	_body_inset = MarginContainer.new()
+	_body_inset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Рамки фокуса и масштаб кнопок остаются внутри области прокрутки.
+	_body_inset.add_theme_constant_override(&"margin_left", UiTokens.SPACE_4)
+	_body_inset.add_theme_constant_override(&"margin_right", UiTokens.SPACE_4)
+	_body_inset.add_theme_constant_override(&"margin_top", UiTokens.SPACE_1)
+	_body_inset.add_theme_constant_override(&"margin_bottom", UiTokens.SPACE_1)
+	_body_inset.minimum_size_changed.connect(_layout)
+	_scroll.add_child(_body_inset)
 	body = VBoxContainer.new()
 	body.name = "Body"
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override(&"separation", UiTokens.SPACE_3)
-	body.minimum_size_changed.connect(_layout)
-	_scroll.add_child(body)
+	_body_inset.add_child(body)
 	_arrange()
 	resized.connect(_layout)
 	SafeArea.watch(self, _layout)
@@ -130,7 +148,7 @@ func sheet_height() -> float:
 	var safe_height: float = maxf(size.y - insets.y - insets.w, 0.0)
 	if fixed_height:
 		return safe_height * max_share
-	var wanted: float = _panel.get_combined_minimum_size().y + body.get_combined_minimum_size().y
+	var wanted: float = _panel.get_combined_minimum_size().y + _body_inset.get_combined_minimum_size().y
 	return minf(wanted, safe_height * max_share)
 
 
@@ -139,9 +157,9 @@ func _arrange() -> void:
 	if _column == null:
 		return
 	_panel.theme_type_variation = &"PanelSheetTop" if edge == Edge.TOP else &"PanelSheet"
-	var order: Array[Control] = [_header, top_bar, _scroll, _grip]
+	var order: Array[Control] = [_header, top_bar, _scroll, bottom_bar, _grip]
 	if edge == Edge.BOTTOM:
-		order = [_grip, _header, top_bar, _scroll]
+		order = [_grip, _header, top_bar, _scroll, bottom_bar]
 	for i: int in order.size():
 		if order[i].get_parent() == null:
 			_column.add_child(order[i])
