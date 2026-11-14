@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="117" viewBox="0 0 900 117">
+<polygon points="0,39 163,27 446,21 706,27 900,33 900,117 0,117" fill="#a7b8c2"/>
+<polygon points="0,50 171,45 333,43 579,37 900,47 900,53 570,43 334,50 0,59" fill="#74858a"/>
+<polygon points="257,117 331,97 409,73 467,57 576,52 867,50 900,52 900,55 699,55 576,58 469,62 413,80 377,117" fill="#777c7d"/>
+<polyline points="264,117 339,97 411,73 469,57 584,52 736,52 900,51" fill="none" stroke="#464c51" stroke-width="2"/>
+<polyline points="375,117 417,82 474,62 585,56 742,55 900,55" fill="none" stroke="#494b50" stroke-width="2"/>
+<polyline points="307,117 371,95 412,77 433,65 495,59 563,57 660,57 900,59" fill="none" stroke="#646b6b" stroke-width="2"/>
+<polyline points="355,117 395,97 421,82 456,71 511,63 586,60 744,59 900,62" fill="none" stroke="#5a6266" stroke-width="2"/>
+<polyline points="289,112 391,110" fill="none" stroke="#737578" stroke-width="1"/>
+<polyline points="304,107 399,105" fill="none" stroke="#737578" stroke-width="1"/>
+<polyline points="319,102 407,100" fill="none" stroke="#737578" stroke-width="1"/>
+<polyline points="334,97 415,95" fill="none" stroke="#737578" stroke-width="1"/>
+<polyline points="349,92 423,90" fill="none" stroke="#737578" stroke-width="1"/>
+<polyline points="364,87 431,85" fill="none" stroke="#737578" stroke-width="1"/>
+<polyline points="379,82 439,80" fill="none" stroke="#737578" stroke-width="1"/>
+<polyline points="394,77 447,75" fill="none" stroke="#737578" stroke-width="1"/>
+<polyline points="409,72 455,70" fill="none" stroke="#737578" stroke-width="1"/>
+<polyline points="424,67 463,65" fill="none" stroke="#737578" stroke-width="1"/>
+<polyline points="0,9 255,21 433,15 610,18 900,10" fill="none" stroke="#64737d" stroke-width="1"/>
+<polyline points="0,1 267,17 597,18 713,14 900,20" fill="none" stroke="#758791" stroke-width="1"/>
+<rect x="587" y="12" width="4" height="42" fill="#6d7b82"/>
+<rect x="713" y="13" width="3" height="39" fill="#6a7d87"/>
+<rect x="860" y="18" width="4" height="35" fill="#72868d"/>
+</svg>

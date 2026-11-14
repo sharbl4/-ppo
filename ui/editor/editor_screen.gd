@@ -5,20 +5,28 @@ extends MenuScreen
 
 const BUTTON_SCENE: PackedScene = preload("res://ui/components/game_button.tscn")
 const TUTORIAL_SCRIPT: GDScript = preload("res://ui/editor/editor_tutorial.gd")
+const DOCK_TITLES: Array[String] = ["Палитра", "Инструменты", "Свойства", "Карта"]
+const MODE_TITLES: Array[String] = ["Строить", "Править", "Удалить"]
+const PALETTE_SCROLL_STEP: int = 120
 const CATEGORY_ORDER: Array[int] = [LevelCatalog.Category.START, LevelCatalog.Category.BONUS,
 		LevelCatalog.Category.ENEMY, LevelCatalog.Category.TRANSPORT,
 		LevelCatalog.Category.HAZARD, LevelCatalog.Category.DECOR, LevelCatalog.Category.HINT]
 
 @onready var header: ScreenHeader = %Header
-@onready var toolbar: HFlowContainer = %Toolbar
+@onready var toolbar: GridContainer = %Toolbar
 @onready var canvas: EditorCanvas = %Canvas
 @onready var status: Label = %Status
 @onready var issue_list: VBoxContainer = %IssueList
 @onready var property_list: VBoxContainer = %PropertyList
 @onready var minimap: EditorMinimap = %Minimap
 @onready var categories: HBoxContainer = %Categories
-@onready var choices: HFlowContainer = %Choices
+@onready var choices: HBoxContainer = %Choices
 @onready var auto_save_timer: Timer = %AutoSaveTimer
+@onready var _dock_slot: Control = %DockSlot
+@onready var _drawer: PanelContainer = %Drawer
+@onready var _pages: Control = %Pages
+@onready var _dock_bar: HBoxContainer = %DockBar
+@onready var _tool_status: Label = %ToolStatus
 
 var _category: int = LevelCatalog.Category.START
 var _mode_buttons: Dictionary = {}
@@ -31,6 +39,16 @@ var _tutorial_sheet: Sheet
 var _tutorial_label: Label
 var _tutorial_button: GameButton
 var _tutorial_step: int = 0
+var _dock_buttons: Array[GameButton] = []
+var _drawer_toggle: IconButton
+var _dock_page: int = -1
+var _drawer_tween: Tween
+var _drawer_height: float = 0.0:
+	set(value):
+		# Сохраняем нижнюю часть уровня в поле зрения при выезде панели.
+		canvas.camera_center.y += (value - _drawer_height) / (2.0 * canvas.zoom)
+		_drawer_height = value
+		_dock_slot.custom_minimum_size.y = value
 
 
 func _ready() -> void:
@@ -41,6 +59,10 @@ func _ready() -> void:
 		return
 	var session: EditorSession = LevelEditorRuntime.session
 	header.title = session.data.title
+	header.back_button.text = ""
+	header.back_button.tooltip_text = "Назад"
+	header.back_button.custom_minimum_size.x = UiTokens.TOUCH_MIN
+	(header.get_node("Title") as Label).add_theme_font_size_override(&"font_size", UiTokens.FONT_SUBTITLE)
 	canvas.bind_session(session)
 	minimap.bind(canvas, session)
 	session.selection_changed.connect(_refresh_properties)
@@ -49,9 +71,11 @@ func _ready() -> void:
 	session.changed.connect(_on_session_changed)
 	auto_save_timer.timeout.connect(_auto_save)
 	_build_toolbar()
+	_build_dock()
 	_build_categories()
 	_refresh_choices()
 	_refresh_properties()
+	_update_tool_status()
 	session.validate()
 	if not Progress.is_done(&"editor_tutorial"):
 		_show_tutorial()
@@ -79,6 +103,91 @@ func _build_toolbar() -> void:
 	_refresh_history()
 
 
+func _build_dock() -> void:
+	for index: int in DOCK_TITLES.size():
+		var button: GameButton = _add_button(_dock_bar, DOCK_TITLES[index], &"",
+				_toggle_dock_page.bind(index), GameButton.Variant.SECONDARY)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_dock_buttons.append(button)
+	_drawer_toggle = IconButton.new()
+	_drawer_toggle.icon_name = &"layers"
+	_drawer_toggle.tooltip_text = "Развернуть панель"
+	_drawer_toggle.pressed.connect(_toggle_drawer)
+	_dock_bar.add_child(_drawer_toggle)
+	_drawer.offset_bottom = UiTokens.EDITOR_DRAWER_HEIGHT
+	var panel_style: StyleBox = _drawer.get_theme_stylebox(&"panel").duplicate()
+	panel_style.set_content_margin(SIDE_TOP, UiTokens.SPACE_2)
+	panel_style.set_content_margin(SIDE_BOTTOM, UiTokens.SPACE_2)
+	_drawer.add_theme_stylebox_override(&"panel", panel_style)
+	for scroll: ScrollContainer in [_pages.get_node("Palette/CategoriesScroll"), %ChoicesScroll]:
+		scroll.custom_minimum_size.y = UiTokens.BUTTON_HEIGHT + UiTokens.SPACE_4
+		scroll.get_h_scroll_bar().custom_minimum_size.y = UiTokens.SPACE_1
+		scroll.gui_input.connect(_scroll_palette.bind(scroll))
+		_add_scroll_inset(scroll)
+	for scroll: ScrollContainer in [_pages.get_node("Tools"), _pages.get_node("Properties"),
+			_pages.get_node("Overview/IssuesScroll")]:
+		scroll.get_v_scroll_bar().custom_minimum_size.x = UiTokens.SPACE_1
+		_add_scroll_inset(scroll)
+
+
+func _add_scroll_inset(scroll: ScrollContainer) -> void:
+	var inset: StyleBoxEmpty = StyleBoxEmpty.new()
+	for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		inset.set_content_margin(side, UiTokens.SPACE_1)
+	scroll.add_theme_stylebox_override(&"panel", inset)
+
+
+func _toggle_dock_page(index: int) -> void:
+	_show_dock_page(-1 if _dock_page == index else index)
+
+
+func _toggle_drawer() -> void:
+	_show_dock_page(-1 if _dock_page >= 0 else 0)
+
+
+func _show_dock_page(index: int) -> void:
+	var opened: bool = index >= 0
+	_dock_page = index
+	for i: int in _dock_buttons.size():
+		_dock_buttons[i].variant = GameButton.Variant.PRIMARY if i == index else GameButton.Variant.SECONDARY
+	_drawer_toggle.icon_name = &"x" if opened else &"layers"
+	_drawer_toggle.tooltip_text = "Свернуть панель" if opened else "Развернуть панель"
+	if opened:
+		for i: int in _pages.get_child_count():
+			(_pages.get_child(i) as Control).visible = i == index
+		_drawer.show()
+	var target: float = UiTokens.EDITOR_DRAWER_HEIGHT if opened else 0.0
+	_drawer_tween = UiMotion.restart(self, _drawer_tween)
+	UiMotion.ease_property(_drawer_tween, self, ^"_drawer_height", target,
+			UiMotion.motion_time(UiTokens.DURATION_SHEET), UiTokens.EASE_APPEAR)
+	if not opened:
+		_drawer_tween.tween_callback(_drawer.hide)
+
+
+func _scroll_palette(event: InputEvent, scroll: ScrollContainer) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			scroll.scroll_horizontal -= PALETTE_SCROLL_STEP
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			scroll.scroll_horizontal += PALETTE_SCROLL_STEP
+		else:
+			return
+		scroll.accept_event()
+
+
+func _update_tool_status() -> void:
+	var text: String = MODE_TITLES[canvas.tool_mode]
+	if canvas.tool_mode == EditorCanvas.ToolMode.BUILD:
+		var tool: String = str(LevelCatalog.get_entry(canvas.selected_type).get("title", ""))
+		match canvas.tile_kind:
+			LevelTiles.Kind.GROUND: tool = "Земля"
+			LevelTiles.Kind.PLATFORM: tool = "Платформа"
+			LevelTiles.Kind.WALL: tool = "Стена"
+		if not tool.is_empty():
+			text += " · " + tool
+	_tool_status.text = text
+
+
 func _add_mode_button(text: String, mode: EditorCanvas.ToolMode, icon_name: StringName,
 		variant: GameButton.Variant = GameButton.Variant.SECONDARY) -> void:
 	var button: GameButton = _make_button(text, icon_name, variant)
@@ -86,6 +195,7 @@ func _add_mode_button(text: String, mode: EditorCanvas.ToolMode, icon_name: Stri
 	button.button_pressed = mode == EditorCanvas.ToolMode.BUILD
 	button.pressed.connect(_set_mode.bind(mode))
 	toolbar.add_child(button)
+	_compact_tool_button(button)
 	_mode_buttons[mode] = button
 
 
@@ -93,9 +203,13 @@ func _set_mode(mode: EditorCanvas.ToolMode) -> void:
 	canvas.tool_mode = mode
 	for button_mode: int in _mode_buttons:
 		(_mode_buttons[button_mode] as GameButton).button_pressed = button_mode == mode
+	_update_tool_status()
 
 
 func _build_categories() -> void:
+	_add_tile_button("Земля", &"layers", LevelTiles.Kind.GROUND)
+	_add_tile_button("Платформа", &"", LevelTiles.Kind.PLATFORM)
+	_add_tile_button("Стена", &"house", LevelTiles.Kind.WALL)
 	for category: int in CATEGORY_ORDER:
 		var button: GameButton = _make_button(LevelCatalog.CATEGORY_TITLES[category], &"",
 				GameButton.Variant.SECONDARY)
@@ -103,15 +217,13 @@ func _build_categories() -> void:
 		button.button_pressed = category == _category
 		button.pressed.connect(_select_category.bind(category, button))
 		categories.add_child(button)
-	var ground: GameButton = _make_button("Земля", &"layers", GameButton.Variant.SECONDARY)
-	ground.pressed.connect(_select_tile.bind(LevelTiles.Kind.GROUND, ground))
-	categories.add_child(ground)
-	var platform: GameButton = _make_button("Платформа", &"", GameButton.Variant.SECONDARY)
-	platform.pressed.connect(_select_tile.bind(LevelTiles.Kind.PLATFORM, platform))
-	categories.add_child(platform)
-	var wall: GameButton = _make_button("Стена", &"house", GameButton.Variant.SECONDARY)
-	wall.pressed.connect(_select_tile.bind(LevelTiles.Kind.WALL, wall))
-	categories.add_child(wall)
+
+
+func _add_tile_button(text: String, icon_name: StringName, kind: int) -> void:
+	var button: GameButton = _make_button(text, icon_name, GameButton.Variant.SECONDARY)
+	button.toggle_mode = true
+	button.pressed.connect(_select_tile.bind(kind, button))
+	categories.add_child(button)
 
 
 func _select_category(category: int, button: GameButton) -> void:
@@ -120,16 +232,25 @@ func _select_category(category: int, button: GameButton) -> void:
 		if child is GameButton and (child as GameButton).toggle_mode:
 			(child as GameButton).button_pressed = child == button
 	canvas.tile_kind = -1
+	var types: Array[String] = LevelCatalog.palette_types(_category)
+	if not types.is_empty():
+		canvas.selected_type = types[0]
+	_set_mode(EditorCanvas.ToolMode.BUILD)
 	_refresh_choices()
 
 
 func _refresh_choices() -> void:
 	for child: Node in choices.get_children():
+		choices.remove_child(child)
 		child.queue_free()
+	%ChoicesScroll.scroll_horizontal = 0
 	for type: String in LevelCatalog.palette_types(_category):
 		var entry: Dictionary = LevelCatalog.get_entry(type)
 		var button: GameButton = _make_button(entry["title"], StringName(entry["icon"]),
 				GameButton.Variant.SECONDARY)
+		button.toggle_mode = true
+		button.button_pressed = canvas.selected_type == type
+		button.set_meta(&"object_type", type)
 		button.pressed.connect(_select_type.bind(type))
 		choices.add_child(button)
 
@@ -137,6 +258,9 @@ func _refresh_choices() -> void:
 func _select_type(type: String) -> void:
 	canvas.selected_type = type
 	canvas.tile_kind = -1
+	for child: Node in choices.get_children():
+		(child as GameButton).button_pressed = child.get_meta(&"object_type") == type
+	_set_mode(EditorCanvas.ToolMode.BUILD)
 
 
 func _select_tile(kind: int, button: GameButton) -> void:
@@ -145,6 +269,9 @@ func _select_tile(kind: int, button: GameButton) -> void:
 	for child: Node in categories.get_children():
 		if child is GameButton:
 			(child as GameButton).button_pressed = child == button
+	for child: Node in choices.get_children():
+		(child as GameButton).button_pressed = false
+	_set_mode(EditorCanvas.ToolMode.BUILD)
 
 
 func _refresh_properties() -> void:
@@ -152,6 +279,11 @@ func _refresh_properties() -> void:
 		child.queue_free()
 	var item: Dictionary = LevelEditorRuntime.session.selected
 	if item.is_empty():
+		var hint: Label = Label.new()
+		hint.text = "Выбери объект на поле в режиме «Править»."
+		hint.theme_type_variation = &"LabelCaption"
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		property_list.add_child(hint)
 		return
 	var entry: Dictionary = LevelCatalog.get_entry(item["type"])
 	_property_title = Label.new()
@@ -296,9 +428,9 @@ func _refresh_issues(values: Array[LevelIssue]) -> void:
 		if issue.is_error():
 			errors += 1
 	status.text = "Проверка: %d ошибок, %d замечаний" % [errors, values.size() - errors]
-	for index: int in mini(values.size(), 4):
+	for issue: LevelIssue in values:
 		var label: Label = Label.new()
-		label.text = "• " + values[index].text
+		label.text = "• " + issue.text
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.theme_type_variation = &"LabelSmall"
 		issue_list.add_child(label)
@@ -326,12 +458,13 @@ func _save() -> void:
 func _validate() -> void:
 	if LevelEditorRuntime.session != null:
 		LevelEditorRuntime.session.validate()
+		_show_dock_page(3)
 
 
 func _open_playtest_sheet() -> void:
 	var sheet: Sheet = Sheet.new()
+	sheet.edge = Sheet.Edge.BOTTOM
 	sheet.title = "Плейтест"
-	sheet.max_share = 0.45
 	var from_start: GameButton = _make_button("С начала", &"rotate-ccw")
 	from_start.pressed.connect(_playtest_from_start)
 	var from_here: GameButton = _make_button("Отсюда", &"map", GameButton.Variant.SECONDARY)
@@ -344,12 +477,11 @@ func _open_playtest_sheet() -> void:
 func _show_tutorial() -> void:
 	_tutorial_sheet = Sheet.new()
 	_tutorial_sheet.title = "Первый уровень"
-	_tutorial_sheet.max_share = 0.55
 	_tutorial_label = Label.new()
 	_tutorial_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tutorial_sheet.body.add_child(_tutorial_label)
 	var row: HBoxContainer = HBoxContainer.new()
-	_tutorial_sheet.body.add_child(row)
+	_tutorial_sheet.bottom_bar.add_child(row)
 	var skip: GameButton = _make_button("Пропустить", &"x", GameButton.Variant.GHOST)
 	skip.pressed.connect(_finish_tutorial)
 	row.add_child(skip)
@@ -421,7 +553,10 @@ func _copy_selected() -> void:
 
 func _paste_selected() -> void:
 	var session: EditorSession = LevelEditorRuntime.session
-	var at: Vector2i = canvas.cell_at(canvas.get_local_mouse_position())
+	var pointer: Vector2 = canvas.get_local_mouse_position()
+	if not Rect2(Vector2.ZERO, canvas.size).has_point(pointer):
+		pointer = canvas.size * 0.5
+	var at: Vector2i = canvas.cell_at(pointer)
 	if not session.selected.is_empty():
 		at = session.selected["at"] + Vector2i.RIGHT
 	session.begin_transaction()
@@ -461,10 +596,20 @@ func _add_button(parent: Node, text: String, icon_name: StringName, callback: Ca
 	var button: GameButton = _make_button(text, icon_name, variant)
 	button.pressed.connect(callback)
 	parent.add_child(button)
+	if parent == toolbar:
+		_compact_tool_button(button)
 	return button
 
 
+func _compact_tool_button(button: GameButton) -> void:
+	button.icon_name = &""
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_font_size_override(&"font_size", UiTokens.FONT_CAPTION)
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if LevelEditorRuntime.session == null:
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key: InputEventKey = event
 		if key.ctrl_pressed and key.keycode == KEY_S:
@@ -509,6 +654,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	super(event)
+
+
+func cancel_pressed() -> void:
+	if _dock_page >= 0:
+		_show_dock_page(-1)
+	else:
+		super()
 
 
 func _key_direction(key: Key) -> Vector2i:

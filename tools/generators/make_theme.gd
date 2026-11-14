@@ -7,7 +7,7 @@ extends SceneTree
 ##
 ## Что внутри:
 ## - шрифты: по умолчанию Nunito (WEIGHT_REGULAR), кнопки и заголовки — Russo One;
-## - Button — основная зелёная кнопка в GD-стиле: толстая обводка, «тень» снизу
+## - Button — основная красная кнопка в GD-стиле: толстая обводка, «тень» снизу
 ##   (нижняя обводка толще на BUTTON_DEPTH), при нажатии лицо опускается на неё;
 ## - вариации (theme_type_variation): ButtonSecondary, ButtonGhost, ButtonDanger и круглые
 ##   ButtonRound, ButtonRoundSecondary, ButtonRoundGhost, ButtonRoundDanger;
@@ -80,9 +80,9 @@ func box(fill: Color, border: Color, border_width: int, radius: int, padding_x: 
 	return style
 
 
-## Рамка фокуса: только обводка ink вокруг элемента
+## Рамка фокуса: синяя навигационная обводка вокруг элемента
 func focus_frame(radius: int) -> StyleBoxFlat:
-	var style: StyleBoxFlat = box(Color.TRANSPARENT, T.INK, T.FOCUS_WIDTH, radius + T.FOCUS_GAP, 0, 0)
+	var style: StyleBoxFlat = box(Color.TRANSPARENT, T.IRTYSH_BLUE, T.FOCUS_WIDTH, radius + T.FOCUS_GAP, 0, 0)
 	style.draw_center = false
 	style.set_expand_margin_all(T.FOCUS_GAP)
 	return style
@@ -127,8 +127,8 @@ func buttons() -> void:
 	for shape: Array in [[&"Button", T.RADIUS_MEDIUM], [&"ButtonRound", T.RADIUS_ROUND]]:
 		var prefix: StringName = shape[0]
 		var radius: int = shape[1]
-		button_type(prefix, radius, T.PRIMARY, T.PRIMARY_PRESSED, T.PRIMARY_DARK, T.INK)
-		button_type(prefix + "Secondary", radius, T.SURFACE, T.PRIMARY_LIGHT, T.PRIMARY_DARK, T.INK)
+		button_type(prefix, radius, T.PRIMARY, T.PRIMARY_PRESSED, T.PRIMARY_DARK, T.WHITE)
+		button_type(prefix + "Secondary", radius, T.SURFACE, T.BLUE_LIGHT, T.IRTYSH_BLUE, T.INK)
 		button_type(prefix + "Danger", radius, T.DANGER, T.DANGER_PRESSED, T.DANGER_DARK, T.WHITE)
 		ghost_button(prefix + "Ghost", radius)
 	segments()
@@ -171,7 +171,7 @@ func pressed(fill: Color, edge: Color, radius: int) -> StyleBoxFlat:
 	return style
 
 
-## Прозрачная кнопка: только текст; под пальцем — полупрозрачная зелёная подложка
+## Прозрачная кнопка: только текст; под пальцем — полупрозрачная красная подложка
 func ghost_button(type: StringName, radius: int) -> void:
 	theme.set_type_variation(type, &"Button")
 	var empty: StyleBoxFlat = box(Color.TRANSPARENT, Color.TRANSPARENT, 0, radius, T.SPACE_3, T.SPACE_2)
@@ -186,13 +186,13 @@ func ghost_button(type: StringName, radius: int) -> void:
 	button_text(type, T.INK)
 
 
-## Вкладки SegmentedTabs: дорожка и скользящий индикатор (как лицо основной кнопки)
+## Вкладки SegmentedTabs: дорожка и светло-синий индикатор навигации
 func segments() -> void:
 	theme.set_type_variation(&"SegmentTrack", &"PanelContainer")
 	theme.set_stylebox(&"panel", &"SegmentTrack",
-			box(T.SURFACE_ALT, T.BORDER, T.OUTLINE, T.RADIUS_MEDIUM + T.SPACE_1, T.SPACE_1, T.SPACE_1))
+			box(T.SURFACE_ALT, T.IRTYSH_BLUE, T.OUTLINE, T.RADIUS_MEDIUM + T.SPACE_1, T.SPACE_1, T.SPACE_1))
 	theme.set_type_variation(&"SegmentIndicator", &"Panel")
-	theme.set_stylebox(&"panel", &"SegmentIndicator", raised(T.PRIMARY, T.PRIMARY_DARK, T.RADIUS_MEDIUM))
+	theme.set_stylebox(&"panel", &"SegmentIndicator", raised(T.BLUE_LIGHT, T.IRTYSH_BLUE, T.RADIUS_MEDIUM))
 
 
 func button_text(type: StringName, color: Color) -> void:
@@ -221,8 +221,8 @@ func panels() -> void:
 			box(T.PRIMARY_LIGHT, T.PRIMARY_DARK, T.OUTLINE, T.RADIUS_LARGE, T.SPACE_4, T.SPACE_3))
 	theme.set_type_variation(&"PanelDeep", &"PanelContainer")
 	theme.set_stylebox(&"panel", &"PanelDeep",
-			box(T.DEEP, T.PRIMARY_DARK, T.OUTLINE, T.RADIUS_LARGE, T.SPACE_4, T.SPACE_3))
-	# Карточка (уровень, товар) — как кнопка: обводка и «тень» снизу; выбранная — зелёная
+			box(T.DEEP, T.BLUE_DARK, T.OUTLINE, T.RADIUS_LARGE, T.SPACE_4, T.SPACE_3))
+	# Карточка (уровень, товар) — как кнопка: обводка и «тень» снизу; выбранная — красная
 	panel_variation(&"PanelCard", raised_panel(T.SURFACE, T.BORDER, T.SPACE_3))
 	panel_variation(&"PanelCardSelected", raised_panel(T.PRIMARY_LIGHT, T.PRIMARY_DARK, T.SPACE_3))
 	# Фишка (кошелёк в шапке): белая пилюля
@@ -243,12 +243,12 @@ func panels() -> void:
 	panel_variation(&"PanelSheetTop", sheet_top)
 	theme.set_type_variation(&"SheetHandle", &"Panel")
 	theme.set_stylebox(&"panel", &"SheetHandle", box(T.BORDER, Color.TRANSPARENT, 0, T.RADIUS_ROUND, 0, 0))
-	# Шторка перехода в игру: зелёная во весь экран, снизу — «тень» как у кнопок
-	var curtain: StyleBoxFlat = box(T.PRIMARY, T.PRIMARY_DARK, 0, 0, T.SPACE_5, T.SPACE_5)
+	# Шторка перехода: иртышский синий для навигации между экранами
+	var curtain: StyleBoxFlat = box(T.BLUE_DARK, T.IRTYSH_BLUE, 0, 0, T.SPACE_5, T.SPACE_5)
 	curtain.border_width_bottom = T.OUTLINE + T.BUTTON_DEPTH
 	panel_variation(&"PanelCurtain", curtain)
-	panel_variation(&"PanelToast", box(T.DEEP, T.PRIMARY_DARK, T.OUTLINE, T.RADIUS_ROUND, T.SPACE_4, T.SPACE_2))
-	# Значки: заливка роли, обводка её тёмного; текст — ink (на красном — белый)
+	panel_variation(&"PanelToast", box(T.DEEP, T.IRTYSH_BLUE, T.OUTLINE, T.RADIUS_ROUND, T.SPACE_4, T.SPACE_2))
+	# Значки: красная заливка со светлым текстом; золотая — с графитовым
 	badge(&"Badge", T.PRIMARY, T.PRIMARY_DARK)
 	badge(&"BadgeGold", T.GOLD, T.GOLD_DARK)
 	badge(&"BadgeDanger", T.DANGER, T.DANGER_DARK)
@@ -296,7 +296,7 @@ func tabs() -> void:
 	theme.set_stylebox(&"panel", &"TabContainer",
 			box(T.SURFACE, T.BORDER, T.OUTLINE, T.RADIUS_LARGE, T.SPACE_3, T.SPACE_3))
 	var off: StyleBoxFlat = box(T.SURFACE_ALT, T.BORDER, T.OUTLINE, T.RADIUS_MEDIUM, T.SPACE_4, T.SPACE_2)
-	var on: StyleBoxFlat = box(T.PRIMARY, T.PRIMARY_DARK, T.OUTLINE, T.RADIUS_MEDIUM, T.SPACE_4, T.SPACE_2)
+	var on: StyleBoxFlat = box(T.BLUE_DARK, T.IRTYSH_BLUE, T.OUTLINE, T.RADIUS_MEDIUM, T.SPACE_4, T.SPACE_2)
 	theme.set_stylebox(&"tab_unselected", &"TabContainer", off)
 	theme.set_stylebox(&"tab_hovered", &"TabContainer", off)
 	theme.set_stylebox(&"tab_selected", &"TabContainer", on)
@@ -304,7 +304,8 @@ func tabs() -> void:
 	theme.set_stylebox(&"tab_focus", &"TabContainer", focus_frame(T.RADIUS_MEDIUM))
 	theme.set_font(&"font", &"TabContainer", body_bold_font)
 	theme.set_font_size(&"font_size", &"TabContainer", T.FONT_BODY_SIZE)
-	for state: StringName in [&"font_selected_color", &"font_hovered_color", &"font_unselected_color"]:
+	theme.set_color(&"font_selected_color", &"TabContainer", T.WHITE)
+	for state: StringName in [&"font_hovered_color", &"font_unselected_color"]:
 		theme.set_color(state, &"TabContainer", T.INK)
 	theme.set_color(&"font_disabled_color", &"TabContainer", T.DISABLED_TEXT)
 	theme.set_constant(&"side_margin", &"TabContainer", 0)
@@ -364,7 +365,7 @@ func knob(ring: Color) -> GradientTexture2D:
 func scrolls() -> void:
 	for type: StringName in [&"HScrollBar", &"VScrollBar"]:
 		theme.set_stylebox(&"scroll", type, box(T.SURFACE_ALT, Color.TRANSPARENT, 0, T.RADIUS_ROUND, 0, 0))
-		var grabber: StyleBoxFlat = box(T.BORDER, Color.TRANSPARENT, 0, T.RADIUS_ROUND, T.SPACE_1, T.SPACE_1)
+		var grabber: StyleBoxFlat = box(T.IRTYSH_BLUE, Color.TRANSPARENT, 0, T.RADIUS_ROUND, T.SPACE_1, T.SPACE_1)
 		theme.set_stylebox(&"grabber", type, grabber)
 		theme.set_stylebox(&"grabber_highlight", type, grabber)
 		theme.set_stylebox(&"grabber_pressed", type,

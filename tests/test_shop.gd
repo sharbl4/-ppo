@@ -162,9 +162,9 @@ func test_repeat() -> void:
 	check(progress.wallet_tokens == 25, "второй раз не списано")
 	check(not progress.buy(catalog.DEFAULT_SKIN), "бесплатный не покупается")
 	progress.wallet_tokens = 1000
-	check(progress.buy("soviet") and progress.is_owned("soviet"), "купленная локация открывается редактору")
+	check(not progress.buy("soviet") and not progress.is_owned("soviet"), "округ не продаётся")
 	check(not progress.buy("nothing"), "несуществующий товар не покупается")
-	check(progress.wallet_tokens == 900, "за локацию списано 100 жетонов")
+	check(progress.wallet_tokens == 1000, "жетоны за округ не списаны")
 
 
 func test_equip() -> void:
@@ -236,10 +236,11 @@ func test_screen() -> void:
 	var shop: Control = load(SHOP_SCENE).instantiate()
 	root.add_child(shop)
 	await process_frame
-	var titles: PackedStringArray = shop.get_node("%Tabs").tabs
-	check(titles.size() == 3 and shop.get_node("%Pages").get_child_count() == 3, "три вкладки")
-	check(titles[0] == "Скины" and titles[1] == "Локации" and "скоро" in titles[2],
-			"Скины / Локации / Уровни (скоро)")
+	var pages: Control = shop.get_node("%Pages")
+	check(pages.get_child_count() == 1 and pages.has_node("Skins"), "в магазине только скины")
+	var cards: Node = pages.get_node("Skins/Scroll/Cards")
+	check(cards.get_child_count() == catalog.items_of(catalog.SKIN).size(), "на экране весь каталог скинов")
+	check(not cards.has_node("Soviet") and not cards.has_node("Metro"), "округов и уровней нет")
 	check(shop.get_node("%Wallet").get_text() == "20", "кошелёк наверху")
 	check(shop.card_of("student").selected and not shop.card_of("snegir").selected,
 			"надетый скин — выбранная карточка")
@@ -249,14 +250,6 @@ func test_screen() -> void:
 	var poor: Button = card_button(shop, 0, "Partizan")
 	check(poor.disabled, "не хватает — кнопка серая")
 	check(card(shop, 0, "Partizan").find_child("Hint", true, false).text == "Не хватает: 5", "подсказка, сколько не хватает")
-	check(card_button(shop, 1, "Central").text == "Открыто", "«Центральный» открыт")
-	var editor_note: bool = true
-	for card_name: String in ["Central", "Soviet", "Kirov"]:
-		editor_note = editor_note and card(shop, 1, card_name).find_child("Hint", true, false).text 				== "Локация редактора уровней"
-	check(editor_note, "у округов есть пометка о редакторе")
-	check(card_button(shop, 1, "Soviet").text == "Купить" and card_button(shop, 1, "Soviet").disabled,
-			"«Советский» доступен к покупке, но пока не хватает жетонов")
-	check(card_button(shop, 2, "Metro").disabled, "бонусный уровень — скоро")
 
 	buy.pressed.emit()
 	var dialog: Control = shop._buy_dialog

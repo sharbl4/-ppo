@@ -40,55 +40,65 @@ position = Vector2(0, -10)
 [node name="BackHalf" type="Node2D" parent="Body/Pose/Placeholder"]
 position = Vector2(-5, 4)
 
+[node name="DeckBackOutline" type="Polygon2D" parent="Body/Pose/Placeholder/BackHalf"]
+position = Vector2(5, -4)
+color = Color(0.098039, 0.113725, 0.133333, 1)
+polygon = PackedVector2Array(-12, 2, 1, 2, 1, 7, -12, 7)
+
 [node name="DeckBack" type="Polygon2D" parent="Body/Pose/Placeholder/BackHalf"]
 position = Vector2(5, -4)
-color = Color(0.3, 0.75, 0.3, 1)
+color = Color(1, 0.882353, 0.290196, 1)
 polygon = PackedVector2Array(-11, 3, 0, 3, 0, 6, -11, 6)
 
 [node name="Sticker" type="Polygon2D" parent="Body/Pose/Placeholder/BackHalf"]
 position = Vector2(5, -4)
-color = Color(0.95, 0.95, 0.95, 1)
+color = Color(0.458824, 0.270588, 0.65098, 1)
 polygon = PackedVector2Array(-6, 3, -2, 3, -2, 5, -6, 5)
 
 [node name="FrontHalf" type="Node2D" parent="Body/Pose/Placeholder"]
 position = Vector2(6, -2)
 
+[node name="DeckFrontOutline" type="Polygon2D" parent="Body/Pose/Placeholder/FrontHalf"]
+position = Vector2(-6, 2)
+color = Color(0.098039, 0.113725, 0.133333, 1)
+polygon = PackedVector2Array(-1, 2, 11, 2, 11, 7, -1, 7)
+
 [node name="DeckFront" type="Polygon2D" parent="Body/Pose/Placeholder/FrontHalf"]
 position = Vector2(-6, 2)
-color = Color(0.3, 0.75, 0.3, 1)
+color = Color(0.458824, 0.270588, 0.65098, 1)
 polygon = PackedVector2Array(0, 3, 9, 3, 10, 6, 0, 6)
 
 [node name="Stem" type="Polygon2D" parent="Body/Pose/Placeholder/FrontHalf"]
 position = Vector2(-6, 2)
-color = Color(0.25, 0.27, 0.3, 1)
+color = Color(0.145098039215686, 0.164705882352941, 0.188235294117647, 1)
 polygon = PackedVector2Array(7, 4, 7, -9, 9, -9, 10, 4)
 
 [node name="Handlebar" type="Polygon2D" parent="Body/Pose/Placeholder/FrontHalf"]
 position = Vector2(-6, 2)
-color = Color(0.15, 0.15, 0.17, 1)
+color = Color(0.0980392156862745, 0.113725490196078, 0.133333333333333, 1)
 polygon = PackedVector2Array(4, -10, 12, -10, 12, -8, 4, -8)
 
 [node name="Light" type="Polygon2D" parent="Body/Pose/Placeholder/FrontHalf"]
 position = Vector2(-6, 2)
-color = Color(1, 0.95, 0.6, 1)
+color = Color(0.909804, 0.929412, 0.941176, 1)
 polygon = PackedVector2Array(9, -6, 11, -6, 11, -4, 9, -4)
 
 [node name="BackWheel" type="Polygon2D" parent="Body/Pose/Placeholder"]
 position = Vector2(-8, 7)
-color = Color(0.12, 0.12, 0.14, 1)
+color = Color(0.0980392156862745, 0.113725490196078, 0.133333333333333, 1)
 polygon = PackedVector2Array(-1.5, -3, 1.5, -3, 3, -1.5, 3, 1.5, 1.5, 3, -1.5, 3, -3, 1.5, -3, -1.5)
 
 [node name="BackSpoke" type="Polygon2D" parent="Body/Pose/Placeholder/BackWheel"]
-color = Color(0.55, 0.57, 0.6, 1)
+color = Color(0.254901960784314, 0.286274509803922, 0.313725490196078, 1)
 polygon = PackedVector2Array(-0.5, -2.5, 0.5, -2.5, 0.5, 2.5, -0.5, 2.5)
 
 [node name="FrontWheel" type="Polygon2D" parent="Body/Pose/Placeholder"]
 position = Vector2(8, 7)
-color = Color(0.12, 0.12, 0.14, 1)
+color = Color(0.0980392156862745, 0.113725490196078, 0.133333333333333, 1)
 polygon = PackedVector2Array(-1.5, -3, 1.5, -3, 3, -1.5, 3, 1.5, 1.5, 3, -1.5, 3, -3, 1.5, -3, -1.5)
 
 [node name="FrontSpoke" type="Polygon2D" parent="Body/Pose/Placeholder/FrontWheel"]
-color = Color(0.55, 0.57, 0.6, 1)
+color = Color(0.254901960784314, 0.286274509803922, 0.313725490196078, 1)
 polygon = PackedVector2Array(-0.5, -2.5, 0.5, -2.5, 0.5, 2.5, -0.5, 2.5)
 
 [node name="WallRay" type="RayCast2D" parent="Body"]

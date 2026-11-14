@@ -17,6 +17,7 @@ signal wallet_changed(tokens: int)
 ## Поля в save.json
 const WALLET_KEY: String = "wallet_tokens"
 const RECORDS_KEY: String = "records"
+const COMPLETED_LEVELS_KEY: String = "completed_levels"
 const PURCHASES_KEY: String = "purchases"
 const HINTS_KEY: String = "hints_done"
 const SKIN_KEY: String = "skin"
@@ -30,6 +31,7 @@ var wallet_tokens: int = 0:
 		wallet_changed.emit(value)
 ## Рекорды уровней: путь сцены уровня -> {"time": секунды, "score": очки}
 var records: Dictionary = {}
+var _completed_levels: Dictionary = {}
 ## Покупки в магазине: id товара из ShopCatalog -> true (бесплатные сюда не пишутся)
 var purchases: Dictionary = {}
 ## Надетый скин (id из ShopCatalog)
@@ -69,6 +71,17 @@ func get_record(level_path: String) -> Dictionary:
 	return records.get(level_path, {}).duplicate()
 
 
+## Засчитать финиш даже без рекорда. Записывается вместе с остальными итогами.
+func mark_level_completed(level_path: String) -> void:
+	if not level_path.is_empty():
+		_completed_levels[level_path] = true
+
+
+## В старых сохранениях прохождение отмечено только рекордом.
+func is_level_completed(level_path: String) -> bool:
+	return _completed_levels.has(level_path) or records.has(level_path)
+
+
 ## Действие из обучения выполнено (впервые — запоминаем на диске и сообщаем).
 ## Зовут герой, враги, жетоны и т.п.: jump, short_jump, long_jump, run, stomp,
 ## token, coffee, glide, checkpoint, ride; manhole — зона подсказки сама
@@ -88,10 +101,10 @@ func is_owned(id: String) -> bool:
 	return item["price"] == 0 or purchases.has(id)
 
 
-## Можно ли купить: товар есть, готов, ещё не куплен, жетонов хватает
+## Можно ли купить скин: он ещё не куплен, жетонов хватает
 func can_buy(id: String) -> bool:
 	var item: Dictionary = ShopCatalog.find(id)
-	if item.is_empty() or item.get("soon", false) or is_owned(id):
+	if item.get("type") != ShopCatalog.SKIN or item.get("soon", false) or is_owned(id):
 		return false
 	return wallet_tokens >= item["price"]
 
@@ -131,7 +144,9 @@ func reset_hints() -> void:
 ## Сбросить прогресс: рекорды, кошелёк, покупки (скин — снова «Студент») и выполненные
 ## подсказки. Настройки остаются
 func reset() -> void:
+	SaveStore.data.erase(Levels.CHAPTER_ONE_CHECKPOINT)
 	records = {}
+	_completed_levels = {}
 	wallet_tokens = 0
 	purchases = {}
 	equipped_skin = ShopCatalog.DEFAULT_SKIN
@@ -144,6 +159,7 @@ func reset() -> void:
 func _on_save_loaded() -> void:
 	wallet_tokens = _read_count(SaveStore.data.get(WALLET_KEY, 0))
 	records = _read_records(SaveStore.get_dictionary(RECORDS_KEY))
+	_completed_levels = _read_flags(SaveStore.get_dictionary(COMPLETED_LEVELS_KEY), false)
 	purchases = _read_flags(SaveStore.get_dictionary(PURCHASES_KEY), false)
 	hints_done = _read_flags(SaveStore.get_dictionary(HINTS_KEY), true)
 	equipped_skin = ShopCatalog.DEFAULT_SKIN
@@ -155,6 +171,7 @@ func _on_save_loaded() -> void:
 func _on_save_saving() -> void:
 	SaveStore.data[WALLET_KEY] = wallet_tokens
 	SaveStore.data[RECORDS_KEY] = records
+	SaveStore.data[COMPLETED_LEVELS_KEY] = _completed_levels
 	SaveStore.data[PURCHASES_KEY] = purchases
 	SaveStore.data[HINTS_KEY] = hints_done
 	SaveStore.data[SKIN_KEY] = equipped_skin

@@ -17,7 +17,7 @@ if (-not (Test-Path $godot)) {
     exit 2
 }
 
-$log = Join-Path ([System.IO.Path]::GetTempPath()) 'escape_from_omsk_tests.txt'
+$log = Join-Path ([System.IO.Path]::GetTempPath()) 'try_to_leave_omsk_tests.txt'
 $passed = 0
 $failed = 0
 $tests = Get-ChildItem (Join-Path $PSScriptRoot 'test_*.gd') | Sort-Object Name

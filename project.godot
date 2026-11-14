@@ -10,9 +10,11 @@ config_version=5
 
 [application]
 
-config/name="Выбраться из Омска"
+config/name="Попытайся покинуть Омск"
 run/main_scene="res://ui/menus/splash.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
+boot_splash/bg_color=Color(0.909804, 0.929412, 0.941176, 1)
+boot_splash/show_image=false
 config/icon="res://icon.svg"
 
 [autoload]

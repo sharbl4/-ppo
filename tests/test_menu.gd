@@ -16,6 +16,7 @@ const SPLASH: String = "res://ui/menus/splash.tscn"
 const MAIN_MENU: String = "res://ui/menus/main_menu.tscn"
 const WIN_SCREEN: String = "res://ui/screens/win_screen.tscn"
 const SANDBOX: String = "res://levels/sandbox/level_sandbox.tscn"
+const CENTRAL: String = "res://levels/main/level_01_central.tscn"
 
 # Кнопка главного меню -> корень экрана, который она открывает
 const SCREENS: Dictionary = {
@@ -205,7 +206,7 @@ func card_text(card: Node) -> String:
 func first_ready_not_completed() -> int:
 	var levels: GDScript = load("res://core/levels.gd")
 	for i: int in levels.LIST.size():
-		if levels.is_ready(i) and levels.is_unlocked(i) and not levels.is_completed(i):
+		if levels.LIST[i]["kind"] in ["story", "main"] and levels.is_ready(i) and levels.is_unlocked(i) and not levels.is_completed(i):
 			return i
 	return 0
 
@@ -255,9 +256,17 @@ func test_level_select() -> void:
 	var carousel: Control = current_scene.get_node("%Carousel")
 	var list: Array = load("res://core/levels.gd").LIST
 	check(carousel.item_count() == list.size(), "карточек столько же, сколько уровней (%d)" % list.size())
-	var first: Control = carousel.get_item(0)
-	check(first.get_meta(&"playable") and "не пройден" in card_text(first), "песочница открыта, «не пройден»")
-	check(carousel.current == 0, "открылась на первом непройденном — песочнице")
+	var levels: GDScript = load("res://core/levels.gd")
+	var chapter_one: int = levels.find(levels.CHAPTER_ONE)
+	var chapter_two: int = levels.find(levels.CHAPTER_TWO)
+	var central_index: int = levels.find(CENTRAL)
+	var soviet_index: int = levels.find(levels.next_in_list(CENTRAL))
+	var first: Control = carousel.get_item(chapter_one)
+	check(first.get_meta(&"playable") and "глава 1" in card_text(first), "глава 1 открыта")
+	check(carousel.current == chapter_one, "выбор открывается на главе 1")
+	check(not carousel.get_item(chapter_two).get_meta(&"playable"), "глава 2 закрыта до посадки в автобус")
+	check(carousel.get_item(central_index).get_meta(&"playable"), "Центральный округ открыт отдельно")
+	check(not carousel.get_item(soviet_index).get_meta(&"playable"), "Советский округ до финиша закрыт")
 	var future_ok: bool = true
 	for i in range(1, carousel.item_count()):
 		var card: Control = carousel.get_item(i)
@@ -271,11 +280,10 @@ func test_level_select() -> void:
 	check("бонус" in card_text(carousel.get_item(carousel.item_count() - 1)), "метро помечено бонусным")
 	carousel.select(carousel.item_count() - 1, false)
 	check(current_scene.get_node("%PlayButton").disabled, "на закрытой карточке «Играть» выключена")
-	carousel.select(0, false)
+	carousel.select(chapter_one, false)
 	check(not current_scene.get_node("%PlayButton").disabled, "на открытой — включена")
 
 	# Отладочная клавиша U: «открыть все уровни» до выхода, повторно — выключить
-	var levels: GDScript = load("res://core/levels.gd")
 	var header: Control = current_scene.get_node("%Header")
 	await press_key(KEY_U)
 	check(levels.debug_unlock_all and "всё открыто" in header.title, "U — все уровни открыты (отладка)")
@@ -284,18 +292,23 @@ func test_level_select() -> void:
 	await press_key(KEY_U)
 	check(not levels.debug_unlock_all and not "всё открыто" in header.title, "U ещё раз — как было")
 
-	progress.records = {SANDBOX: {"time": 83.4, "score": 120}}
+	progress.records = {CENTRAL: {"time": 83.4, "score": 120}}
+	await open(MAIN_MENU, "MainMenu")
+	await open("res://ui/menus/level_select.tscn", "LevelSelect")
+	carousel = current_scene.get_node("%Carousel")
+	check(carousel.get_item(soviet_index).get_meta(&"playable"), "после Центрального открыт Советский округ")
+	progress.mark_level_completed(levels.CHAPTER_ONE)
 	await open(MAIN_MENU, "MainMenu")
 	await open("res://ui/menus/level_select.tscn", "LevelSelect")
 	carousel = current_scene.get_node("%Carousel")
 	var start: int = first_ready_not_completed()
-	check(carousel.current == start, "песочница пройдена — открылась на первом готовом непройденном (%d)" % start)
-	carousel.select(0, false)
-	var text: String = card_text(carousel.get_item(0))
+	check(carousel.current == start and start == chapter_two, "после главы 1 открывается «Двойник»")
+	carousel.select(central_index, false)
+	var text: String = card_text(carousel.get_item(central_index))
 	check("01:23.4" in text and "120" in text, "на карточке рекорд: " + text)
 
 	current_scene.get_node("%PlayButton").pressed.emit()
-	check(await wait_scene("LevelSandbox", 2.0), "«Играть» запускает уровень")
+	check(await wait_scene("CentralDistrict", 2.0), "«Играть» запускает Центральный округ")
 	for i in 30:
 		await physics_frame
 		if game_state.timer_running:

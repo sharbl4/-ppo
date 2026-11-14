@@ -15,6 +15,7 @@ const EDITOR_SCENE: String = "res://ui/editor/editor_screen.tscn"
 @onready var detail_subtitle: Label = %DetailSubtitle
 @onready var detail_status: Label = %DetailStatus
 @onready var actions: VBoxContainer = %Actions
+@onready var _detail_scroll: ScrollContainer = %DetailScroll
 
 var selected_id: String = ""
 var _create_district: String = "central"
@@ -22,6 +23,7 @@ var _districts: Array[String] = []
 
 
 func _ready() -> void:
+	_detail_scroll.get_v_scroll_bar().custom_minimum_size.x = UiTokens.SPACE_2
 	header.back_pressed.connect(go_back)
 	create_button.pressed.connect(_show_create_sheet)
 	import_button.pressed.connect(_show_import_sheet)
@@ -83,12 +85,14 @@ func _refresh_list() -> void:
 
 func _select_level(level_id: String) -> void:
 	selected_id = level_id
+	_detail_scroll.scroll_vertical = 0
 	_refresh_list()
 
 
 func _refresh_details() -> void:
 	var data: LevelData = LevelEditorRuntime.repository.load_level(selected_id) if not selected_id.is_empty() else null
 	var has_level: bool = data != null
+	actions.visible = has_level
 	for child: Node in actions.get_children():
 		(child as GameButton).disabled = not has_level
 	detail_title.text = data.title if has_level else "Выбери уровень"
@@ -109,15 +113,14 @@ func _refresh_details() -> void:
 func _show_create_sheet() -> void:
 	_districts.clear()
 	for item: Dictionary in ShopCatalog.items_of(ShopCatalog.LOCATION):
-		if Progress.is_owned(item["id"]):
+		if LevelEditorRuntime.repository.can_use_district(item["id"]):
 			_districts.append(item["id"])
 	if _districts.is_empty():
-		Toast.show_message(self, "Сначала открой локацию в магазине", &"lock")
+		Toast.show_message(self, "Сначала пройди уровень в нужном округе", &"lock")
 		return
 	_create_district = _districts[0]
 	var sheet: Sheet = Sheet.new()
 	sheet.title = "Новый уровень"
-	sheet.max_share = 0.7
 	var label: Label = Label.new()
 	label.text = "Название"
 	label.theme_type_variation = &"LabelCaption"
@@ -131,27 +134,29 @@ func _show_create_sheet() -> void:
 	location_label.text = "Локация"
 	location_label.theme_type_variation = &"LabelCaption"
 	sheet.body.add_child(location_label)
-	var location: GameButton = _make_button(_district_name(_create_district), &"map",
-			Callable(), GameButton.Variant.SECONDARY)
-	location.pressed.connect(_cycle_district.bind(location))
-	sheet.body.add_child(location)
-	var create: GameButton = _make_button("Создать", &"pencil-ruler", Callable(), GameButton.Variant.PRIMARY)
-	create.pressed.connect(_create_level.bind(title, location, sheet))
-	sheet.body.add_child(create)
+	if _districts.size() == 1:
+		var location: Label = Label.new()
+		location.text = _district_name(_create_district)
+		location.theme_type_variation = &"LabelBold"
+		sheet.body.add_child(location)
+	else:
+		var location: OptionButton = OptionButton.new()
+		for district: String in _districts:
+			location.add_item(_district_name(district))
+		location.select(0)
+		location.item_selected.connect(func(index: int) -> void: _create_district = _districts[index])
+		sheet.body.add_child(location)
+	var create: GameButton = _make_button("Создать", &"pencil-ruler", _create_level.bind(title, sheet))
+	sheet.bottom_bar.add_child(create)
+	title.text_submitted.connect(_create_level.bind(title, sheet).unbind(1))
 	sheet.open(self)
 	title.grab_focus()
 	title.select_all()
 
 
-func _cycle_district(button: GameButton) -> void:
-	if _districts.is_empty():
+func _create_level(title: LineEdit, sheet: Sheet) -> void:
+	if not sheet.is_open:
 		return
-	var index: int = _districts.find(_create_district)
-	_create_district = _districts[(index + 1) % _districts.size()]
-	button.text = _district_name(_create_district)
-
-
-func _create_level(title: LineEdit, _location: GameButton, sheet: Sheet) -> void:
 	if not LevelEditorRuntime.create_level(title.text, _create_district):
 		Toast.show_message(self, "Не удалось создать уровень", &"info")
 		return
@@ -182,36 +187,48 @@ func _share_selected() -> void:
 	note.text = "Передай эту строку другу. Код содержит только данные уровня."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sheet.body.add_child(note)
-	var code_text: TextEdit = TextEdit.new()
+	var code_text: TextEdit = _make_code_field()
 	code_text.text = code
 	code_text.editable = false
 	code_text.selecting_enabled = true
-	code_text.custom_minimum_size.y = UiTokens.SPACE_7 * 2
 	sheet.body.add_child(code_text)
 	var copy: GameButton = _make_button("Скопировать", &"layers", func() -> void:
 		DisplayServer.clipboard_set(code)
 		Toast.show_message(self, "Код скопирован", &"check"))
-	sheet.body.add_child(copy)
+	sheet.bottom_bar.add_child(copy)
 	sheet.open(self)
 
 
 func _show_import_sheet() -> void:
 	var sheet: Sheet = Sheet.new()
 	sheet.title = "Импорт уровня"
-	sheet.max_share = 0.8
 	var note: Label = Label.new()
-	note.text = "Вставь код уровня. Для закрытых локаций потребуется покупка."
+	note.text = "Вставь код уровня. Локации открываются за прохождение."
+	note.theme_type_variation = &"LabelCaption"
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sheet.body.add_child(note)
-	var code_text: TextEdit = TextEdit.new()
+	var code_text: TextEdit = _make_code_field()
 	code_text.placeholder_text = "OMSK1.…"
-	code_text.custom_minimum_size.y = UiTokens.SPACE_7 * 2
 	sheet.body.add_child(code_text)
 	var import_button: GameButton = _make_button("Импортировать", &"check",
 		func() -> void: _import_code(code_text.text, sheet))
-	sheet.body.add_child(import_button)
+	sheet.bottom_bar.add_child(import_button)
 	sheet.open(self)
 	code_text.grab_focus()
+
+
+func _make_code_field() -> TextEdit:
+	var field: TextEdit = TextEdit.new()
+	field.custom_minimum_size.y = UiTokens.SPACE_7 * 2
+	var field_style: StyleBox = get_theme_stylebox(&"normal", &"LineEdit")
+	field.add_theme_stylebox_override(&"normal", field_style)
+	field.add_theme_stylebox_override(&"read_only", field_style)
+	field.add_theme_stylebox_override(&"focus", get_theme_stylebox(&"focus", &"LineEdit"))
+	field.add_theme_color_override(&"font_color", UiTokens.INK)
+	field.add_theme_color_override(&"font_readonly_color", UiTokens.INK)
+	field.add_theme_color_override(&"font_placeholder_color", UiTokens.TEXT_MUTED)
+	field.add_theme_color_override(&"caret_color", UiTokens.INK)
+	return field
 
 
 func _import_code(code: String, sheet: Sheet) -> void:
@@ -272,11 +289,10 @@ func _open_text_sheet(title_text: String, initial: String, action_text: String,
 	input.text = initial
 	input.max_length = 48
 	sheet.body.add_child(input)
-	var save: GameButton = _make_button(action_text, &"check", Callable(), GameButton.Variant.PRIMARY)
-	save.pressed.connect(func() -> void:
+	var save: GameButton = _make_button(action_text, &"check", func() -> void:
 		callback.call(input.text)
 		sheet.close())
-	sheet.body.add_child(save)
+	sheet.bottom_bar.add_child(save)
 	sheet.open(self)
 	input.grab_focus()
 	input.select_all()

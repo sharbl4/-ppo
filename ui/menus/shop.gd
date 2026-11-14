@@ -1,20 +1,13 @@
 extends MenuScreen
 
-## Магазин: вкладки «Скины», «Локации», «Уровни» (SegmentedTabs) по каталогу ShopCatalog,
+## Магазин скинов по каталогу ShopCatalog,
 ## наверху — кошелёк (WalletChip). Карточка (Card) — превью, название, цена, подсказка
-## и кнопка: «Купить» (с подтверждением), «Надеть», «Надето», «Открыто» или «Скоро».
+## и кнопка: «Купить» (с подтверждением), «Надеть» или «Надето».
 ## Не хватает жетонов — кнопка выключена, в подсказке — сколько не хватает. Надетый
 ## скин — выбранная карточка. Превью героев «дышат».
 ## Покупка: жетоны улетают из кошелька в карточку, карточка вспыхивает (без вспышки при
 ## «меньше вспышек») и подпрыгивает, тост «Куплено!». «Надеть» — герой на карточке прыгает.
 ## «Меньше анимаций» — без полёта, дыхания и прыжков.
-
-## Вкладки: вид товара и заголовок (у бонусных уровней пока «скоро»)
-const TABS: Array[Dictionary] = [
-	{"type": ShopCatalog.SKIN, "title": "Скины"},
-	{"type": ShopCatalog.LOCATION, "title": "Локации"},
-	{"type": ShopCatalog.BONUS_LEVEL, "title": "Уровни · скоро"},
-]
 
 # Окно подтверждения покупки (пока открыто)
 var _buy_dialog: Dialog
@@ -23,7 +16,6 @@ var _cards: Dictionary[String, Card] = {}
 
 @onready var header: ScreenHeader = %Header
 @onready var wallet: WalletChip = %Wallet
-@onready var tabs: SegmentedTabs = %Tabs
 @onready var _pages: Control = %Pages
 @onready var _effects: Control = %Effects
 @onready var _margin: MarginContainer = $Margin
@@ -35,16 +27,10 @@ func _ready() -> void:
 		_margin.add_theme_constant_override(side, UiTokens.SPACE_4)
 	_layout.add_theme_constant_override(&"separation", UiTokens.SPACE_2)
 	header.back_pressed.connect(go_back)
-	var titles: PackedStringArray = []
-	for tab: Dictionary in TABS:
-		_pages.add_child(_make_page(tab["type"]))
-		titles.append(tab["title"])
-	# Страницы — до вкладок: вкладки сразу показывают первую
-	tabs.tabs = titles
-	tabs.tab_changed.connect(_focus_first)
+	_pages.add_child(_make_skin_page())
 	refresh()
 	# Для клавиатуры и пульта — фокус на первой доступной кнопке
-	_focus_first(0)
+	_focus_first()
 
 
 func _process(_delta: float) -> void:
@@ -52,8 +38,6 @@ func _process(_delta: float) -> void:
 	var time: float = Time.get_ticks_msec() / 1000.0
 	var phase: float = 0.0
 	for id: String in _cards:
-		if ShopCatalog.find(id)["type"] != ShopCatalog.SKIN:
-			continue
 		var preview: Control = preview_of(id)
 		phase += 1.0
 		if UiMotion.reduced():
@@ -80,16 +64,17 @@ func preview_of(id: String) -> Control:
 	return _cards[id].find_child("Preview", true, false)
 
 
-## Страница вкладки: карточки в ряд, листаются вбок. Край тает, только если в ту сторону
-## есть что листать
-func _make_page(type: String) -> EdgeFade:
+## Карточки листаются вбок, а на низком экране доступны и через вертикальную прокрутку.
+## Край тает, только если в ту сторону есть что листать.
+func _make_skin_page() -> EdgeFade:
 	var page: EdgeFade = EdgeFade.new()
-	page.name = type.to_pascal_case()
+	page.name = "Skins"
 	page.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.name = "Scroll"
 	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	scroll.get_v_scroll_bar().custom_minimum_size.x = UiTokens.SPACE_2
 	page.add_child(scroll)
 	var bar: HScrollBar = scroll.get_h_scroll_bar()
 	bar.value_changed.connect(_update_fade.bind(page, bar).unbind(1))
@@ -101,7 +86,7 @@ func _make_page(type: String) -> EdgeFade:
 	cards.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	cards.add_theme_constant_override(&"separation", UiTokens.SPACE_3)
 	scroll.add_child(cards)
-	for item: Dictionary in ShopCatalog.items_of(type):
+	for item: Dictionary in ShopCatalog.items_of(ShopCatalog.SKIN):
 		var card: Card = _make_card(item)
 		cards.add_child(card)
 		_cards[item["id"]] = card
@@ -140,7 +125,7 @@ func _make_card(item: Dictionary) -> Card:
 
 	lines.add_child(_label(item["name"], &"LabelHeading"))
 	lines.add_child(_price_line(item))
-	var hint: Label = _label("", &"LabelCaption")
+	var hint: Label = _label("", &"LabelSmall")
 	hint.name = "Hint"
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lines.add_child(hint)
@@ -189,17 +174,13 @@ func _update_card(card: Card, item: Dictionary) -> void:
 	var id: String = item["id"]
 	var button: GameButton = card.find_child("Button", true, false)
 	(card.find_child("Hint", true, false) as Label).text = _hint_text(item)
-	card.selected = item["type"] == ShopCatalog.SKIN and Progress.equipped_skin == id
+	card.selected = Progress.equipped_skin == id
 	button.variant = GameButton.Variant.GHOST
 	button.disabled = true
-	if item.get("soon", false):
-		button.text = "Скоро"
-	elif not Progress.is_owned(id):
+	if not Progress.is_owned(id):
 		button.text = "Купить"
 		button.variant = GameButton.Variant.PRIMARY
 		button.disabled = not Progress.can_buy(id)
-	elif item["type"] != ShopCatalog.SKIN:
-		button.text = "Открыто"
 	elif Progress.equipped_skin == id:
 		button.text = "Надето"
 	else:
@@ -208,12 +189,8 @@ func _update_card(card: Card, item: Dictionary) -> void:
 		button.disabled = false
 
 
-## Подсказка под ценой: пометка товара, «скоро» или сколько не хватает. Иначе пусто
+## Подсказка под ценой: сколько жетонов не хватает. Иначе пусто
 func _hint_text(item: Dictionary) -> String:
-	if item.has("note"):
-		return item["note"]
-	if item.get("soon", false):
-		return "Скоро в игре"
 	if Progress.is_owned(item["id"]):
 		return ""
 	var missing: int = item["price"] - Progress.wallet_tokens
@@ -222,9 +199,9 @@ func _hint_text(item: Dictionary) -> String:
 	return ""
 
 
-## Фокус на первую доступную кнопку вкладки tab. Все выключены — на «Назад»
-func _focus_first(tab: int) -> void:
-	for card: Node in _pages.get_child(tab).get_node("Scroll/Cards").get_children():
+## Фокус на первую доступную кнопку. Все выключены — на «Назад»
+func _focus_first() -> void:
+	for card: Node in _pages.get_node("Skins/Scroll/Cards").get_children():
 		var button: Button = card.find_child("Button", true, false)
 		if not button.disabled:
 			button.grab_focus()
@@ -238,14 +215,14 @@ func _focus_item(id: String) -> void:
 	if not button.disabled:
 		button.grab_focus()
 	else:
-		_focus_first(tabs.current)
+		_focus_first()
 
 
 ## Кнопка на карточке: не куплен — купить, куплен скин — надеть
 func _on_item_pressed(id: String) -> void:
 	if not Progress.is_owned(id):
 		_ask_buy(id)
-	elif ShopCatalog.find(id)["type"] == ShopCatalog.SKIN:
+	else:
 		_equip(id)
 
 

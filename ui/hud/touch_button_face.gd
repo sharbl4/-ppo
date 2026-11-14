@@ -1,8 +1,8 @@
 class_name TouchButtonFace
 extends Node2D
 
-## Лицо сенсорной кнопки в палитре: белый круг с обводкой и тёмная стрелка; нажата —
-## круг зелёный (PRIMARY), стрелка белая, кнопка сжимается до PRESS_SCALE и пружинит
+## Лицо сенсорной кнопки: снеговой круг с синей обводкой и графитовой стрелкой;
+## нажата — круг красный, стрелка снеговая, кнопка сжимается до PRESS_SCALE и пружинит
 ## обратно («Меньше анимаций» — без сжатия). В покое полупрозрачна (TOUCH_IDLE_ALPHA). Ставится ребёнком TouchScreenButton:
 ## текстуры и зона касания кнопки остаются как были, лицо только рисует (текстуру
 ## кнопки прячет self_modulate). draw_face() рисует то же в значке подсказки.
@@ -40,7 +40,7 @@ static func draw_face(canvas: CanvasItem, center: Vector2, side: float, action: 
 	var radius: float = side / 2.0 * DISC_SHARE
 	var outline: float = maxf(side / SIZE * UiTokens.OUTLINE, 1.0)
 	canvas.draw_circle(center, radius, UiTokens.PRIMARY if is_pressed else UiTokens.SURFACE, true, -1.0, true)
-	canvas.draw_circle(center, radius - outline / 2.0, UiTokens.PRIMARY_DARK if is_pressed else UiTokens.BORDER,
+	canvas.draw_circle(center, radius - outline / 2.0, UiTokens.PRIMARY_DARK if is_pressed else UiTokens.IRTYSH_BLUE,
 			false, outline, true)
 	var points: PackedVector2Array = PackedVector2Array()
 	for point: Vector2 in ARROWS[action]:

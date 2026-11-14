@@ -116,5 +116,5 @@ texture = ExtResource("1_fy2tl")
 physics_layer_0/collision_layer = 1
 terrain_set_0/mode = 2
 terrain_set_0/terrain_0/name = "Земля"
-terrain_set_0/terrain_0/color = Color(0.35, 0.6, 0.3, 1)
+terrain_set_0/terrain_0/color = Color(0.223529, 0.482353, 0.607843, 1)
 sources/0 = SubResource("TileSetAtlasSource_32wah")

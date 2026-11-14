@@ -15,7 +15,10 @@ extends RefCounted
 
 ## Включено ли «Меньше анимаций»
 static func reduced() -> bool:
-	return Settings.reduce_motion
+	# В редакторе @tool-узлы рисуются без запущенного автозагрузчика настроек.
+	if Engine.is_editor_hint():
+		return true
+	return is_instance_valid(Settings) and Settings.get(&"reduce_motion") == true
 
 
 ## Новый твин для узла вместо прежнего (прежний останавливается там, где был).

@@ -6,9 +6,9 @@ extends CanvasLayer
 ## Зона касания TouchScreenButton масштабируется вместе с кнопкой.
 
 ## Отступ от края экрана
-const MARGIN: float = 16.0
+const MARGIN: float = UiTokens.TOUCH_MARGIN
 ## Высота угла с кнопками
-const HEIGHT: float = 56.0
+const HEIGHT: float = UiTokens.TOUCH_HEIGHT
 
 # Стрелки «влево-вправо» и прыжок — каждый в своём углу
 @onready var arrows: Control = $LeftCorner

@@ -37,6 +37,9 @@ func _ready() -> void:
 	for side: StringName in [&"margin_left", &"margin_top", &"margin_right", &"margin_bottom"]:
 		_margin.add_theme_constant_override(side, UiTokens.SPACE_4)
 	_round_row.add_theme_constant_override(&"separation", UiTokens.SPACE_5)
+	for content: Control in [_play_pulse, _round_row]:
+		content.minimum_size_changed.connect(_sync_button_slot.bind(content))
+		_sync_button_slot(content)
 	_play_button.pressed.connect(GameState.go_to_scene.bind(LEVEL_SELECT))
 	_shop_button.pressed.connect(GameState.go_to_scene.bind(SHOP))
 	_my_levels_button.pressed.connect(GameState.go_to_scene.bind(MY_LEVELS))
@@ -46,14 +49,19 @@ func _ready() -> void:
 	_exit_button.pressed.connect(go_back)
 	# На телефоне игру закрывают жестом системы, кнопка не нужна
 	_exit_button.visible = not OS.has_feature("mobile")
-	_play_button.grab_focus()
+	if UiRouter.consume_splash_intro():
+		_logo.modulate.a = 0.0
+		_play_pulse.hide()
+		_round_row.hide()
+	else:
+		_play_button.grab_focus()
+		_appear.call_deferred()
 	if OS.is_debug_build() and not InputMap.has_action(GALLERY_ACTION):
 		# Действие создаём здесь, а не в project.godot, чтобы его не было в релизе
 		InputMap.add_action(GALLERY_ACTION)
 		var key: InputEventKey = InputEventKey.new()
 		key.physical_keycode = GALLERY_KEY
 		InputMap.action_add_event(GALLERY_ACTION, key)
-	_appear.call_deferred()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -82,6 +90,40 @@ func _appear() -> void:
 	var tween: Tween = create_tween().set_parallel(true)
 	UiMotion.pop_in_each(tween, [_logo, _play_pulse] + _round_row.get_children(), UiTokens.STAGGER)
 	tween.chain().tween_callback(_breathe)
+
+
+## VBox раскладывает слоты, а содержимое внутри них может двигаться независимо.
+func _sync_button_slot(content: Control) -> void:
+	content.get_parent_control().custom_minimum_size = content.get_combined_minimum_size()
+
+
+## Вызывается роутером после того, как заголовок заставки приехал на место логотипа.
+func begin_splash_menu_entrance() -> void:
+	if UiMotion.reduced():
+		finish_splash_menu_entrance()
+		return
+	# Обе группы стартуют за краем окна. Одинаковый сдвиг сохраняет расстояние между ними.
+	var shift: float = get_viewport_rect().end.y - _play_pulse.get_global_rect().position.y
+	var tween: Tween = create_tween().set_parallel(true)
+	_slide_buttons(tween, _play_pulse, shift, 0.0)
+	_slide_buttons(tween, _round_row, shift, UiTokens.STAGGER)
+	tween.chain().tween_callback(finish_splash_menu_entrance)
+
+
+func _slide_buttons(tween: Tween, content: Control, shift: float, delay: float) -> void:
+	content.position.y = shift
+	content.show()
+	UiMotion.ease_property(tween, content, ^"position:y", 0.0, UiTokens.DURATION_TRANSITION,
+			UiTokens.EASE_APPEAR).set_delay(delay)
+
+
+## Открыть меню без движения или завершить выезд кнопок.
+func finish_splash_menu_entrance() -> void:
+	_logo.modulate.a = 1.0
+	_play_pulse.show()
+	_round_row.show()
+	_play_button.grab_focus()
+	_breathe()
 
 
 ## «Играть» мягко пульсирует: тянет нажать. «Меньше анимаций» — стоит

@@ -13,6 +13,7 @@ extends SceneTree
 ## Сохранение пишется в отдельный файл, настоящее не трогаем.
 
 const SANDBOX: String = "res://levels/sandbox/level_sandbox.tscn"
+const SOVIET: String = "res://levels/main/level_02_soviet.tscn"
 const METRO: String = "res://levels/main/level_metro.tscn"
 const LEVEL_COMPLETE: String = "res://ui/screens/level_complete.tscn"
 const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
@@ -140,6 +141,7 @@ func finish_sandbox(next_level: String, level_time: float, gained: int, tokens: 
 	sounds.clear()
 	finish.call("_on_body_entered", current_scene.get_node("Player"))
 	if last:
+		game_state.last_level_path = SOVIET
 		game_state.last_next_level = ""
 	check(await wait_scene("LevelComplete"), "финиш открывает итоги уровня")
 	# Итоги открываются под шторкой (UiRouter): касания до экрана доходят, когда она поднялась
@@ -220,12 +222,14 @@ func test_next_from_list() -> void:
 	# в работе (wip) — только в отладочной сборке
 	var expected: String = ""
 	var release: String = ""
-	for i in range(mains.find(SANDBOX) + 1, mains.size()):
-		var index: int = levels.find(mains[i])
+	for i in range(levels.find(SANDBOX) + 1, list.size()):
+		var index: int = i
+		if list[index]["kind"] != "main":
+			continue
 		if expected == "" and levels.is_available(index):
-			expected = mains[i]
+			expected = list[index]["path"]
 		if release == "" and levels.is_ready(index):
-			release = mains[i]
+			release = list[index]["path"]
 	check(levels.next_main(SANDBOX) == expected,
 			"после песочницы — первый доступный основной: «%s»" % expected)
 	levels.show_wip = false
@@ -237,7 +241,7 @@ func test_next_from_list() -> void:
 	await finish_sandbox("", 30.0, 0, 0)
 	check(game_state.last_next_level == expected, "финиш без next_level берёт уровень из списка")
 	await wait_reveal()
-	check(button("NextButton").text == ("Дальше" if expected != "" else "Финал"),
+	check(button("NextButton").text == ("Дальше" if expected != "" else "К уровням"),
 			"кнопка — «%s»" % button("NextButton").text)
 	game_state.reset_game()
 	await finish_sandbox(other_level_path, 30.0, 0, 0)
@@ -324,8 +328,8 @@ func test_record_pulse() -> void:
 			elif appeared:
 				dimmed = true
 		var gold: Color = label.get_theme_color(&"font_color")
-		var always_gold: bool = appeared and not dimmed and gold.is_equal_approx(Color("b8860b"))
-		check(gold.is_equal_approx(Color("b8860b")), "рекорд — золотой")
+		var always_gold: bool = appeared and not dimmed and gold.is_equal_approx(UiTokens.GOLD_DARK)
+		check(gold.is_equal_approx(UiTokens.GOLD_DARK), "рекорд — золотой")
 		if reduce:
 			check(always_gold, "с «меньше вспышек» рекорд просто золотой")
 		else:
@@ -391,7 +395,7 @@ func test_final_and_win_screen() -> void:
 	check(current_scene.get_node("%TimeLabel").text == "Общее время: 00:25.0",
 			current_scene.get_node("%TimeLabel").text)
 	current_scene.get_node("%RestartButton").pressed.emit()
-	check(await wait_scene("LevelSandbox"), "«Играть заново» — с первого уровня")
+	check(await wait_scene("CentralDistrict"), "«Играть заново» — с первого уровня")
 	check(game_state.score == 0 and game_state.run_time == 0.0, "с нуля: счёт и время")
 
 

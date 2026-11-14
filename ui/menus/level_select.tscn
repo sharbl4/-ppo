@@ -73,10 +73,22 @@ layout_mode = 2
 size_flags_horizontal = 4
 script = ExtResource("7_dots")
 
-[node name="PlayButton" type="Button" parent="Margin/Layout"]
-unique_name_in_owner = true
+[node name="Actions" type="HBoxContainer" parent="Margin/Layout"]
 layout_mode = 2
 size_flags_horizontal = 4
+
+[node name="PlayButton" type="Button" parent="Margin/Layout/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
 text = "Играть"
 script = ExtResource("8_button")
 icon_name = &"play"
+
+[node name="RestartChapterButton" type="Button" parent="Margin/Layout/Actions"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "С начала"
+script = ExtResource("8_button")
+variant = 1
+icon_name = &"rotate-ccw"

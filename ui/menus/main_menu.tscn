@@ -59,7 +59,8 @@ script = ExtResource("6_wallet")
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"LabelLogo"
-text = "Выбраться из Омска"
+theme_override_font_sizes/font_size = 28
+text = "Попытайся покинуть Омск"
 horizontal_alignment = 1
 
 [node name="TopGap" type="Control" parent="Margin/Layout"]
@@ -67,13 +68,21 @@ layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2
 
-[node name="PlayPulse" type="CenterContainer" parent="Margin/Layout"]
-unique_name_in_owner = true
+[node name="PlaySlot" type="Control" parent="Margin/Layout"]
 layout_mode = 2
-size_flags_horizontal = 4
 mouse_filter = 2
 
-[node name="PlayButton" type="Button" parent="Margin/Layout/PlayPulse"]
+[node name="PlayPulse" type="CenterContainer" parent="Margin/Layout/PlaySlot"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="PlayButton" type="Button" parent="Margin/Layout/PlaySlot/PlayPulse"]
 unique_name_in_owner = true
 layout_mode = 2
 tooltip_text = "Играть"
@@ -85,15 +94,25 @@ layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2
 
-[node name="RoundRow" type="HBoxContainer" parent="Margin/Layout"]
-unique_name_in_owner = true
+[node name="RoundSlot" type="Control" parent="Margin/Layout"]
 layout_mode = 2
+mouse_filter = 2
+
+[node name="RoundRow" type="HBoxContainer" parent="Margin/Layout/RoundSlot"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 alignment = 1
 
-[node name="Shop" type="VBoxContainer" parent="Margin/Layout/RoundRow"]
+[node name="Shop" type="VBoxContainer" parent="Margin/Layout/RoundSlot/RoundRow"]
 layout_mode = 2
 
-[node name="ShopButton" type="Button" parent="Margin/Layout/RoundRow/Shop"]
+[node name="ShopButton" type="Button" parent="Margin/Layout/RoundSlot/RoundRow/Shop"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
@@ -102,16 +121,16 @@ diameter = 0
 variant = 1
 icon_name = &"shopping-bag"
 
-[node name="Caption" type="Label" parent="Margin/Layout/RoundRow/Shop"]
+[node name="Caption" type="Label" parent="Margin/Layout/RoundSlot/RoundRow/Shop"]
 layout_mode = 2
 theme_type_variation = &"LabelBold"
 text = "Магазин"
 horizontal_alignment = 1
 
-[node name="MyLevels" type="VBoxContainer" parent="Margin/Layout/RoundRow"]
+[node name="MyLevels" type="VBoxContainer" parent="Margin/Layout/RoundSlot/RoundRow"]
 layout_mode = 2
 
-[node name="MyLevelsButton" type="Button" parent="Margin/Layout/RoundRow/MyLevels"]
+[node name="MyLevelsButton" type="Button" parent="Margin/Layout/RoundSlot/RoundRow/MyLevels"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
@@ -120,16 +139,16 @@ diameter = 0
 variant = 1
 icon_name = &"pencil-ruler"
 
-[node name="Caption" type="Label" parent="Margin/Layout/RoundRow/MyLevels"]
+[node name="Caption" type="Label" parent="Margin/Layout/RoundSlot/RoundRow/MyLevels"]
 layout_mode = 2
 theme_type_variation = &"LabelBold"
 text = "Мои уровни"
 horizontal_alignment = 1
 
-[node name="Settings" type="VBoxContainer" parent="Margin/Layout/RoundRow"]
+[node name="Settings" type="VBoxContainer" parent="Margin/Layout/RoundSlot/RoundRow"]
 layout_mode = 2
 
-[node name="SettingsButton" type="Button" parent="Margin/Layout/RoundRow/Settings"]
+[node name="SettingsButton" type="Button" parent="Margin/Layout/RoundSlot/RoundRow/Settings"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
@@ -138,16 +157,16 @@ diameter = 0
 variant = 1
 icon_name = &"settings"
 
-[node name="Caption" type="Label" parent="Margin/Layout/RoundRow/Settings"]
+[node name="Caption" type="Label" parent="Margin/Layout/RoundSlot/RoundRow/Settings"]
 layout_mode = 2
 theme_type_variation = &"LabelBold"
 text = "Настройки"
 horizontal_alignment = 1
 
-[node name="Credits" type="VBoxContainer" parent="Margin/Layout/RoundRow"]
+[node name="Credits" type="VBoxContainer" parent="Margin/Layout/RoundSlot/RoundRow"]
 layout_mode = 2
 
-[node name="CreditsButton" type="Button" parent="Margin/Layout/RoundRow/Credits"]
+[node name="CreditsButton" type="Button" parent="Margin/Layout/RoundSlot/RoundRow/Credits"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
@@ -156,7 +175,7 @@ diameter = 0
 variant = 1
 icon_name = &"users"
 
-[node name="Caption" type="Label" parent="Margin/Layout/RoundRow/Credits"]
+[node name="Caption" type="Label" parent="Margin/Layout/RoundSlot/RoundRow/Credits"]
 layout_mode = 2
 theme_type_variation = &"LabelBold"
 text = "Авторы"
