@@ -76,6 +76,13 @@ func _physics_process(delta: float) -> void:
 	global_position = center + _shake_offset()
 
 
+## Переставить камеру сразу после переноса героя между улицей и переходом.
+func snap_to_player() -> void:
+	_started = false
+	_physics_process(0.0)
+	force_update_scroll()
+
+
 ## Тряхнуть камеру: сила в px, затухание за duration секунд.
 ## С «Меньше анимаций» не трясём совсем — это движение, а не проявление
 func shake(strength: float, duration: float = UiTokens.SHAKE_TIME) -> void:

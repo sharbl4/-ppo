@@ -86,6 +86,7 @@ const _TRANSPORT_PROPS: Dictionary = {
 const _NEXT_LEVEL_PROP: Dictionary = {
 	"next_level": {"title": "Следующий уровень", "kind": "text", "default": "",
 			"max_length": 200, "hidden": true},
+	"continue_directly": {"title": "Переход сразу", "kind": "bool", "default": false, "hidden": true},
 }
 
 ## Все объекты уровня в порядке палитры

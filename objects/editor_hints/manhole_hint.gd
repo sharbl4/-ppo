@@ -25,9 +25,9 @@ func draw_hint() -> void:
 	var x: float = width / 2.0 - bar_length / 2.0
 	var y: float = -16.0
 	var px_per_second: float = bar_length / total
-	draw_rect(Rect2(x, y, (up - warn) * px_per_second, 3), Color(0.3, 0.9, 0.3))
-	draw_rect(Rect2(x + (up - warn) * px_per_second, y, warn * px_per_second, 3), Color(1.0, 0.6, 0.1))
-	draw_rect(Rect2(x + up * px_per_second, y, down * px_per_second, 3), Color(0.95, 0.25, 0.2))
+	draw_rect(Rect2(x, y, (up - warn) * px_per_second, 3), UiTokens.IRTYSH_BLUE)
+	draw_rect(Rect2(x + (up - warn) * px_per_second, y, warn * px_per_second, 3), UiTokens.STEPPE_GOLD)
+	draw_rect(Rect2(x + up * px_per_second, y, down * px_per_second, 3), UiTokens.FORTRESS_RED)
 	var start: float = x + fmod(phase, total) * px_per_second
 	draw_line(Vector2(start, y - 2), Vector2(start, y + 5), Color.WHITE, 1.0)
 	draw_string(ThemeDB.fallback_font, Vector2(x, y - 3), "%.1f / %.1f с" % [up, down],

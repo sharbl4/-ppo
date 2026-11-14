@@ -61,7 +61,7 @@ static func parse(text: String, issues: Array[LevelIssue]) -> LevelData:
 ## Уровень из словаря JSON (см. parse)
 static func from_dict(raw: Dictionary, issues: Array[LevelIssue]) -> LevelData:
 	if raw.get("format") != FORMAT:
-		issues.append(LevelIssue.error(&"not_level", "Это не уровень «Выбраться из Омска»"))
+		issues.append(LevelIssue.error(&"not_level", "Это не уровень «Попытайся покинуть Омск»"))
 		return null
 	var version: Variant = raw.get("version", 1.0)
 	var from: int = int(version) if (version is float or version is int) and version >= 1 else 1

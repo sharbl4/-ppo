@@ -53,12 +53,18 @@ var _piece_spins: Array[float] = []
 @onready var front_half: Node2D = $Body/Pose/Placeholder/FrontHalf
 @onready var back_wheel: Node2D = $Body/Pose/Placeholder/BackWheel
 @onready var front_wheel: Node2D = $Body/Pose/Placeholder/FrontWheel
+@onready var deck_back: Polygon2D = $Body/Pose/Placeholder/BackHalf/DeckBack
+@onready var deck_front: Polygon2D = $Body/Pose/Placeholder/FrontHalf/DeckFront
+@onready var deck_sticker: Polygon2D = $Body/Pose/Placeholder/BackHalf/Sticker
 
 
 func _ready() -> void:
 	direction = start_direction
 	body.scale.x = direction
 	speed = speed_ratio * Tempo.HERO_SPEED
+	deck_back.color = UiTokens.SCOOTER_YELLOW
+	deck_front.color = UiTokens.SCOOTER_PURPLE
+	deck_sticker.color = UiTokens.SCOOTER_PURPLE
 
 
 ## Колёса крутятся: за оборот самокат проезжает длину колеса

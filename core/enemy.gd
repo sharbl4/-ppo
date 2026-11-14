@@ -159,7 +159,7 @@ func _make_stars() -> Node2D:
 	ring.scale = Vector2(1.0, 0.4)
 	for i in 3:
 		var star: Polygon2D = Polygon2D.new()
-		star.color = Color(1.0, 0.9, 0.2, 1.0)
+		star.color = UiTokens.GOLD
 		star.polygon = PackedVector2Array([
 			Vector2(0, -3), Vector2(1, -1), Vector2(3, 0), Vector2(1, 1),
 			Vector2(0, 3), Vector2(-1, 1), Vector2(-3, 0), Vector2(-1, -1)])

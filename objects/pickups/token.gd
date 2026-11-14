@@ -2,6 +2,8 @@ extends Area2D
 
 ## Жетон омского метро: герой касается — получает жетон, жетон исчезает
 
+signal picked_up
+
 const SCORE_POPUP: PackedScene = preload("res://objects/effects/score_popup.tscn")
 
 ## Наклон качается в 0.7 раза реже парения — чтобы не совпадал с ним
@@ -46,6 +48,7 @@ func _on_body_entered(body: Node2D) -> void:
 		Sfx.play(&"token")
 		Progress.mark_done(&"token")
 		_show_tokens()
+		picked_up.emit()
 		queue_free()
 
 

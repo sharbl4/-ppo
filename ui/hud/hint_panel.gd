@@ -31,6 +31,8 @@ var touch_icons: bool = OS.has_feature("mobile")
 var current_zone: Node = null
 
 var _fade_tween: Tween
+var _hide_request: int = 0
+var _extra_top: float = 0.0
 
 @onready var panel: PanelContainer = $Center/Panel
 @onready var label: Label = $Center/Panel/Row/Label
@@ -51,13 +53,20 @@ func _ready() -> void:
 
 func _apply_safe_area() -> void:
 	var insets: Vector4 = SafeArea.viewport_insets(get_viewport())
-	(get_node("Center") as Control).offset_top = UiTokens.HINT_TOP + insets.y
-	(get_node("Center") as Control).offset_bottom = UiTokens.HINT_TOP + insets.y
+	var top: float = UiTokens.HINT_TOP + insets.y + _extra_top
+	(get_node("Center") as Control).offset_top = top
+	(get_node("Center") as Control).offset_bottom = top
+
+
+func set_extra_top(value: float) -> void:
+	_extra_top = value
+	_apply_safe_area()
 
 
 ## Показать подсказку зоны (если на плашке другая — заменить).
 ## Текст и значок обновляем всегда: могли переключить «левшу»
 func show_hint(zone: Node, text: String, icon: int) -> void:
+	_hide_request += 1
 	current_zone = zone
 	_set_text(text)
 	_set_icon(icon)
@@ -68,12 +77,27 @@ func show_hint(zone: Node, text: String, icon: int) -> void:
 func hide_hint(zone: Node) -> void:
 	if zone != current_zone:
 		return
-	current_zone = null
-	_fade_to(0.0)
+	_hide_request += 1
+	var request: int = _hide_request
+	if not Settings.show_hints:
+		current_zone = null
+		_fade_to(0.0)
+	else:
+		_hide_after_hold(zone, request)
 	# Герой может стоять ещё в одной зоне — пусть она покажет свою
 	for other: Node in get_tree().get_nodes_in_group("hint_zones"):
 		if other != zone:
 			other.update_hint()
+
+
+## Даём игроку время дочитать текст после выхода из зоны. Новая подсказка
+## или отключение подсказок отменяют отложенное скрытие.
+func _hide_after_hold(zone: Node, request: int) -> void:
+	await get_tree().create_timer(UiTokens.HINT_EXIT_HOLD).timeout
+	if request != _hide_request or not is_instance_valid(zone) or current_zone != zone:
+		return
+	current_zone = null
+	_fade_to(0.0)
 
 
 ## Видна ли подсказка (или появляется)

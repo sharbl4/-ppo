@@ -1,11 +1,10 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://ui/menus/shop.gd" id="1_screen"]
 [ext_resource type="Theme" path="res://ui/theme/game_theme.tres" id="2_theme"]
 [ext_resource type="PackedScene" path="res://ui/components/menu_background.tscn" id="3_background"]
 [ext_resource type="PackedScene" path="res://ui/components/screen_header.tscn" id="4_header"]
 [ext_resource type="Script" path="res://ui/components/wallet_chip.gd" id="5_wallet"]
-[ext_resource type="PackedScene" path="res://ui/components/segmented_tabs.tscn" id="6_tabs"]
 [ext_resource type="Script" path="res://ui/components/safe_area_margin.gd" id="safe_area_margin"]
 
 [node name="Shop" type="Control"]
@@ -43,11 +42,11 @@ unique_name_in_owner = true
 layout_mode = 2
 script = ExtResource("5_wallet")
 
-[node name="Tabs" parent="Margin/Layout" node_paths=PackedStringArray("pages") instance=ExtResource("6_tabs")]
-unique_name_in_owner = true
+[node name="SectionTitle" type="Label" parent="Margin/Layout"]
 layout_mode = 2
-size_flags_horizontal = 4
-pages = NodePath("../Pages")
+theme_type_variation = &"LabelHeading"
+text = "Скины"
+horizontal_alignment = 1
 
 [node name="Pages" type="Control" parent="Margin/Layout"]
 unique_name_in_owner = true

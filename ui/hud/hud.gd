@@ -24,6 +24,15 @@ var _heart_tweens: Dictionary[TextureRect, Tween] = {}
 # Отладочные надписи: правый край и верх из сцены (к ним прибавляется вырез)
 var _debug_speed_base: Vector2 = Vector2.ZERO
 var _fps_counter_base: Vector2 = Vector2.ZERO
+var _progress_player: Node2D
+var _progress_start_x: float
+var _progress_finish_x: float
+var _boss_panel: CenterContainer
+var _boss_row: HBoxContainer
+var _boss_name: Label
+var _boss_hearts: Array[TextureRect] = []
+var _boss_meter: ProgressBar
+var _timer_allowed: bool = true
 
 @onready var _margin: MarginContainer = $Margin
 @onready var _hearts_row: HBoxContainer = %HeartsRow
@@ -33,6 +42,9 @@ var _fps_counter_base: Vector2 = Vector2.ZERO
 # Таймер прохождения уровня, сверху по центру
 @onready var _level_time: PanelContainer = $LevelTime
 @onready var _level_time_label: Label = %TimeText
+@onready var _level_progress: CenterContainer = $LevelProgress
+@onready var _progress_bar: ProgressBar = %ProgressBar
+@onready var _progress_percent: Label = %ProgressPercent
 @onready var _pause_button: Button = $PauseButton
 @onready var _pause_icon: Panel = $PauseButton/Icon
 # Отладочная скорость игры и FPS (видны только в отладочной сборке)
@@ -48,6 +60,7 @@ var _fps_counter_base: Vector2 = Vector2.ZERO
 
 func _ready() -> void:
 	_build()
+	_build_boss_panel()
 	SafeArea.watch(self, _apply_safe_area)
 	GameState.lives_changed.connect(_on_lives_changed)
 	GameState.score_changed.connect(_score.set_count.bind(true))
@@ -73,23 +86,105 @@ func _ready() -> void:
 	_appear.call_deferred()
 
 
+func _build_boss_panel() -> void:
+	_boss_panel = CenterContainer.new()
+	_boss_panel.name = "BossPanel"
+	_boss_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_boss_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_panel.theme = _level_progress.theme
+	add_child(_boss_panel)
+	var chip: PanelContainer = PanelContainer.new()
+	chip.theme_type_variation = &"PanelChip"
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_panel.add_child(chip)
+	_boss_row = HBoxContainer.new()
+	_boss_row.add_theme_constant_override(&"separation", UiTokens.SPACE_2)
+	_boss_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_child(_boss_row)
+	_boss_name = Label.new()
+	_boss_name.theme_type_variation = &"LabelBold"
+	_boss_row.add_child(_boss_name)
+	_boss_panel.hide()
+
+
+## Имя и жизни видны только во время боя.
+func set_boss_health(title: String, remaining: int, maximum: int) -> void:
+	_boss_panel.visible = remaining > 0
+	if _boss_meter != null:
+		_boss_meter.hide()
+	if remaining <= 0:
+		$HintPanel.set_extra_top(0.0)
+		return
+	_boss_name.text = title
+	while _boss_hearts.size() < maximum:
+		var heart: TextureRect = TextureRect.new()
+		heart.texture = preload("res://assets/ui/icons/heart.svg")
+		heart.custom_minimum_size = Vector2.ONE * UiTokens.HUD_HEART_SIZE
+		heart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		heart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		heart.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_boss_row.add_child(heart)
+		_boss_hearts.append(heart)
+	for i: int in _boss_hearts.size():
+		_boss_hearts[i].visible = i < maximum
+		_boss_hearts[i].modulate = UiTokens.DANGER if i < remaining else UiTokens.DISABLED_TEXT
+	$HintPanel.set_extra_top(_boss_panel.get_combined_minimum_size().y + UiTokens.SPACE_1)
+
+
+## Спокойный сюжетный бой отмечает этапы полосой вместо сердечек.
+func set_boss_meter(title: String, remaining: int, maximum: int) -> void:
+	_boss_panel.visible = remaining > 0
+	if remaining <= 0:
+		$HintPanel.set_extra_top(0.0)
+		return
+	_boss_name.text = title
+	for heart: TextureRect in _boss_hearts:
+		heart.hide()
+	if _boss_meter == null:
+		_boss_meter = %ProgressBar.duplicate() as ProgressBar
+		_boss_meter.custom_minimum_size.x = 104
+		_boss_row.add_child(_boss_meter)
+	_boss_meter.max_value = maximum
+	_boss_meter.value = remaining
+	_boss_meter.show()
+	$HintPanel.set_extra_top(_boss_panel.get_combined_minimum_size().y + UiTokens.SPACE_1)
+
+
+## Привязать полосу к координатам старта и финиша этой попытки.
+func track_level_progress(player: Node2D, finish_x: float) -> void:
+	_progress_player = player
+	_progress_start_x = player.global_position.x
+	_progress_finish_x = finish_x
+	_level_progress.show()
+	_set_level_progress(0.0)
+
+
+## Только касание финиша даёт 100%, даже если герой раньше пробежал дальше по X.
+func complete_level_progress() -> void:
+	_progress_player = null
+	_set_level_progress(100.0)
+
+
+func _set_level_progress(percent: float) -> void:
+	_progress_bar.value = percent
+	var text: String = "%d%%" % floori(percent)
+	if _progress_percent.text != text:
+		_progress_percent.text = text
+
+
 ## Размеры и сердечки — из токенов (один раз; отступы от выреза — _apply_safe_area)
 func _build() -> void:
+	_progress_bar.custom_minimum_size = Vector2(UiTokens.HUD_PROGRESS_WIDTH, UiTokens.HUD_PROGRESS_HEIGHT)
+	_progress_percent.custom_minimum_size.x = ceilf(_progress_percent.get_theme_font(&"font")
+			.get_string_size("100%", HORIZONTAL_ALIGNMENT_LEFT, -1.0,
+					_progress_percent.get_theme_font_size(&"font_size")).x)
+	($LevelProgress/Chip/Row as HBoxContainer).add_theme_constant_override(&"separation", UiTokens.SPACE_2)
 	(_margin.get_node("VBox") as VBoxContainer).add_theme_constant_override(&"separation", UiTokens.SPACE_1)
 	(_margin.get_node("VBox/TopRow") as HBoxContainer).add_theme_constant_override(&"separation",
 			UiTokens.SPACE_1)
 	_hearts_row.add_theme_constant_override(&"separation", UiTokens.SPACE_1)
 	for i: int in GameState.MAX_LIVES:
-		var heart: TextureRect = TextureRect.new()
-		heart.texture = load(UiTokens.ICON_DIR + "heart.svg")
-		heart.custom_minimum_size = Vector2.ONE * UiTokens.HUD_HEART_SIZE
-		heart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		heart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		heart.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		heart.pivot_offset = heart.custom_minimum_size / 2.0
-		heart.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_hearts_row.add_child(heart)
-		_hearts.append(heart)
+		_add_life_heart()
 	for row: Control in _bonus_rows.values():
 		(row.get_node("Row") as HBoxContainer).add_theme_constant_override(&"separation", UiTokens.SPACE_1)
 		var ring: Control = row.get_node("Row/Ring")
@@ -145,6 +240,12 @@ func _apply_safe_area() -> void:
 	_margin.add_theme_constant_override(&"margin_left", roundi(UiTokens.HUD_MARGIN + insets.x))
 	_margin.add_theme_constant_override(&"margin_top", roundi(UiTokens.HUD_MARGIN + insets.y))
 	_level_time.offset_top = UiTokens.HUD_MARGIN + insets.y
+	_level_progress.offset_left = insets.x
+	_level_progress.offset_right = -insets.z
+	_level_progress.position.y = UiTokens.HUD_PROGRESS_TOP + insets.y
+	_boss_panel.offset_left = insets.x
+	_boss_panel.offset_right = -insets.z
+	_boss_panel.position.y = UiTokens.HINT_TOP + insets.y
 	var hit: float = UiTokens.PAUSE_BUTTON_HIT
 	_pause_button.offset_left = -hit - insets.z
 	_pause_button.offset_right = -insets.z
@@ -161,6 +262,9 @@ func _apply_safe_area() -> void:
 ## при ускоренной игре (time_scale > 1) их меньше
 func _process(_delta: float) -> void:
 	_level_time_label.text = GameState.format_time(GameState.level_time)
+	if is_instance_valid(_progress_player) and not is_equal_approx(_progress_start_x, _progress_finish_x):
+		var fraction: float = inverse_lerp(_progress_start_x, _progress_finish_x, _progress_player.global_position.x)
+		_set_level_progress(clampf(fraction * 100.0, 0.0, 99.99))
 	for id: StringName in _bonus_rows:
 		var row: Control = _bonus_rows[id]
 		if row.visible:
@@ -186,14 +290,35 @@ func _update_bonus(id: StringName, row: Control) -> void:
 
 ## Таймер прохождения можно спрятать в настройках (сам он идёт дальше)
 func _on_settings_changed() -> void:
-	_level_time.visible = Settings.show_timer
+	_level_time.visible = Settings.show_timer and _timer_allowed
+
+
+func set_timer_allowed(allowed: bool) -> void:
+	_timer_allowed = allowed
+	_on_settings_changed()
+
+
+func _add_life_heart() -> void:
+	var heart: TextureRect = TextureRect.new()
+	heart.texture = preload("res://assets/ui/icons/heart.svg")
+	heart.custom_minimum_size = Vector2.ONE * UiTokens.HUD_HEART_SIZE
+	heart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	heart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	heart.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	heart.pivot_offset = heart.custom_minimum_size / 2.0
+	heart.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hearts_row.add_child(heart)
+	_hearts.append(heart)
 
 
 func _on_lives_changed(lives: int) -> void:
+	while _hearts.size() < lives:
+		_add_life_heart()
 	var animate: bool = _shown_lives >= 0 and not UiMotion.reduced()
 	for i: int in _hearts.size():
 		var heart: TextureRect = _hearts[i]
 		var full: bool = i < lives
+		heart.visible = full or i < GameState.MAX_LIVES
 		var was_full: bool = i < _shown_lives
 		var color: Color = UiTokens.DANGER if full else UiTokens.DISABLED
 		if not animate or full == was_full:

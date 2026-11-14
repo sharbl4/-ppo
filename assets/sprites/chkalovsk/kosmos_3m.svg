@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="204" height="304" viewBox="0 0 204 304">
+<polyline points="99,55 31,285 24,285" fill="none" stroke="#586065" stroke-width="1"/>
+<polyline points="106,45 163,282 172,282" fill="none" stroke="#586065" stroke-width="1"/>
+<polyline points="113,75 193,291" fill="none" stroke="#69706b" stroke-width="1"/>
+<polygon points="15,295 25,275 41,280 38,296" fill="#826357"/>
+<polygon points="147,295 150,274 169,273 179,296" fill="#765b51"/>
+<polygon points="179,295 181,279 195,282 203,296" fill="#725c56"/>
+<polyline points="156,277 170,294 175,294 160,277 156,277" fill="none" stroke="#b5b8b4" stroke-width="1"/>
+<polygon points="46,291 147,291 160,301 39,301" fill="#bacbd6"/>
+<polygon points="66,281 139,281 151,291 50,291" fill="#a8b1ac"/>
+<polygon points="63,274 138,274 144,284 58,284" fill="#456253"/>
+<rect x="65" y="272" width="72" height="5" fill="#68816f"/>
+<rect x="79" y="254" width="5" height="22" fill="#3d5247"/>
+<rect x="119" y="254" width="5" height="22" fill="#3d5247"/>
+<polyline points="74,275 84,255 98,272 111,257 128,274" fill="none" stroke="#314b40" stroke-width="3"/>
+<rect x="76" y="261" width="49" height="4" fill="#607b66"/>
+<polygon points="103,2 112,20 114,37 114,72 119,83 119,257 89,257 89,83 92,73 94,26 97,16" fill="#e8edf0"/>
+<polygon points="106,5 112,20 114,37 114,72 119,83 119,257 111,257 111,83 108,72 108,31" fill="#bacbd0"/>
+<polygon points="103,2 112,20 113,30 94,30 95,22 97,16" fill="#b24e36"/>
+<path fill="#e8e0cc" d="M95 26h4v3h-4zm8 0h4v3h-4zm8 0h2v3h-2z"/>
+<polygon points="94,46 107,42 114,46 114,50 105,47 94,52" fill="#ba5738"/>
+<polygon points="92,72 105,69 116,73 118,79 105,75 91,79" fill="#cb603c"/>
+<polygon points="89,86 104,83 119,87 119,93 106,89 89,93" fill="#bc5737"/>
+<path fill="#bd5838" d="M89 104h5v8h-5zm24 0h6v8h-6zM89 136h5v8h-5zm24 0h6v8h-6z"/>
+<rect x="89" y="113" width="30" height="2" fill="#9ca8a7"/>
+<rect x="89" y="160" width="30" height="2" fill="#a0adac"/>
+<rect x="89" y="190" width="30" height="2" fill="#9ca8a7"/>
+<rect x="89" y="228" width="30" height="3" fill="#a4b3b4"/>
+<path fill="#c46039" d="M89 175h30v9H89zm0 27h30v10H89zm0 42h30v8H89z"/>
+<path fill="#a84631" d="M110 175h9v9h-9zm0 27h9v10h-9zm0 42h9v8h-9z"/>
+<polygon points="90,245 80,257 91,257" fill="#b6c3c6"/>
+<polygon points="117,245 130,258 117,258" fill="#d2d9d7"/>
+<polyline points="92,242 90,247 90,262 99,262 101,254" fill="none" stroke="#704838" stroke-width="2"/>
+<polyline points="117,241 120,248 120,261 112,261 108,255" fill="none" stroke="#805748" stroke-width="2"/>
+<polygon points="95,257 113,257 115,265 93,265" fill="#252a30"/>
+<rect x="102" y="148" width="3" height="19" fill="#d8ded9"/>
+<rect x="99" y="199" width="4" height="11" fill="#6a7975"/>
+<rect x="92" y="110" width="6" height="3" fill="#f9f6e8"/>
+</svg>

@@ -48,4 +48,7 @@ func _leave() -> void:
 	if _leaving:
 		return
 	_leaving = true
-	GameState.go_to_scene(next_scene)
+	if next_scene == UiRouter.MAIN_MENU:
+		UiRouter.go_from_splash($Center/Lines/Title, $Background)
+	else:
+		GameState.go_to_scene(next_scene)

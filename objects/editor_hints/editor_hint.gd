@@ -8,7 +8,7 @@ extends Node2D
 ## Конкретные подсказки наследуют этот скрипт и переписывают draw_hint().
 
 ## Цвет подсказки
-@export var color: Color = Color(1.0, 0.85, 0.2, 0.9)
+@export var color: Color = UiTokens.GOLD
 
 
 func _ready() -> void:

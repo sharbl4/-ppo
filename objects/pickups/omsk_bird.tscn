@@ -17,26 +17,26 @@ shape = SubResource("CircleShape2D_bird")
 [node name="Body" type="Node2D" parent="."]
 
 [node name="Tail" type="Polygon2D" parent="Body"]
-color = Color(0.2, 0.35, 0.7, 1)
+color = Color(0.223529411764706, 0.482352941176471, 0.607843137254902, 1)
 polygon = PackedVector2Array(-6, 0, -12, -3, -13, 2, -11, 5, -6, 3)
 
 [node name="Torso" type="Polygon2D" parent="Body"]
-color = Color(0.95, 0.95, 1, 1)
+color = Color(0.843137254901961, 0.901960784313726, 0.929411764705882, 1)
 polygon = PackedVector2Array(-7, 0, -3, -4, 4, -4, 7, -1, 5, 4, -4, 5)
 
 [node name="Head" type="Polygon2D" parent="Body"]
-color = Color(0.95, 0.95, 1, 1)
+color = Color(0.843137254901961, 0.901960784313726, 0.929411764705882, 1)
 polygon = PackedVector2Array(3, -4, 5, -8, 9, -8, 10, -4, 7, -1)
 
 [node name="Eye" type="Polygon2D" parent="Body"]
-color = Color(0.1, 0.1, 0.15, 1)
+color = Color(0.156862745098039, 0.337254901960784, 0.423529411764706, 1)
 polygon = PackedVector2Array(7, -7, 8, -7, 8, -6, 7, -6)
 
 [node name="Beak" type="Polygon2D" parent="Body"]
-color = Color(0.95, 0.6, 0.15, 1)
+color = Color(0.827450980392157, 0.650980392156863, 0.290196078431373, 1)
 polygon = PackedVector2Array(10, -7, 13, -5.5, 10, -4.5)
 
 [node name="Wing" type="Polygon2D" parent="Body"]
 position = Vector2(0, -2)
-color = Color(0.25, 0.45, 0.85, 1)
+color = Color(0.223529411764706, 0.482352941176471, 0.607843137254902, 1)
 polygon = PackedVector2Array(-3, 0, 2, 0, 0, -9, -6, -11)

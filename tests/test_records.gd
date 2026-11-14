@@ -183,6 +183,17 @@ func test_records() -> void:
 	save_store.reload()
 	check(progress.records == saved, "рекорды прочитаны с диска: %s" % progress.records)
 
+	# Финиш засчитывается и сохраняется, даже когда отладка отключает рекорды.
+	progress.reset()
+	game_state.start_timer()
+	game_state.run_speed_multiplier = 1.2
+	await frames(2)
+	game_state.run_speed_multiplier = 1.0
+	finish(20.0, 0)
+	check(progress.get_record(FAKE_LEVEL).is_empty(), "с отладкой рекорд не создан")
+	save_store.reload()
+	check(progress.is_level_completed(FAKE_LEVEL), "финиш без рекорда сохранён")
+
 
 ## Старое сохранение без рекордов и испорченные рекорды читаются без ошибок
 func test_old_save() -> void:

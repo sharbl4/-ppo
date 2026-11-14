@@ -8,31 +8,37 @@ extends RefCounted
 ##   path     — сцена уровня (по ней же хранится рекорд)
 ##   title    — название на карточке
 ##   district — округ Омска
+##   district_id — необязательный ключ локации редактора
 ##   kind     — "main" (основной: открывается прохождением предыдущего основного)
-##              или "bonus" (бонусный: открывается покупкой в магазине)
+##              или "bonus" (бонусный: открывается после основных)
 ##   wip      — необязательно: true — уровень в работе. В обычной сборке он как
 ##              несделанный («в разработке», не сыграть, финиш его пропускает),
 ##              в отладочной — играбелен с пометкой «в работе». Готов — убери флаг
 ## Сцены ещё нет на диске — карточка «в разработке».
 
-## Пока всё открыто: замки включим, когда будут уровни и магазин
-const ALL_UNLOCKED: bool = true
+const CHAPTER_ONE: String = "res://levels/story/chapter_01.tscn"
+const CHAPTER_TWO: String = "res://levels/story/chapter_02.tscn"
+const CHAPTER_ONE_CHECKPOINT: String = "chkalovsk_checkpoint"
 
 const LIST: Array[Dictionary] = [
-	{"path": "res://levels/sandbox/level_sandbox.tscn", "title": "Песочница",
-			"district": "Тренировочный двор", "kind": "main"},
-	{"path": "res://levels/main/level_01_central.tscn", "title": "Любинский проспект",
-			"district": "Центральный округ", "kind": "main", "wip": true},
-	{"path": "res://levels/main/level_02_soviet.tscn", "title": "Нефтяники",
-			"district": "Советский округ", "kind": "main"},
+	{"path": CHAPTER_ONE, "title": "Преступление и наказание",
+			"district": "Чкаловский посёлок", "kind": "story", "chapter": 1, "next": CHAPTER_TWO, "requires": ""},
+	{"path": CHAPTER_TWO, "title": "Двойник",
+			"district": "Автобус № 73", "kind": "story", "chapter": 2, "requires": CHAPTER_ONE},
+	{"path": "res://levels/main/level_01_central.tscn", "title": "Центральный округ",
+			"district": "От площади Бухгольца до Зелёного острова", "district_id": "central", "kind": "main"},
+	{"path": "res://levels/main/level_02_soviet.tscn", "title": "Советский округ · Городок Водников",
+			"district": "Советский округ", "district_id": "soviet", "kind": "main"},
 	{"path": "res://levels/main/level_03_kirov.tscn", "title": "Левый берег",
-			"district": "Кировский округ", "kind": "main"},
+			"district": "Кировский округ", "district_id": "kirov", "kind": "main"},
+	{"path": "res://levels/sandbox/level_sandbox.tscn", "title": "Песочница",
+			"district": "Тренировочный двор", "kind": "training"},
 	{"path": "res://levels/main/level_metro.tscn", "title": "Омское метро",
 			"district": "Секретный уровень", "kind": "bonus"},
 ]
 
 ## Отладка: открыть все уровни до выхода из игры (клавиша U на выборе уровня,
-## только в отладочной сборке). Работает и при ALL_UNLOCKED = false
+## только в отладочной сборке).
 static var debug_unlock_all: bool = false
 ## Уровни в работе (wip) играбельны: в отладочной сборке — да, в обычной — нет.
 ## Тесты и check_level переключают, чтобы проверить обе сборки
@@ -51,6 +57,8 @@ static func find(path: String) -> int:
 ## После бонусного, последнего основного или уровня не из списка — пусто
 static func next_in_list(path: String) -> String:
 	var index: int = find(path)
+	if index >= 0 and LIST[index].has("next"):
+		return LIST[index]["next"]
 	if index < 0 or LIST[index]["kind"] != "main":
 		return ""
 	for i in range(index + 1, LIST.size()):
@@ -63,6 +71,9 @@ static func next_in_list(path: String) -> String:
 ## несделанные пропускаем). Нет такого — пусто: дальше финал
 static func next_main(path: String) -> String:
 	var index: int = find(path)
+	if index >= 0 and LIST[index].has("next"):
+		var following: String = LIST[index]["next"]
+		return following if ResourceLoader.exists(following) else ""
 	if index < 0 or LIST[index]["kind"] != "main":
 		return ""
 	for i in range(index + 1, LIST.size()):
@@ -100,20 +111,35 @@ static func is_available(index: int) -> bool:
 	return exists(index) and (show_wip or not is_wip(index))
 
 
-## Уровень пройден: на финише записан рекорд
+## Уровень пройден: герой дошёл до финиша
 static func is_completed(index: int) -> bool:
-	return not Progress.get_record(LIST[index]["path"]).is_empty()
+	return Progress.is_level_completed(LIST[index]["path"])
 
 
-## Можно ли играть: основной — если пройден предыдущий основной (первый открыт всегда),
-## бонусный — если куплен
+## Первый доступный основной открыт всегда. Остальные ждут прохождения
+## предыдущего доступного основного; бонус ждёт прохождения основных.
 static func is_unlocked(index: int) -> bool:
-	if ALL_UNLOCKED or debug_unlock_all:
+	if debug_unlock_all or is_completed(index):
 		return true
-	var level: Dictionary = LIST[index]
-	if level["kind"] == "bonus":
-		return Progress.is_owned(ShopCatalog.level_item(level["path"]))
+	if LIST[index].has("requires"):
+		var prerequisite: String = LIST[index]["requires"]
+		return prerequisite.is_empty() or Progress.is_level_completed(prerequisite)
+	if LIST[index]["kind"] == "training":
+		return true
+	if LIST[index]["kind"] == "bonus":
+		for i in LIST.size():
+			if LIST[i]["kind"] == "main" and is_available(i) and not is_completed(i):
+				return false
+		return true
 	for i in range(index - 1, -1, -1):
-		if LIST[i]["kind"] == "main":
+		if LIST[i]["kind"] == "main" and is_available(i):
 			return is_completed(i)
 	return true
+
+
+## Округ редактора открывается после финиша в соответствующем основном уровне.
+static func is_district_completed(district: String) -> bool:
+	for i in LIST.size():
+		if LIST[i].get("district_id") == district and is_completed(i):
+			return true
+	return false

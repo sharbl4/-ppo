@@ -125,6 +125,7 @@ func finish_level(level_path: String) -> void:
 	last_debug_tuned = _debug_tuned
 	last_level_path = level_path
 	run_time += level_time
+	Progress.mark_level_completed(level_path)
 	_update_record(level_path)
 	SaveStore.save()
 	start_level()
@@ -217,6 +218,7 @@ func resume_game() -> void:
 
 ## Перезапустить текущий уровень (после проигрыша или с паузы)
 func restart_level() -> void:
+	_discard_saved_checkpoint(current_level_path)
 	get_tree().paused = false
 	paused_by_player = false
 	# Жетоны появятся снова, поэтому счёт откатываем
@@ -231,6 +233,22 @@ func restart_level() -> void:
 	UiRouter.reload()
 
 
+## Сюжетная глава может хранить точку продолжения между запусками.
+func has_saved_checkpoint(path: String) -> bool:
+	return path == Levels.CHAPTER_ONE and not SaveStore.get_dictionary(Levels.CHAPTER_ONE_CHECKPOINT).is_empty()
+
+
+func start_from_beginning(path: String) -> void:
+	_discard_saved_checkpoint(path)
+	reset_game()
+	go_to_scene(path)
+
+
+func _discard_saved_checkpoint(path: String) -> void:
+	if path == Levels.CHAPTER_ONE and SaveStore.data.erase(Levels.CHAPTER_ONE_CHECKPOINT):
+		SaveStore.save()
+
+
 ## Перейти на уровень дальше по игре (с экрана итогов). Отладочная скорость
 ## (game_speed, бег) держится, как при «Заново», — в отличие от go_to_scene
 func change_level(path: String) -> void:
@@ -242,6 +260,7 @@ func change_level(path: String) -> void:
 ## «Заново» с экрана итогов: пройденный уровень ещё раз. Счёт и общее время
 ## откатываются к началу уровня, жетоны остаются в кошельке, рекорды — на месте
 func replay_last_level() -> void:
+	_discard_saved_checkpoint(last_level_path)
 	score -= last_level_score
 	level_start_score = score
 	score_changed.emit(score)
@@ -269,6 +288,14 @@ func go_to_scene(path: String, back: bool = false) -> void:
 func reset_lives() -> void:
 	lives = MAX_LIVES
 	lives_changed.emit(lives)
+
+
+## Восстановить жизнь; сюжетная награда может временно добавить ещё одно сердце.
+func restore_life(allow_extra: bool = false) -> void:
+	var maximum: int = MAX_LIVES + int(allow_extra)
+	if lives < maximum:
+		lives += 1
+		lives_changed.emit(lives)
 
 
 ## Включить бонус на duration секунд. Если он уже есть — таймер снова полный

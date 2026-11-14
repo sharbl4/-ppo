@@ -6,8 +6,8 @@ extends Control
 ## (CONFETTI_LIFE). Касаний не ловит. «Меньше анимаций» — конфетти нет.
 
 ## Цвета бумажек — из палитры
-const COLORS: Array[Color] = [UiTokens.PRIMARY, UiTokens.PRIMARY_LIGHT, UiTokens.GOLD,
-		UiTokens.WARNING, UiTokens.DANGER]
+const COLORS: Array[Color] = [UiTokens.FORTRESS_RED, UiTokens.RED_LIGHT, UiTokens.IRTYSH_BLUE,
+		UiTokens.STEPPE_GOLD, UiTokens.WARNING]
 ## Разлёт: начальная скорость вбок и вниз, px/с, и скорость вращения, рад/с
 const SPREAD_X: float = 90.0
 const SPEED_Y: Vector2 = Vector2(30.0, 160.0)

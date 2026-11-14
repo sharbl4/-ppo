@@ -3,21 +3,21 @@
 [node name="Bench" type="Node2D"]
 
 [node name="LeftLeg" type="Polygon2D" parent="."]
-color = Color(0.2, 0.2, 0.22, 1)
+color = Color(0.145098039215686, 0.164705882352941, 0.188235294117647, 1)
 polygon = PackedVector2Array(-14, 0, -14, -14, -12, -14, -12, 0)
 
 [node name="RightLeg" type="Polygon2D" parent="."]
-color = Color(0.2, 0.2, 0.22, 1)
+color = Color(0.145098039215686, 0.164705882352941, 0.188235294117647, 1)
 polygon = PackedVector2Array(12, 0, 12, -14, 14, -14, 14, 0)
 
 [node name="Seat" type="Polygon2D" parent="."]
-color = Color(0.55, 0.36, 0.2, 1)
+color = Color(0.501960784313725, 0.380392156862745, 0.152941176470588, 1)
 polygon = PackedVector2Array(-16, -6, -16, -8, 16, -8, 16, -6)
 
 [node name="BackLow" type="Polygon2D" parent="."]
-color = Color(0.55, 0.36, 0.2, 1)
+color = Color(0.501960784313725, 0.380392156862745, 0.152941176470588, 1)
 polygon = PackedVector2Array(-16, -10, -16, -11, 16, -11, 16, -10)
 
 [node name="BackHigh" type="Polygon2D" parent="."]
-color = Color(0.55, 0.36, 0.2, 1)
+color = Color(0.501960784313725, 0.380392156862745, 0.152941176470588, 1)
 polygon = PackedVector2Array(-16, -13, -16, -14, 16, -14, 16, -13)
