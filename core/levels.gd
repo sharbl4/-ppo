@@ -18,7 +18,7 @@ extends RefCounted
 
 const CHAPTER_ONE: String = "res://levels/story/chapter_01.tscn"
 const CHAPTER_TWO: String = "res://levels/story/chapter_02.tscn"
-const CHAPTER_ONE_CHECKPOINT: String = "chkalovsk_checkpoint"
+const CHAPTER_THREE: String = "res://levels/story/chapter_03.tscn"
 
 const LIST: Array[Dictionary] = [
 	{"path": CHAPTER_ONE, "title": "Преступление и наказание",
