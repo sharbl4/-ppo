@@ -28,7 +28,7 @@ var _row_pulse_tween: Tween
 @onready var settings_button: RoundButton = %SettingsButton
 @onready var _credits_button: RoundButton = %CreditsButton
 @onready var _exit_button: IconButton = %ExitButton
-@onready var _logo: Label = %Logo
+@onready var _logo: TextureRect = %Logo
 @onready var _round_row: HBoxContainer = %RoundRow
 @onready var _margin: MarginContainer = $Margin
 

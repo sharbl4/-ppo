@@ -6,50 +6,81 @@ const MANHOLE: PackedScene = preload("res://objects/hazards/manhole.tscn")
 const SCOOTER: PackedScene = preload("res://characters/enemies/scooter/scooter.tscn")
 const WINGS: PackedScene = preload("res://objects/pickups/omsk_bird.tscn")
 const FLOCK = preload("res://levels/story/neftyaniki_crow.gd")
+const STREET_TRAP = preload("res://levels/story/neftyaniki_street_trap.gd")
+const AUDIO = preload("res://levels/story/chapter_audio.gd")
 const Y: float = 296.0
 const BRIDGE: Vector2 = Vector2(414, 865)
 const DOCKS: Vector2 = Vector2(420, 877)
-const HOLES: Array[Vector2] = [Vector2(1250, 1298), Vector2(1510, 1558), Vector2(1750, 1798)]
-const CURB: Rect2 = Rect2(1490, 279, 96, 5)
+const APRIL_HOLE: Vector2 = Vector2(1690, 1738)
+const MIRA_HOLE: Vector2 = Vector2(1120, 1168)
 const FIRST_HOLE: Vector2 = Vector2(311, 359)
 const FIRST_FLIGHT: Vector2 = Vector2(710, 925)
 const SECOND_FLIGHT: Vector2 = Vector2(620, 920)
 const LAUNCH: Rect2 = Rect2(445, 271, 175, 25)
-const FERRY_IN: float = 0.82
-const FERRY_BOARD: float = 1.75
-const FERRY_CROSS: float = 4.10
-const FERRY_EXIT: float = 1.55
-const FERRY_OUT: float = 0.72
-const FERRY_SLOT: float = FERRY_IN + FERRY_BOARD + FERRY_CROSS + FERRY_EXIT + FERRY_OUT + 0.35
+const SHUTTLE_WAIT: float = 2.40
+const SHUTTLE_TRAVEL: float = 3.65
+const SHUTTLE_ROOF: float = 268.0
+const ICE_X: float = 796.0
+const ICE_PERIOD: float = 4.7
+const ICE_WARN: float = 1.05
+const ICE_FALL: float = 0.48
+const ICE_SETTLE: float = 0.43
+const APRIL_VENT: float = 1312.0
+const APRIL_BLOWER: float = 2560.0
+const KOROLEV_BLOWER: float = 1504.0
+const ZAOZERNAYA_CAR: float = 1544.0
+const TELECENTER_VENT: float = 584.0
+const TRAP_WARNING: Array[StringName] = [&"doors", &"tin", &"bell"]
+
+var hero: Player
 var wings: BonusPickup
-var ferries: Array[AnimatableBody2D] = []
+var shuttle: AnimatableBody2D
+var ice_phase: float
+var _ice_zone: Area2D
+var _ice_hit: bool
+var _warning_clips: Dictionary[StringName, AudioStream] = {}
 
 
 func configure(place: StringName) -> Array[Vector2]:
 	wings = null
-	ferries.clear()
+	shuttle = null
+	_ice_zone = null
+	ice_phase = 2.0
+	_ice_hit = false
 	for old: Node in get_children():
 		remove_child(old)
 		old.queue_free()
 	match place:
 		&"NEFTE":
-			_flock(Vector2(620, 240), 425, 770, 0.0)
-			_flock(Vector2(665, 231), 470, 803, 0.42)
-			_flock(Vector2(715, 225), 490, 854, 0.86)
+			_flock(Vector2(770, 212), 667, 817, 0.10, 274.0, 4.4)
+			_flock(Vector2(840, 204), 713, 919, 1.45, 272.0, 4.7)
+		&"APRIL":
+			_flock(Vector2(875, 208), 772, 1045, 0.18, 274.0, 4.0)
+			_flock(Vector2(920, 202), 817, 1101, 1.76, 274.0, 4.5)
+			_flock(Vector2(2265, 213), 2064, 2380, 0.3, 274.0, 4.5)
+			_flock(Vector2(2310, 206), 2127, 2420, 1.82, 274.0, 4.7)
+			_street_trap(STREET_TRAP.Kind.STEAM, APRIL_VENT)
+			_street_trap(STREET_TRAP.Kind.SNOWBALL, APRIL_BLOWER)
+			_hole(APRIL_HOLE.x, 0.5)
+			return [APRIL_HOLE]
+		&"KOROLEV":
+			_scooter(1065, 940, 1107, -1, 0.54)
+			_street_trap(STREET_TRAP.Kind.SNOWBALL, KOROLEV_BLOWER)
+		&"ZAOZERNAYA":
+			_flock(Vector2(964, 209), 889, 1060, 0.20, 274.0, 4.3)
+			_flock(Vector2(1018, 203), 925, 1110, 1.72, 274.0, 4.6)
+			_street_trap(STREET_TRAP.Kind.CAR, ZAOZERNAYA_CAR)
 		&"CROSSING":
-			_ferry(0)
-			_ferry(1)
-			_flock(Vector2(1185, 237), 1016, 1305, 0.10)
-			_flock(Vector2(1234, 222), 1062, 1345, 0.58)
-			_flock(Vector2(1510, 229), 1700, 1418, 0.20)
-			_flock(Vector2(1571, 222), 1805, 1480, 0.66)
-			for i: int in HOLES.size():
-				_hole(HOLES[i].x, [0.0, 1.25, 2.55][i])
-			return [BRIDGE, HOLES[0], HOLES[1], HOLES[2]]
+			_shuttle()
+			return [BRIDGE]
+		&"TELECENTER":
+			_street_trap(STREET_TRAP.Kind.STEAM, TELECENTER_VENT)
 		&"MIRA":
 			_scooter(615, 446, 647, -1, 0.63)
-			_van(796, 102, 0.47, 1.55)
-			_scooter(1045, 969, 1128, 1, 0.56)
+			_ice_trap()
+			_scooter(1020, 943, 1080, 1, 0.56)
+			_hole(MIRA_HOLE.x, 0.35)
+			return [MIRA_HOLE]
 		&"MIRA_GLIDE":
 			_hole(FIRST_HOLE.x, 0.0)
 			_scooter(535, 470, 557, -1, 0.37)
@@ -63,13 +94,19 @@ func configure(place: StringName) -> Array[Vector2]:
 			_flock(Vector2(840, 178), 872, 678, 0.0, 235.0, 5.0)
 			_flock(Vector2(812, 166), 848, 698, 0.32, 222.0, 5.0)
 			return [SECOND_FLIGHT]
-		&"CAMPUS":
-			_van(466, 126, 0.53, 2.05)
-			_scooter(815, 739, 842, -1, 0.50)
-			_scooter(1335, 1250, 1350, -1, 0.39)
-			_flock(Vector2(1100, 231), 970, 1120, 0.1, 252.0)
-			_flock(Vector2(1144, 220), 1020, 1184, 0.56, 248.0)
 	return []
+
+
+func _street_trap(kind: STREET_TRAP.Kind, x: float) -> void:
+	var cue: StringName = TRAP_WARNING[kind]
+	if not _warning_clips.has(cue):
+		_warning_clips[cue] = AUDIO.clip(cue)
+	var trap: STREET_TRAP = STREET_TRAP.new()
+	trap.hero = hero
+	trap.kind = kind
+	trap.warning_sound = _warning_clips[cue]
+	trap.position = Vector2(x, Y)
+	add_child(trap)
 
 
 func _wings(x: float, floor_y: float) -> void:
@@ -80,69 +117,58 @@ func _wings(x: float, floor_y: float) -> void:
 	add_child(wings)
 
 
-func _van(x: float, stroke: float, speed: float, wait: float, before_edge: bool = false) -> AnimatableBody2D:
-	var van: AnimatableBody2D = GAZELLE.instantiate()
-	van.position = Vector2(x, Y - 28)
-	van.set(&"offset", Vector2(stroke, 0))
-	van.set(&"speed_ratio", speed)
-	van.set(&"pause_time", wait)
-	# The original Gazelle is a moving platform. This bumper uses standard player side damage.
-	var bumper: Area2D = Area2D.new()
-	bumper.name = "SideHit"
-	bumper.position.y = 18
-	var shape_node: CollisionShape2D = CollisionShape2D.new()
+func _shuttle() -> void:
+	shuttle = GAZELLE.instantiate()
+	shuttle.name = "CrossingGazelle"
+	shuttle.set(&"offset", Vector2.ZERO)
+	shuttle.position = Vector2(DOCKS.x, SHUTTLE_ROOF)
+	shuttle.collision_mask = 0
+	shuttle.z_index = -1
+	var roof: CollisionShape2D = shuttle.get_node(^"CollisionShape2D")
+	roof.one_way_collision_margin = 4.0
+	var body: Node2D = shuttle.get_node(^"Visual")
+	add_child(shuttle)
+	var path: Tween = shuttle.create_tween().set_loops().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	path.tween_interval(SHUTTLE_WAIT)
+	path.tween_callback(body.set.bind(&"scale", Vector2.ONE))
+	path.tween_property(shuttle, ^"position:x", DOCKS.y, SHUTTLE_TRAVEL).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	path.tween_interval(SHUTTLE_WAIT)
+	path.tween_callback(body.set.bind(&"scale", Vector2(-1, 1)))
+	path.tween_property(shuttle, ^"position:x", DOCKS.x, SHUTTLE_TRAVEL).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func _ice_trap() -> void:
+	_ice_zone = Area2D.new()
+	_ice_zone.name = "FallingIce"
+	_ice_zone.position = Vector2(ICE_X, 255)
+	_ice_zone.collision_layer = 0
+	_ice_zone.collision_mask = 1
+	var collider: CollisionShape2D = CollisionShape2D.new()
 	var shape: RectangleShape2D = RectangleShape2D.new()
-	shape.size = Vector2(72, 19)
-	shape_node.shape = shape
-	bumper.add_child(shape_node)
-	van.add_child(bumper)
-	bumper.body_entered.connect(func(node: Node2D) -> void:
-		if node is Player and node.global_position.y > van.global_position.y + 2.0:
-			if before_edge and node.position.x <= 352:
-				return
-			node.hit_by_enemy(van.global_position.x))
-	add_child(van)
-	return van
+	shape.size = Vector2(28, 82)
+	collider.shape = shape
+	_ice_zone.add_child(collider)
+	add_child(_ice_zone)
 
 
-func _ferry(index: int) -> void:
-	var van: AnimatableBody2D = _van(308, 0, 0.0, 0.0, true)
-	van.name = "Ferry%d" % (index + 1)
-	if index == 1:
-		van.get_node(^"Visual/Body").color = Color("a7c2cf")
-	ferries.append(van)
-	_ferry_visible(van, false)
-	# Both vehicles approach from the same side, in alternating slots.
-	# Return them offstage with collision disabled, never under the rider.
-	var tween: Tween = van.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-	tween.tween_interval(0.2 + FERRY_SLOT * index)
-	tween.tween_callback(_run_ferry.bind(van))
+func _physics_process(delta: float) -> void:
+	if _ice_zone == null:
+		return
+	ice_phase = fposmod(ice_phase + delta, ICE_PERIOD)
+	if ice_phase >= ICE_WARN and ice_phase < ICE_WARN + ICE_FALL + ICE_SETTLE:
+		if not _ice_hit:
+			for body: Node2D in _ice_zone.get_overlapping_bodies():
+				if body is Player and absf(body.position.y - ice_height()) < 17:
+					_ice_hit = true
+					body.hit_by_enemy(ICE_X)
+					break
+	else:
+		_ice_hit = false
 
 
-func _run_ferry(van: AnimatableBody2D) -> void:
-	var y: float = Y - 28
-	van.position = Vector2(308, y)
-	var route: Tween = van.create_tween().set_loops().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-	route.tween_callback(_ferry_visible.bind(van, true))
-	route.tween_property(van, ^"modulate:a", 1.0, 0.38)
-	route.parallel().tween_property(van, ^"position", Vector2(DOCKS.x, y), FERRY_IN).set_trans(Tween.TRANS_SINE)
-	route.tween_interval(FERRY_BOARD)
-	route.tween_property(van, ^"position", Vector2(DOCKS.y, y), FERRY_CROSS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	route.tween_interval(FERRY_EXIT)
-	route.tween_property(van, ^"position", Vector2(962, y), FERRY_OUT)
-	route.parallel().tween_property(van, ^"modulate:a", 0.0, 0.32).set_delay(FERRY_OUT - 0.32)
-	route.tween_callback(_ferry_visible.bind(van, false))
-	route.tween_interval(FERRY_SLOT * 2 - FERRY_IN - FERRY_BOARD - FERRY_CROSS - FERRY_EXIT - FERRY_OUT - 0.12)
-	route.tween_callback(van.set.bind(&"position", Vector2(308, y)))
-	route.tween_interval(0.12)
-
-
-func _ferry_visible(van: AnimatableBody2D, active: bool) -> void:
-	van.visible = active
-	if not active:
-		van.modulate.a = 0.0
-	van.get_node(^"CollisionShape2D").set_deferred(&"disabled", not active)
-	van.get_node(^"SideHit").set_deferred(&"monitoring", active)
+func ice_height() -> float:
+	var fall: float = clampf((ice_phase - ICE_WARN) / ICE_FALL, 0.0, 1.0)
+	return lerpf(201.0, Y - 6, fall * fall)
 
 
 func _flock(at: Vector2, from: float, to: float, delay: float, dive: float = 279.0, rest: float = 3.1) -> void:

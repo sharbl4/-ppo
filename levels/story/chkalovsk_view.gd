@@ -26,6 +26,10 @@ var chapter_two: bool = false
 var _palette: Array[Color] = [Color("9aabb5"), Color("a9b7be"), Color("8c9fab")]
 
 
+func _ready() -> void:
+	get_viewport().size_changed.connect(queue_redraw)
+
+
 func _draw() -> void:
 	if chapter_two:
 		draw_bus(true, true, chapter.window_time)
@@ -52,6 +56,14 @@ func _draw() -> void:
 		chapter.Place.STOP: _bus_stop()
 		chapter.Place.LETOV: _letov(w)
 		chapter.Place.DEAD_END: _dead_end()
+	if stage == chapter.Place.COURT:
+		_winter_walker(112, 302, 268, t, 0.12, Color("6e666f"))
+		_winter_walker(620, 832, 269, t, 0.40, Color("546369"))
+	elif stage == chapter.Place.KOSMOS:
+		_street_car(fposmod(t * 43.0 + 180, w + 136) - 68.0, 260, Color("667b88"), 1)
+		_winter_walker(479, 688, 258, t, 0.61, Color("746354"))
+	elif stage == chapter.Place.STOP:
+		_winter_walker(174, 367, 272, t, 0.3, Color("5f6873"))
 	if not chapter._shot.is_empty():
 		var shot: Vector2 = chapter.snowball_position()
 		draw_circle(shot, 5, SHADE)
@@ -60,6 +72,17 @@ func _draw() -> void:
 
 func box(x: float, y: float, w: float, h: float, color: Color) -> void:
 	draw_rect(Rect2(x, y, w, h), color)
+
+
+## Extend walls, sky and floors through the camera's extra framing area.
+func band(top: float, bottom: float, color: Color) -> void:
+	var left: float = chapter.camera.limit_left - 2
+	var right: float = chapter.camera.limit_right + 2
+	box(left, top, right - left, bottom - top, color)
+
+
+func backdrop(color: Color) -> void:
+	band(chapter.camera.limit_top - 2, chapter.camera.limit_bottom + 2, color)
 
 
 func line(points: Array[Vector2], color: Color, width: float = 1) -> void:
@@ -101,9 +124,9 @@ func sprite(asset: Texture2D, x: float, bottom_y: float, factor: float = 1) -> v
 
 
 func _winter(w: int, stage: int) -> void:
-	box(0, -450, w, 592, Color("94afc4"))
-	box(0, 142, w, 80, Color("afc4d1"))
-	box(0, 222, w, 220, ICE)
+	backdrop(Color("94afc4"))
+	band(142, 222, Color("afc4d1"))
+	band(222, 262, ICE)
 	for i: int in range(24):
 		var x: int = i * 68
 		var h: int = 31 + (i * 73) % 53
@@ -114,11 +137,11 @@ func _winter(w: int, stage: int) -> void:
 		if stage >= 3 and i % 5 == 2:
 			box(x + 21, 103, 7, 112, Color("7d8d99"))
 			box(x + 21, 121, 7, 9, Color("997f80"))
-	box(0, 262, w, 150, SNOW)
-	box(0, 279, w, 17, Color("c1ccd0"))
-	box(0, F, w, 6, SHADE)
-	box(0, F + 6, w, 130, Color("56656c"))
-	box(0, F + 6, w, 12, Color("7a8d99"))
+	band(262, 279, SNOW)
+	band(279, F, Color("c1ccd0"))
+	band(F, F + 6, SHADE)
+	band(F + 6, maxf(F + 18, chapter.camera.limit_bottom + 2), Color("56656c"))
+	band(F + 6, F + 18, Color("7a8d99"))
 	for i: int in range(0, w, 22):
 		var x: int = (i * 53) % w
 		box(x, 277 + i % 18, 4 + i % 6, 1, Color("9aadb9"))
@@ -127,13 +150,13 @@ func _winter(w: int, stage: int) -> void:
 
 
 func _room(t: float) -> void:
-	box(-500, -300, 1700, 700, Color("beb2a1"))
-	box(0, 70, 640, 38, Color("aa9d8f"))
-	box(0, 106, 640, 177, Color("cfc1aa"))
+	backdrop(Color("beb2a1"))
+	band(70, 108, Color("aa9d8f"))
+	band(106, 283, Color("cfc1aa"))
 	for i: int in 25:
 		box(i * 26, 111, 1, 172, Color("c5b5a0"))
-	box(0, 282, 640, 14, WOOD)
-	box(0, 296, 640, 105, Color("795e53"))
+	band(282, F, WOOD)
+	band(F, maxf(F + 1, chapter.camera.limit_bottom + 2), Color("795e53"))
 	for i: int in 20:
 		line([Vector2(i * 38, 296), Vector2(i * 44 - 42, 395)], Color("624d47"), 1)
 	box(88, 128, 138, 89, Color("797973"))
@@ -303,6 +326,32 @@ func _person(x: float, y: float, coat: Color, hat: Color, step: float = 0, pose:
 	line([Vector2(x + 7, leg_y - 17), Vector2(x + 12, leg_y - 8)], coat, 4)
 
 
+func _winter_walker(left: float, right: float, base: float, t: float, offset: float, coat: Color) -> void:
+	var cycle: float = fposmod(t * 19.0 / (right - left) + offset * 2.0, 2.0)
+	var x: float = roundf(lerpf(left, right, pingpong(cycle, 1.0)))
+	var face: float = 1.0 if cycle < 1.0 else -1.0
+	draw_set_transform(Vector2(x, base), 0.0, Vector2(0.63 * face, 0.63))
+	box(-9, -1, 18, 2, Color(0.27, 0.34, 0.36, 0.30))
+	_person(0, 0, coat, INK, roundf(sin(t * 12.0 + offset * TAU) * 3))
+	box(6, -12, 6, 9, Color("a49576").lerp(coat, offset))
+	draw_set_transform(Vector2.ZERO)
+
+
+func _street_car(x: float, base: float, coat: Color, facing: float) -> void:
+	draw_set_transform(Vector2(roundf(x), base), 0.0, Vector2(facing, 1.0))
+	box(-23, -1, 47, 3, Color(0.15, 0.20, 0.24, 0.27))
+	polygon([Vector2(-24, -3), Vector2(-24, -11), Vector2(-15, -13), Vector2(-8, -19),
+		Vector2(9, -19), Vector2(17, -12), Vector2(26, -9), Vector2(26, -3)], coat)
+	polygon([Vector2(-13, -12), Vector2(-6, -17), Vector2(8, -17), Vector2(13, -12)], Color("9cb1b8"))
+	box(1, -17, 1, 5, coat)
+	box(-23, -9, 4, 2, Color("ac4c50"))
+	box(22, -8, 4, 2, Color("efdcaf"))
+	for wheel: int in [-15, 17]:
+		draw_circle(Vector2(wheel, -3), 4.0, INK)
+		draw_circle(Vector2(wheel, -3), 1.6, Color("9ca7a7"))
+	draw_set_transform(Vector2.ZERO)
+
+
 func _garage(x: float, y: float, tint: Color) -> void:
 	polygon([Vector2(x, y), Vector2(x, y - 58), Vector2(x + 76, y - 65),
 		Vector2(x + 99, y - 56), Vector2(x + 99, y)], SHADE)
@@ -343,9 +392,9 @@ func _bench(x: float, y: float) -> void:
 
 
 func _coffee() -> void:
-	box(-300, -260, 1300, 580, Color("b9b3a2"))
-	box(0, 181, 640, 115, Color("8e7567"))
-	box(0, 290, 640, 120, Color("66524a"))
+	backdrop(Color("b9b3a2"))
+	band(181, 290, Color("8e7567"))
+	band(290, chapter.camera.limit_bottom + 2, Color("66524a"))
 	for i: int in 23:
 		box(i * 28, 184, 1, 106, Color("765f56"))
 	box(32, 135, 130, 93, WOOD)
@@ -593,30 +642,113 @@ func _window_view(x: float, y: float, w: float, h: float, travel: float, tint: f
 	box(x + 3, y + 3, w - 6, 2, Color(0.85, 0.94, 0.99, 0.23))
 
 
+func _paz_shell() -> void:
+	backdrop(Color("aaa99e"))
+	band(79, 111, Color("d9d7ca"))
+	band(109, 222, Color("c5c2b1"))
+	band(222, 275, Color("99988c"))
+	band(272, chapter.camera.limit_bottom + 2, Color("4f5354"))
+	band(272, 275, Color("777c76"))
+	band(299, 301, Color("666e6d"))
+	for x: int in range(7, 635, 13):
+		box(x, 277, 1, 14, Color("545a5b"))
+		box(x, 306, 1, 58, Color("545a5b"))
+	for x: int in [60, 247, 435]:
+		box(x, 89, 102, 10, Color("b9b7a9"))
+		box(x + 4, 92, 63, 4, Color("eeeadb"))
+		box(x + 73, 92, 19, 2, Color("999d94"))
+	box(124, 104, 414, 3, Color("a47e38"))
+	box(124, 103, 414, 1, Color("e4bd62"))
+	for x: int in [148, 223, 347, 420, 514]:
+		line([Vector2(x, 106), Vector2(x + 2, 119), Vector2(x + 10, 119),
+			Vector2(x + 12, 106)], Color("bd954b"), 2)
+	box(13, 124, 35, 124, Color("a7aaa0"))
+	box(16, 130, 25, 44, Color("3a4850"))
+	box(18, 132, 21, 40, Color("859ca1"))
+	box(19, 197, 23, 14, Color("874a3f"))
+	sign_text("АПТЕЧКА", Rect2(19, 197, 23, 14), 4)
+	box(23, 215, 12, 46, GLASS)
+	box(26, 219, 6, 27, Color("a84239"))
+	box(505, 227, 46, 23, Color("32373a"))
+	for x: int in range(510, 548, 5):
+		box(x, 232, 2, 12, Color("71736b"))
+
+
+func _paz_rail(x: int) -> void:
+	box(x - 1, 113, 4, 177, Color("a98139"))
+	box(x, 114, 1, 172, Color("e5bb65"))
+	box(x - 3, 112, 8, 3, Color("d3c8a8"))
+	box(x - 2, 287, 6, 3, Color("737470"))
+
+
+func _paz_seat(x: float, drop: float = 0.0) -> void:
+	box(x - 19, 290, 37, 4, Color("404547"))
+	box(x - 11, 271 + drop, 3, 21 - drop, Color("adb8b5"))
+	box(x + 12, 270 + drop, 3, 22 - drop, Color("adb8b5"))
+	box(x - 11, 286, 25, 2, Color("8b9490"))
+	box(x - 16, 264 + drop, 34, 8, Color("614539"))
+	box(x - 14, 264 + drop, 31, 3, Color("a57b63"))
+	box(x + 7, 232 + drop, 12, 35, Color("674739"))
+	box(x + 9, 234 + drop, 9, 30, Color("845d4c"))
+	box(x + 7, 228 + drop, 13, 5, INK)
+
+
+func _paz_door(open_amount: float) -> void:
+	box(561, 123, 70, 148, Color("363e41"))
+	box(565, 127, 62, 141, Color("708a92"))
+	if open_amount > 0.0:
+		box(565, 204, 62, 64, Color("b6c2c4"))
+		box(565, 239, 62, 8, ICE)
+		box(565, 259, 62, 5, Color("687d82"))
+	var panel: float = roundf(30.0 - 24.0 * open_amount)
+	for x: float in [565.0, 627.0 - panel]:
+		box(x, 127, panel, 141, Color("878b7f"))
+		box(x + 2, 135, panel - 4, 66, Color("425758"))
+		if panel > 6:
+			box(x + 3, 137, panel - 6, 61, Color("a6bdc4"))
+		box(x + panel - 2, 127, 2, 141, Color("394246"))
+	box(561, 267, 70, 4, Color("c3a756"))
+	box(565, 271, 62, 5, Color("343d42"))
+	box(568, 276, 56, 2, Color("c3a756"))
+	box(555, 206, 8, 11, INK)
+	box(557, 208, 4, 5, Color("6ba986") if open_amount > 0.99 else RED)
+	box(567, 115, 58, 8, Color("ded7be"))
+	sign_text("ВЫХОД", Rect2(567, 115, 58, 8), 5, INK)
+
+
+func _seated_hero(x: float, feet: float, facing: float, stand: float = 0.0) -> void:
+	var lift: float = smoothstep(0.0, 1.0, stand)
+	var anchor: Vector2 = Vector2(roundf(x - facing * 2.0 * (1.0 - lift)), roundf(feet))
+	var hip: Vector2 = anchor + Vector2(0, lerpf(-23.0, -10.0, lift))
+	var knee: Vector2 = anchor + Vector2(lerpf(-10.0, facing * 2.0, lift), lerpf(-20.0, -6.0, lift))
+	var ankle: Vector2 = anchor + Vector2(lerpf(-11.0, facing, lift), lerpf(-3.0, -2.0, lift))
+	line([hip - Vector2(0, 1), knee + Vector2(-2, 0), ankle + Vector2(-3, 0)], Color("41657c"), 5)
+	box(ankle.x - 6, ankle.y, 6, 2, ICE)
+	line([hip - Vector2(0, 2), knee, ankle], Color("28516a"), 5)
+	box(ankle.x - 3, ankle.y, 7, 2, SNOW)
+	var torso: float = lerpf(24.0, 22.0, lift)
+	_hero_region(hip, facing, torso, torso + 2, 23, Color.WHITE)
+
+
+func _hero_region(at: Vector2, facing: float, rise: float, height: float, source_height: float, tint: Color) -> void:
+	draw_set_transform(at.round(), 0.0, Vector2(facing, 1))
+	draw_texture_rect_region(HERO, Rect2(-16, -rise, 32, height), Rect2(0, 0, 32, source_height), tint)
+	draw_set_transform(Vector2.ZERO)
+
+
 func draw_bus(turned: bool, reflected: bool, t: float) -> void:
-	box(-600, -300, 2200, 700, Color("5c6c74"))
-	box(0, 95, 720, 173, Color("aab7b5"))
-	box(0, 103, 720, 20, Color("4e6266"))
-	box(0, 212, 720, 58, Color("6b8587"))
-	box(0, 267, 720, 112, Color("424f57"))
-	box(0, 294, 720, 3, Color("738a92"))
-	for i: int in 3:
-		var x: int = 57 + i * 200
-		box(x, 128, 179, 89, INK)
-		_window_view(x + 5, 133, 169, 79, t * 17 + i * 33, 1.0)
-		box(x + 95, 130, 3, 85, Color("40565d"))
-		box(x - 9, 225, 32, 38, Color("324f54"))
-		box(x - 6, 229, 25, 28, Color("608789"))
-		box(x - 8, 257, 41, 9, Color("3a646e"))
-		box(x - 4, 266, 5, 21, Color("424e50"))
-	for x: int in range(33, 720, 115):
-		box(x, 113, 3, 178, GOLD.darkened(0.29))
-		box(x - 1, 112, 5, 3, PALE)
+	_paz_shell()
+	for x: int in [57, 227, 397]:
+		box(x, 139, 148, 82, INK)
+		_window_view(x + 4, 143, 140, 74, t * 17 + x, 1.0)
+		box(x + 58, 141, 3, 76, GLASS)
+	for x: int in [120, 202, 300, 392, 472]:
+		_paz_seat(x, 8.0 if x == 300 else 0.0)
+	for x: int in [43, 213, 383, 552]:
+		_paz_rail(x)
+	_paz_door(0.0)
 	if not chapter_two:
-		var frame: Rect2 = Rect2(0, 0, 32, 32)
-		var really_reflected: Rect2 = Rect2(322 if reflected else 278, 157, -44 if reflected else 44, 44)
-		draw_texture_rect_region(HERO, really_reflected, frame, Color(0.62, 0.82, 0.9, 0.52))
-		var hero_rect: Rect2 = Rect2(325 if turned else 275, 233, -50 if turned else 50, 50)
-		draw_texture_rect_region(HERO, hero_rect, frame)
-	box(479, 235, 83, 20, Color("29373e"))
-	sign_text("73 · Стрельникова", Rect2(479, 235, 83, 20), 8, GOLD)
+		_hero_region(Vector2(300, 202), -1.0 if reflected else 1.0, 32, 32, 32, Color(0.62, 0.82, 0.9, 0.52))
+		_seated_hero(300, 296, -1.0 if turned else 1.0)
+	box(244, 110, 112, 19, Color("29373e"))
+	sign_text("73 · Стрельникова", Rect2(244, 110, 112, 19), 8, GOLD)

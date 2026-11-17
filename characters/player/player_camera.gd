@@ -58,6 +58,7 @@ var _started: bool = false
 var _shake: float = 0.0
 var _shake_power: float = 0.0
 var _shake_tween: Tween
+var _world_bounds: Rect2i
 
 @onready var player: Player = get_parent()
 
@@ -65,6 +66,29 @@ var _shake_tween: Tween
 func _ready() -> void:
 	position_smoothing_enabled = false
 	process_callback = CAMERA2D_PROCESS_PHYSICS
+	get_viewport().size_changed.connect(_update_world_limits)
+
+
+## Expand a short axis symmetrically so Camera2D never follows the player past
+## a fixed room on a wider or taller screen. Story art covers the extra space.
+func frame_world(bounds: Rect2i) -> void:
+	_world_bounds = bounds
+	_update_world_limits()
+
+
+func _update_world_limits() -> void:
+	if not _world_bounds.has_area():
+		return
+	var visible_size: Vector2 = get_viewport_rect().size / zoom
+	var extra: Vector2 = ((visible_size - Vector2(_world_bounds.size)) * 0.5).max(Vector2.ZERO)
+	var padding: Vector2i = Vector2i(extra.ceil())
+	limit_left = _world_bounds.position.x - padding.x
+	limit_top = _world_bounds.position.y - padding.y
+	limit_right = _world_bounds.end.x + padding.x
+	limit_bottom = _world_bounds.end.y + padding.y
+	center = _clamp_to_limits(center)
+	global_position = center
+	force_update_scroll()
 
 
 # Камера — ребёнок героя, поэтому этот код идёт после того, как герой сдвинулся в этом шаге
@@ -73,7 +97,7 @@ func _physics_process(delta: float) -> void:
 		_follow_look_ahead(delta)
 	else:
 		_follow_locked(delta)
-	global_position = center + _shake_offset()
+	global_position = _clamp_to_limits(center + _shake_offset())
 
 
 ## Переставить камеру сразу после переноса героя между улицей и переходом.
@@ -173,8 +197,8 @@ func _follow_look_ahead(delta: float) -> void:
 ## Иначе у края уровня камера «копила» бы сдвиг и потом отъезжала с опозданием
 func _clamp_to_limits(point: Vector2) -> Vector2:
 	var half: Vector2 = get_viewport_rect().size / zoom / 2.0
-	if limit_right - limit_left > half.x * 2.0:
+	if limit_right - limit_left >= half.x * 2.0:
 		point.x = clampf(point.x, limit_left + half.x, limit_right - half.x)
-	if limit_bottom - limit_top > half.y * 2.0:
+	if limit_bottom - limit_top >= half.y * 2.0:
 		point.y = clampf(point.y, limit_top + half.y, limit_bottom - half.y)
 	return point

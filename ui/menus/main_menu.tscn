@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3 uid="uid://tf71po8a30yg"]
+[gd_scene load_steps=10 format=3 uid="uid://tf71po8a30yg"]
 
 [ext_resource type="Script" uid="uid://b4it51ttuic0i" path="res://ui/menus/main_menu.gd" id="1_menu"]
 [ext_resource type="Theme" path="res://ui/theme/game_theme.tres" id="2_theme"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://ui/components/icon_button.gd" id="5_icon"]
 [ext_resource type="Script" path="res://ui/components/wallet_chip.gd" id="6_wallet"]
 [ext_resource type="Script" path="res://ui/components/safe_area_margin.gd" id="safe_area_margin"]
+[ext_resource type="Texture2D" path="res://assets/ui/branding/omsk-logo.svg" id="8_logo"]
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -55,13 +56,15 @@ unique_name_in_owner = true
 layout_mode = 2
 script = ExtResource("6_wallet")
 
-[node name="Logo" type="Label" parent="Margin/Layout"]
+[node name="Logo" type="TextureRect" parent="Margin/Layout"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(240, 64)
 layout_mode = 2
-theme_type_variation = &"LabelLogo"
-theme_override_font_sizes/font_size = 28
-text = "Попытайся покинуть Омск"
-horizontal_alignment = 1
+size_flags_horizontal = 4
+mouse_filter = 2
+texture = ExtResource("8_logo")
+expand_mode = 1
+stretch_mode = 5
 
 [node name="TopGap" type="Control" parent="Margin/Layout"]
 layout_mode = 2

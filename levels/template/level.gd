@@ -65,12 +65,10 @@ func _ready() -> void:
 	if bounds.size == Vector2.ZERO:
 		push_warning("На уровне не нарисована земля (Ground)")
 		return
-	camera.limit_left = int(bounds.position.x)
-	camera.limit_right = int(bounds.end.x)
-	camera.limit_bottom = int(bounds.end.y)
 	# Если уровень ниже экрана — всё равно показываем экран целиком, а не пустоту под землёй
 	var screen_height: float = ProjectSettings.get_setting("display/window/size/viewport_height", DEFAULT_SCREEN_HEIGHT)
-	camera.limit_top = int(minf(bounds.position.y - sky_height, bounds.end.y - screen_height))
+	var top: int = floori(minf(bounds.position.y - sky_height, bounds.end.y - screen_height))
+	camera.frame_world(Rect2i(floori(bounds.position.x), top, ceili(bounds.size.x), ceili(bounds.end.y) - top))
 	player.fall_limit_y = bounds.end.y + fall_margin
 
 

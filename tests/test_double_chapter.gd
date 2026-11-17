@@ -8,6 +8,7 @@ var progress: Node
 var saves: Node
 var level: Node
 var failures: int
+var street_trap_type: GDScript
 
 
 func _initialize() -> void:
@@ -15,15 +16,19 @@ func _initialize() -> void:
 
 
 func run() -> void:
+	street_trap_type = load("res://levels/story/neftyaniki_street_trap.gd")
 	user_dir = USER_DIR_SCRIPT.new(self)
 	state = root.get_node("GameState")
 	progress = root.get_node("Progress")
 	saves = root.get_node("SaveStore")
 	await play(2, true)
 	await play(0, false)
+	await ice_trap()
+	await street_trap_hits()
 	await fresh_start_after_completion()
 	await create_timer(0.45, true, false, true).timeout
 	user_dir.cleanup()
+	street_trap_type = null
 	quit(int(failures > 0))
 
 
@@ -35,6 +40,79 @@ func check(ok: bool, description: String) -> void:
 func settle(frames: int = 7) -> void:
 	for i: int in frames:
 		await physics_frame
+
+
+func ice_trap() -> void:
+	await open_chapter()
+	level._set_place(level.Place.MIRA, 780)
+	level.player.show()
+	level.player.set_physics_process(true)
+	var hazards: Node = level._hazards
+	hazards.ice_phase = 0.0
+	level._move(hazards.ICE_X)
+	await settle(25)
+	check(state.lives == 3, "наледь предупреждает до того, как наносит урон")
+	await settle(75)
+	check(state.lives == 2, "наледь отнимает одно сердце при попадании")
+	hazards.ice_phase = 2.4
+	level._move(770)
+	await towards(830)
+	check(state.lives == 2 and level.player.position.x > 810, "после падения по тротуару можно безопасно пройти")
+
+
+func street_trap_at(x: float) -> Node2D:
+	for child: Node in level._hazards.get_children():
+		if child.get_script() == street_trap_type and is_equal_approx(child.position.x, x):
+			return child
+	return null
+
+
+func street_trap_hits() -> void:
+	await open_chapter()
+	for site: Array in [[level.Place.APRIL, level._hazards.APRIL_VENT],
+			[level.Place.KOROLEV, level._hazards.KOROLEV_BLOWER],
+			[level.Place.ZAOZERNAYA, level._hazards.ZAOZERNAYA_CAR]]:
+		state.reset_lives()
+		level.player._invulnerable = false
+		level._set_place(site[0], site[1])
+		level.player.show()
+		level.player.set_physics_process(true)
+		var trap := street_trap_at(site[1])
+		check(trap != null, "ловушка создана на %s" % level.TITLES[site[0]])
+		if trap == null:
+			continue
+		await settle(20)
+		check(trap.phase == street_trap_type.Phase.WARNING and state.lives == 3,
+			"сигнал «%s» появляется без урона" % street_trap_type.SIGN_LABELS[trap.kind])
+		await settle(45)
+		check(state.lives == 2, "«%s» отнимает ровно одно сердце" % street_trap_type.SIGN_LABELS[trap.kind])
+		await settle(105)
+		check(trap.phase == street_trap_type.Phase.CLEAR and state.lives == 2,
+			"ловушка заканчивается и не наносит повторный урон стоящему рядом")
+		level._move(site[1] - street_trap_type.TRIGGER_DISTANCE[trap.kind] - 36.0)
+		await settle(3)
+		check(trap.phase == street_trap_type.Phase.ARMED, "ловушка взводится снова после отхода")
+
+
+func cross_street_trap(x: float, jump: bool = false) -> void:
+	await towards(x - 67.0)
+	var trap := street_trap_at(x)
+	check(trap != null, "ловушка на маршруте в точке %.0f" % x)
+	if trap == null:
+		return
+	var lives: int = state.lives
+	var wait_for: int = street_trap_type.Phase.ACTIVE if jump else street_trap_type.Phase.CLEAR
+	for i: int in 145:
+		if trap.phase >= wait_for:
+			break
+		await physics_frame
+	if jump:
+		check(trap.phase == street_trap_type.Phase.ACTIVE, "перепрыгиваем работающую ловушку")
+		await hop_path([x + 48.0])
+	else:
+		check(trap.phase == street_trap_type.Phase.CLEAR, "у ловушки есть безопасное окно")
+		await towards(x + 58.0)
+	check(state.lives == lives, "ловушка «%s» пройдена без урона" % street_trap_type.SIGN_LABELS[trap.kind])
 
 
 func talk() -> void:
@@ -88,6 +166,35 @@ func hop_path(points: Array) -> void:
 		await settle(28)
 
 
+func walk_end(next: int) -> bool:
+	var entry: int = level.place
+	Input.action_press(&"move_right")
+	for i: int in 975:
+		await physics_frame
+		if level.place != entry:
+			break
+	Input.action_release(&"move_right")
+	await talk()
+	var arrived: bool = level.place == next
+	check(arrived, "пеший переход: %s → %s (факт %s)" %
+		[level.TITLES[entry], level.TITLES[next], level.TITLES[level.place]])
+	return arrived
+
+
+func phone_route() -> void:
+	await settle(3)
+	check(level._alt.visible, "телефонный маршрут доступен на улице")
+	level._alt.pressed.emit()
+	await settle(3)
+	check(level._phone != null and level._phone.leg_title == "Площадь Лицкевича"
+		and level._phone.step == 1 and not level.player.is_physics_processing(), "телефон показывает первый участок маршрута")
+	await shot("03_phone")
+	if level._phone != null:
+		level._phone.closed.emit()
+	await settle(3)
+	check(level.player.is_physics_processing(), "закрытие телефона возвращает управление")
+
+
 func wait_for_flock() -> void:
 	var crows: Array[Node] = level._hazards.get_children().filter(
 		func(node: Node) -> bool: return node.get_script().resource_path.ends_with("/neftyaniki_crow.gd"))
@@ -100,64 +207,60 @@ func wait_for_flock() -> void:
 func ferry_leg(exercise_failure: bool) -> void:
 	await towards(342)
 	check(is_equal_approx(state.checkpoint.x, 280), "чекпоинт на безопасном краю переправы")
-	var vans: Array = level._hazards.ferries
-	var missed: AnimatableBody2D
+	var bus: AnimatableBody2D = level._hazards.shuttle
+	check(bus != null, "у провала есть «Газель»")
+	if bus == null:
+		return
 	if exercise_failure:
-		# Arrive after the first departure, attempt the gap without the roof,
-		# then catch the following vehicle at the same boarding point.
-		for i: int in 270:
+		for i: int in 340:
 			await physics_frame
-			for van: AnimatableBody2D in vans:
-				if van.visible and van.position.x > 630 and van.position.x < 850:
-					missed = van
-					break
-			if missed != null:
+			if bus.position.x > 660.0:
 				break
 		var lives: int = state.lives
 		Input.action_press(&"jump")
 		Input.action_press(&"move_right")
-		for i: int in 80:
+		for i: int in 100:
 			await physics_frame
 			if state.lives < lives:
 				break
 		Input.action_release(&"jump")
 		Input.action_release(&"move_right")
 		check(state.lives == lives - 1 and absf(level.player.position.x - 280) < 7,
-			"без крыши провал не перепрыгнуть: падение вернуло к краю")
+			"падение в провал вернуло к месту посадки")
 		await towards(342)
-	var docked: AnimatableBody2D
-	for i: int in 580:
-		await physics_frame
-		for van: AnimatableBody2D in vans:
-			if van.visible and absf(van.position.x - 420) < 0.6:
-				docked = van
+		var went_back: bool = false
+		for i: int in 660:
+			await physics_frame
+			went_back = went_back or (bus.position.x < 770 and bus.position.x > 600 and bus.get_node("Visual").scale.x < 0.0)
+			if absf(bus.position.x - 420) < 0.1:
 				break
+		check(went_back and bus == level._hazards.shuttle, "та же «Газель» вернулась к посадке")
+	var docked: bool = false
+	for i: int in 750:
+		await physics_frame
+		docked = absf(bus.position.x - 420) < 0.10
 		if docked:
 			break
-	check(docked != null, "«Газель» остановилась у посадки")
-	if docked == null:
+	check(docked, "«Газель» остановилась у посадки")
+	if not docked:
 		return
-	if exercise_failure:
-		var other: AnimatableBody2D = vans[0] if docked == vans[1] else vans[1]
-		check(missed != null and docked != missed and not other.visible,
-			"после пропуска приехала другая машина без перезапуска сцены")
 	await towards(418, true)
 	await settle(28)
 	check(level.player.is_on_floor() and level.player.position.y < 260, "Гена приземлился на крышу")
 	if exercise_failure:
-		await shot("03b_gazelle")
+		await shot("07b_gazelle")
 	var carried: bool = false
-	for i: int in 310:
+	for i: int in 350:
 		await physics_frame
 		if level.player.position.x > 620 and level.player.position.x < 770 and level.player.is_on_floor():
 			carried = true
-		if absf(docked.position.x - 877) < 0.05:
+		if absf(bus.position.x - 877) < 0.05:
 			break
-	check(carried and level.player.position.x > 850, "крыша довезла без управления по горизонтали")
+	check(carried and level.player.position.x > 850, "«Газель» довезла без управления по горизонтали")
 	await towards(968, true)
 	await settle(32)
 	await towards(992)
-	check(is_equal_approx(state.checkpoint.x, 985) and level.player.is_on_floor(), "дальний край доступен, чекпоинт обновлён")
+	check(is_equal_approx(state.checkpoint.x, 985) and level.player.is_on_floor(), "дальний берег доступен, чекпоинт обновлён")
 
 
 func glide_leg(destination: float) -> void:
@@ -239,6 +342,14 @@ func fresh_start_after_completion() -> void:
 	saves.save()
 	saves.reload()
 	check(progress.wallet_tokens == 5, "повторная загрузка не добавляет второй жетон")
+	legacy = FileAccess.open(saves.save_path, FileAccess.WRITE)
+	legacy.store_string(JSON.stringify({"version": 3, "wallet_tokens": 5,
+		"neftyaniki_checkpoint": {"stage": "mira_glide", "has_wings": false}}))
+	legacy.close()
+	saves.reload()
+	await open_chapter()
+	check(level.place == level.Place.BUS and not state.has_bonus(&"glide")
+		and not saves.data.has("neftyaniki_checkpoint"), "устаревшая точка после крыльев не пропускает новый маршрут")
 	level._set_place(level.Place.REFINERY, 472)
 	level._start_bird()
 	check(progress.wallet_tokens == 4, "сорока удерживает жетон только в текущей сцене")
@@ -261,6 +372,7 @@ func play(wallet: int, fare: bool) -> void:
 	check(token_chip.target == wallet, "HUD показывает общий кошелёк в начале главы")
 	if fare:
 		await pause_cycle("В салоне")
+		await shot("00_paz_seat")
 	await press("Встать")
 	await settle(54)
 	check(level.bus_braking, "перед рывком видно предупреждение")
@@ -304,9 +416,12 @@ func play(wallet: int, fare: bool) -> void:
 	await settle(53)
 	if fare:
 		await shot("01_ghost_exit")
-	await settle(150)
+	await settle(176)
 	await talk()
-	check(level.ride == level.Ride.ARRIVED and level.left_reflection, "отражение ушло, герой доехал до завода")
+	var parked: float = level.bus_window_offset
+	await settle(12)
+	check(level.ride == level.Ride.ARRIVED and level.left_reflection and level.bus_door == 1.0
+		and level.bus_window_offset == parked, "отражение ушло, автобус остановился и открыл двери")
 	if fare:
 		await shot("01b_refinery_window")
 	await press("Выйти")
@@ -328,46 +443,64 @@ func play(wallet: int, fare: bool) -> void:
 	check(level.bird_recoveries == 1 and progress.wallet_tokens == (1 if fare else 0), "добыча возвращается ровно один раз")
 	check(token_chip.target == progress.wallet_tokens, "HUD показывает возвращённый жетон")
 	await towards(861)
-	await press("Нефтезаводской")
+	await press("Лицкевича")
 	check(level._checkpoint_place == level.Place.NEFTE and state.has_checkpoint
 		and not saves.data.has("neftyaniki_checkpoint"), "после сороки есть чекпоинт текущей попытки")
 	if failures != failures_before:
 		return
-	await towards(402)
+	await towards(420)
+	await phone_route()
 	if fare:
-		await shot("03_neftezavodskaya")
-	# Stay on the first flock's line until one of the dives connects.
+		await shot("03_lickevicha")
+	await towards(940)
+	if not await walk_end(level.Place.APRIL):
+		return
+	await towards(452)
 	if fare:
-		await towards(581)
-		for i: int in 180:
-			if state.lives < 3:
-				break
-			await physics_frame
-		check(state.lives < 3, "налёт вороны отнимает сердце")
-		await settle(24)
-	await towards(1140)
-	await press("К переправе")
-	if level.place != level.Place.CROSSING:
+		await shot("04_april")
+	await towards(1210)
+	await cross_street_trap(level._hazards.APRIL_VENT, true)
+	await towards(1652)
+	await hop_path([1772])
+	await towards(2024)
+	await towards(2424)
+	await cross_street_trap(level._hazards.APRIL_BLOWER, true)
+	if not await walk_end(level.Place.KHIMIK):
+		return
+	await towards(410)
+	if fare: await shot("05_khimik")
+	if not await walk_end(level.Place.KOROLEV):
+		return
+	await towards(721)
+	if fare: await shot("06_korolev")
+	await towards(916)
+	await hop_path([1030, 1155])
+	await cross_street_trap(level._hazards.KOROLEV_BLOWER)
+	await towards(1640)
+	if not await walk_end(level.Place.ZAOZERNAYA):
+		return
+	await towards(539)
+	if fare: await shot("07_zaozernaya")
+	await towards(1153)
+	await cross_street_trap(level._hazards.ZAOZERNAYA_CAR)
+	if not await walk_end(level.Place.CROSSING):
 		return
 	await ferry_leg(fare)
 	if failures != failures_before:
 		return
-	await hop_path([1094, 1197])
-	await towards(1216)
-	await hop_path([1327])
-	await towards(1469)
-	await hop_path([1580])
-	await towards(1721)
-	await hop_path([1828])
-	await towards(1982)
-	await press("проспект Мира")
-	if level.place != level.Place.MIRA:
+	if not await walk_end(level.Place.TELECENTER):
 		return
-	await towards(425)
-	await hop_path([525, 623, 722, 819, 918, 1022, 1117])
-	await towards(1298)
-	await press("К «Кристаллу»")
-	if level.place != level.Place.MIRA_GLIDE:
+	await towards(354)
+	if fare: await shot("08_telecenter")
+	await cross_street_trap(level._hazards.TELECENTER_VENT)
+	if not await walk_end(level.Place.MIRA):
+		return
+	await towards(412)
+	if fare: await shot("09_mira")
+	await hop_path([525, 623, 722, 819, 918, 1030])
+	await towards(1082)
+	await hop_path([1200])
+	if not await walk_end(level.Place.MIRA_GLIDE):
 		return
 	await towards(276)
 	await hop_path([390])
@@ -380,70 +513,90 @@ func play(wallet: int, fare: bool) -> void:
 			break
 	await hop_path([550])
 	await towards(700)
-	check(state.has_bonus(&"glide") and is_equal_approx(state.checkpoint.x, 605), "крылья перед «Кристаллом» доступны на маршруте")
+	check(state.has_bonus(&"glide") and is_equal_approx(state.checkpoint.x, 605), "крылья доступны у ограды Мира")
 	if fare:
 		var lives: int = state.lives
 		await towards(792, false, false)
 		await settle(39)
 		check((state.lives < lives or state.lives == 3) and absf(level.player.position.x - 605) < 10,
-			"неудачный пролёт вернул к чекпоинту")
+			"неудачный пролёт вернул к точке разбега")
 		await towards(700)
 		check(state.has_bonus(&"glide"), "крылья вернулись после падения")
 		await settle(330)
-		check(not state.has_bonus(&"glide") and level._hazards.wings.visible, "крылья возвращаются и по истечении времени")
+		check(not state.has_bonus(&"glide") and level._hazards.wings.visible, "крылья возвращаются по истечении времени")
 		await towards(645)
 		await towards(700)
 	await glide_leg(943)
-	await towards(955)
-	check(is_equal_approx(state.checkpoint.x, 950), "чекпоинт после первого пролёта")
-	await towards(1188)
-	if fare:
-		await shot("04_kristall")
-	await towards(1454)
-	await press("Дальше по Мира")
-	if level.place != level.Place.MIRA_FLIGHT:
+	await towards(954)
+	check(is_equal_approx(state.checkpoint.x, 945), "чекпоинт после первого пролёта")
+	if not await walk_end(level.Place.MIRA_FLIGHT):
 		return
 	await towards(413)
 	await hop_path([507])
 	await towards(612)
 	check(state.has_bonus(&"glide") and level.player.position.y < 265
-		and is_equal_approx(state.checkpoint.x, 380), "вторые крылья на доступном возвышении")
-	if fare:
-		await shot("04b_mira_takeoff")
-	# Wait for both birds to return to their posts before committing to the long flight.
+		and is_equal_approx(state.checkpoint.x, 380), "вторые крылья на возвышении доступны")
+	if fare: await shot("10_takeoff")
 	await wait_for_flock()
 	await glide_leg(938)
-	await towards(1130)
-	await press("К кампусу")
-	if level.place != level.Place.CAMPUS:
+	if not await walk_end(level.Place.SIBADI):
 		return
+	await towards(437)
+	if fare: await shot("11_sibadi")
+	if not await walk_end(level.Place.FOOD):
+		return
+	await towards(414)
+	if fare: await shot("12_food")
+	if not await walk_end(level.Place.MED):
+		return
+	await towards(415)
+	if fare: await shot("13_med")
+	if not await walk_end(level.Place.TERMINAL):
+		return
+	await towards(402)
+	if fare: await shot("14_terminal")
+	await towards(755)
+	check(level.place == level.Place.TERMINAL and level._action().is_empty(),
+		"пересечение проезда у Терминала оставляет Гену на тротуаре Мира")
+	if fare: await shot("14b_mira_driveway")
 	if fare:
-		await shot("05_campus_6")
-	await towards(395)
-	for x: float in [493, 588, 681, 783, 893]:
-		await towards(x, true)
-		await settle(20)
+		level.alternate()
+		await settle(3)
+		check(level._phone != null and not level._phone.next_legs.is_empty()
+			and level._phone.next_legs[0] == level.TITLES[level.Place.CAMPUS],
+			"телефон ведёт от Терминала сразу к главному корпусу")
+		if level._phone != null:
+			await shot("14c_mira_phone")
+			level._phone.closed.emit()
+			await settle(3)
+	if not await walk_end(level.Place.CAMPUS):
+		return
+	await towards(198)
+	if fare: await shot("16b_ulk1_mira")
+	await towards(level.KIOSK)
+	if fare: await shot("17_belyashi")
+	await press("У беляшной")
+	check(level._action() == "", "разговор у беляшной срабатывает один раз")
+	await towards(975)
+	if fare: await shot("18_main")
 	if fare:
-		await shot("06_main_and_one")
-	await towards(1200)
-	await hop_path([1310, 1410])
-	await towards(1598)
-	await press("Терминалу")
-	await towards(367)
-	if fare:
-		await shot("07_terminal")
-	await towards(719)
-	await press("Во внутренний двор")
+		await towards(1323)
+		await shot("18b_engineers_boulevard")
+	await towards(level.MAIN_DOOR)
+	await press("Во двор главного корпуса")
+	check(level.place == level.Place.COURT and not level.complete, "с Мира заходишь во двор главного корпуса")
 	check(level._checkpoint_place == level.Place.COURT and state.has_checkpoint, "есть чекпоинт перед Двойником")
-	if level.place != level.Place.COURT:
-		return
 	if fare:
+		await towards(level.COURT_DOOR)
+		await press("Проверить дверь")
+		check(level.place == level.Place.COURT and not level.campus_pass, "дверь без пропуска закрыта")
 		while state.lives > 1:
 			state.lose_life()
 		state.lose_life()
 		await settle(12)
 		check(level.place == level.Place.COURT and level.snow == 3 and state.lives == 3, "рестарт двора восстанавливает снег и ловушки")
-	await towards(581)
+	await towards(level.BENCH)
+	if fare: await shot("18c_double_courtyard")
 	await press("Поговорить")
 	await towards(650, true)
 	await settle(65)
@@ -451,12 +604,9 @@ func play(wallet: int, fare: bool) -> void:
 	await press("Начать испытание")
 	if fare:
 		await towards(618, false, false)
-		check(level.double.phase == level.double.Phase.WAIT and level.snow == 3, "провал ловушки возвращает к лавочке")
-		await towards(581)
-		await press("Поговорить")
-		await towards(650, true)
-		await settle(65)
-		await press("Начать испытание")
+		check(level.double.phase == level.double.Phase.WAIT and level.snow == 3, "провал ловушки возвращает на старт")
+		await press("Повторить попытку")
+		check(level.double.phase == level.double.Phase.COFFEE and not level.campus_pass, "повтор можно начать без повторного разговора")
 	await towards(570)
 	await towards(496)
 	await settle(68)
@@ -469,18 +619,41 @@ func play(wallet: int, fare: bool) -> void:
 	await towards(758)
 	await towards(822, true)
 	await settle(92)
-	check(level.double.phase == level.double.Phase.WON, "Двойник приземлился на доску и стал бронзовым")
-	await towards(581)
-	await press("Сесть рядом")
-	check(level.seated, "можно посидеть рядом")
-	await press("Встать")
-	await towards(978)
+	check(level.double.phase == level.double.Phase.WON and level.double.position.x >= level.double.BOARD.x
+		and not level.campus_pass, "Двойник остался у доски, пропуск лежит рядом")
 	if fare:
-		await shot("08_building8")
-	await press("Войти")
-	check(level.place == level.Place.LOBBY and level.complete and progress.is_level_completed(TWO),
-		"Гена входит в вестибюль УЛК-8, глава зачтена")
+		await towards(level.COURT_DOOR)
+		await press("Проверить дверь")
+		check(level.place == level.Place.COURT and not level.campus_pass, "победа сама по себе не открывает дверь")
+	await towards(level.double.pass_x)
+	if fare: await shot("18d_dropped_pass")
+	await press("Поднять пропуск")
+	check(level.campus_pass and level._action().is_empty(), "пропуск взят и больше не выдаётся")
 	if fare:
-		check(not state.timer_running, "после финиша таймер главы остановлен")
-		await pause_cycle("Сразу после входа в вестибюль")
-		await shot("09_lobby")
+		while state.lives > 1:
+			state.lose_life()
+		state.lose_life()
+		await settle(12)
+		check(level.campus_pass and level.double.phase == level.double.Phase.WON and level.place == level.Place.COURT,
+			"контрольная точка после пропуска сохраняет победу")
+	await towards(level.COURT_DOOR)
+	if fare: await shot("18e_courtyard_door")
+	await press("Показать пропуск")
+	check(level.place == level.Place.LOBBY and level.campus_pass and not level.complete,
+		"пропуск открывает вестибюль, глава продолжается")
+
+	if fare:
+		await pause_cycle("В вестибюле")
+		await shot("19_lobby")
+	for next: int in [level.Place.FLOOR2, level.Place.FLOOR3, level.Place.FLOOR4]:
+		await towards(655)
+		check(level.player.position.y < 213.0, "Гена поднялся по лестнице ногами")
+		if fare: await shot("20_stair_%d" % next)
+		if not await walk_end(next):
+			return
+	check(not level.complete, "на лестничной площадке 4-го этажа глава ещё не завершена")
+	await towards(555)
+	check(level.complete and progress.is_level_completed(TWO), "глава завершилась в коридоре 4-го этажа")
+	if fare:
+		check(not state.timer_running, "таймер остановился на 4-м этаже")
+		await shot("21_floor4")

@@ -8,6 +8,8 @@ const PURSUER = preload("res://levels/story/chkalovsk_pursuer.gd")
 const RUSSO: Font = preload("res://assets/fonts/RussoOne-Regular.ttf")
 const CASSETTE_PATH: String = "res://music/Егор Летов Все Идет По Плану.mp3"
 const FLOOR_Y: float = 296.0
+const ROAD_CLEARANCE: float = 8.0
+const ROCKET_TOP: float = -10.0
 const COURTYARD_CAR_ORIGIN: Vector2 = Vector2(304, FLOOR_Y)
 const COURTYARD_CAR_HULL: PackedVector2Array = [
 	Vector2(0, -6), Vector2(0, -20), Vector2(17, -26), Vector2(27, -38),
@@ -126,6 +128,8 @@ func _ready() -> void:
 	_audio = _make_audio(-6)
 	_ambience = _make_audio(-10)
 	_set_place(Place.ROOM, 192)
+	SafeArea.watch(self, _frame_place)
+	Settings.changed.connect(_frame_place)
 
 
 func _make_audio(volume: float) -> AudioStreamPlayer:
@@ -150,10 +154,10 @@ func _build_controls() -> void:
 	_heading.name = "LocationHeading"
 	_heading_info = _story_label(11, UiTokens.WHITE)
 	_label = _story_label(13, UiTokens.WHITE)
-	var buttons: HBoxContainer = HBoxContainer.new()
+	var buttons: HFlowContainer = HFlowContainer.new()
 	buttons.name = "StoryActions"
 	buttons.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.alignment = FlowContainer.ALIGNMENT_CENTER
 	buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_screen.add_child(buttons)
 	_command = _button("Interact", KEY_E, interact, buttons)
@@ -165,7 +169,8 @@ func _build_controls() -> void:
 	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_curtain.hide()
 	_screen.add_child(_curtain)
-	SafeArea.watch(_screen, _safe_area.bind(buttons))
+	$TouchControls.bind_story_actions(buttons)
+	SafeArea.watch(_screen, _safe_area)
 
 
 func _story_label(points: int, color: Color) -> Label:
@@ -182,7 +187,7 @@ func _story_label(points: int, color: Color) -> Label:
 	return label
 
 
-func _safe_area(buttons: HBoxContainer) -> void:
+func _safe_area() -> void:
 	var insets: Vector4 = SafeArea.viewport_insets(get_viewport())
 	for label: Label in [_heading, _heading_info, _label]:
 		label.offset_left = insets.x + 10
@@ -190,10 +195,6 @@ func _safe_area(buttons: HBoxContainer) -> void:
 	_heading.offset_top = insets.y + 44
 	_heading_info.offset_top = insets.y + 73
 	_label.offset_top = insets.y + 46
-	buttons.offset_left = insets.x + 112
-	buttons.offset_right = -insets.z - 70
-	buttons.offset_top = -insets.w - 53
-	buttons.offset_bottom = -insets.w - 10
 
 
 func _button(node_name: String, code: Key, callback: Callable, host: Node) -> GameButton:
@@ -240,15 +241,29 @@ func _set_place(next: Place, x: float) -> void:
 			if battle < Battle.PIES:
 				_solid(Rect2(810, 173, 16, 123), &"IceGate")
 	camera.reset_smoothing()
-	camera.limit_left = 0
-	camera.limit_right = maxi(int(width), 640)
-	camera.limit_top = -90 if place == Place.KOSMOS else -25
-	camera.limit_bottom = 340 if place == Place.KOSMOS else 375
+	_frame_place()
 	_move_to(x)
 	_spawn_side_tokens()
 	player.visible = place != Place.BUS
 	$TouchControls.visible = player.visible
 	_show_location()
+	_art.queue_redraw()
+
+
+func _frame_place() -> void:
+	var top: int = -90 if place == Place.KOSMOS else -25
+	var bottom: int = 375
+	var magnification: float = 1.0
+	if place != Place.BUS:
+		var inset: float = SafeArea.viewport_insets(get_viewport()).w
+		var clearance: float = inset + UiTokens.TOUCH_MARGIN +				+ UiTokens.TOUCH_HEIGHT * Settings.touch_scale + ROAD_CLEARANCE
+		# У «Космоса» оставляем в кадре ракету целиком вместе с дорогой.
+		if place == Place.KOSMOS:
+			var height: float = get_viewport_rect().size.y
+			magnification = clampf((height - clearance - ROAD_CLEARANCE) / (FLOOR_Y - ROCKET_TOP), 0.5, 1.0)
+		bottom = maxi(bottom, ceili(FLOOR_Y + clearance / magnification))
+	camera.zoom = Vector2.ONE * magnification
+	camera.frame_world(Rect2i(0, top, int(WIDTHS[place]), bottom - top))
 	_art.queue_redraw()
 
 

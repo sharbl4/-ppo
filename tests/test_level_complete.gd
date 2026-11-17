@@ -13,7 +13,7 @@ extends SceneTree
 ## Сохранение пишется в отдельный файл, настоящее не трогаем.
 
 const SANDBOX: String = "res://levels/sandbox/level_sandbox.tscn"
-const SOVIET: String = "res://levels/main/level_02_soviet.tscn"
+const CENTRAL: String = "res://levels/main/level_01_central.tscn"
 const METRO: String = "res://levels/main/level_metro.tscn"
 const LEVEL_COMPLETE: String = "res://ui/screens/level_complete.tscn"
 const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
@@ -50,6 +50,7 @@ func run() -> void:
 	root.get_node("Sfx").played.connect(func(id: StringName) -> void: sounds.append(id))
 
 	await test_next_from_list()
+	await test_central_finish()
 	await test_numbers_and_record()
 	await test_no_record()
 	await test_skip()
@@ -141,7 +142,7 @@ func finish_sandbox(next_level: String, level_time: float, gained: int, tokens: 
 	sounds.clear()
 	finish.call("_on_body_entered", current_scene.get_node("Player"))
 	if last:
-		game_state.last_level_path = SOVIET
+		game_state.last_level_path = CENTRAL
 		game_state.last_next_level = ""
 	check(await wait_scene("LevelComplete"), "финиш открывает итоги уровня")
 	# Итоги открываются под шторкой (UiRouter): касания до экрана доходят, когда она поднялась
@@ -247,6 +248,23 @@ func test_next_from_list() -> void:
 	await finish_sandbox(other_level_path, 30.0, 0, 0)
 	check(game_state.last_next_level == other_level_path, "next_level у финиша переопределяет список")
 	await wait_reveal()
+
+
+func test_central_finish() -> void:
+	print("Финиш Центрального округа")
+	game_state.reset_game()
+	change_scene_to_file(CENTRAL)
+	if not await wait_scene("CentralDistrict"):
+		check(false, "Центральный округ открывается")
+		return
+	var exit: Area2D = current_scene.get_node("DistrictExit")
+	current_scene.call("_on_guard_defeated")
+	await frames(2)
+	check(exit.monitoring, "после охранника открывается финиш")
+	exit.call("_on_body_entered", current_scene.get_node("Player"))
+	check(await wait_scene("LevelComplete"), "финиш открывает итоги Центрального округа")
+	check(game_state.last_level_path == CENTRAL and game_state.last_next_level.is_empty(),
+			"итоги относятся к Центральному округу, перехода в другой район нет")
 
 
 func test_numbers_and_record() -> void:

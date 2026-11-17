@@ -342,6 +342,8 @@ func chapter(with_keys: bool, extra_checks: bool) -> void:
 		"вторая глава начинается на том же месте в салоне")
 	sequel._act.pressed.emit()
 	await frames(5)
+	check(not sequel.player.visible, "сначала Гена встаёт с сиденья")
+	await frames(24)
 	var arrived: CharacterBody2D = current_scene.get_node("Player")
 	var start: float = arrived.position.x
 	Input.action_press(&"move_right")
