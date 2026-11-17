@@ -49,7 +49,7 @@ var _curtain_title: Label
 var _curtain_district: Label
 var _screen_tween: Tween
 var _curtain_tween: Tween
-var _splash_title: Label
+var _splash_title: TextureRect
 var _splash_background: MenuBackground
 var _splash_intro_pending: bool = false
 var _splash_handoff_active: bool = false
@@ -84,18 +84,17 @@ func go(path: String, back: bool = false) -> void:
 
 
 ## Перейти в главное меню, сохранив фон и заголовок заставки между сценами.
-func go_from_splash(title: Label, background: MenuBackground) -> void:
+func go_from_splash(title: TextureRect, background: MenuBackground) -> void:
 	var path: String = MAIN_MENU
 	_update_stack(path)
 	_splash_background = background
-	_splash_title = title.duplicate() as Label
+	_splash_title = title.duplicate() as TextureRect
 	_splash_title.name = "SplashTitle"
-	# Тема заставки унаследована от её корня и не переезжает в CanvasLayer.
-	_splash_title.theme = GAME_THEME
 	_splash_title.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	_splash_title.position = title.get_parent_control().get_global_transform() * title.position
+	_splash_title.position = title.global_position
 	_splash_title.size = title.size
-	_splash_title.scale = Vector2.ONE
+	_splash_title.pivot_offset = Vector2.ZERO
+	_splash_title.scale = title.scale
 	_splash_title.modulate.a = 1.0
 	_splash_title.hide()
 	_splash_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -268,11 +267,13 @@ func _animate_splash_handoff(path: String, generation: int) -> void:
 	await get_tree().process_frame
 	if generation != _generation or not is_instance_valid(logo) or not is_instance_valid(_splash_title):
 		return
-	var target: Vector2 = logo.get_global_rect().get_center() - _splash_title.size / 2.0
+	var target: Rect2 = logo.get_global_rect()
 	_screen_tween = _new_tween(_screen_tween)
 	var move_time: float = UiMotion.motion_time(UiTokens.DURATION_TRANSITION)
-	UiMotion.ease_property(_screen_tween, _splash_title, ^"position", target, move_time,
+	UiMotion.ease_property(_screen_tween, _splash_title, ^"position", target.position, move_time,
 			UiTokens.EASE_APPEAR)
+	UiMotion.ease_property(_screen_tween.parallel(), _splash_title, ^"scale",
+			target.size / _splash_title.size, move_time, UiTokens.EASE_APPEAR)
 	_screen_tween.tween_callback(_finish_splash_title.bind(path, generation, logo))
 
 

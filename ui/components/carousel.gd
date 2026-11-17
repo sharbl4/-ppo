@@ -33,8 +33,7 @@ var _dragging: bool = false
 var _press_x: float = 0.0
 var _drag_from: float = 0.0
 var _drag_speed: float = 0.0
-# Рамка фокуса вокруг текущей карточки: отдельный узел поверх карточек
-# (рисунок самой карусели — маска)
+# Рисунок самой карусели — маска, поэтому рамка фокуса рисуется отдельно.
 var _frame: Control = Control.new()
 
 
@@ -65,6 +64,10 @@ func add_item(item: Control) -> void:
 
 ## Убрать все карточки
 func clear_items() -> void:
+	if _tween != null:
+		_tween.kill()
+	_pressed = false
+	_dragging = false
 	for item: Control in _items:
 		remove_child(item)
 		item.queue_free()
@@ -100,9 +103,7 @@ func select(index: int, animate: bool = true) -> void:
 		current_changed.emit(index)
 
 
-## Размер карточек сейчас: ширина card_size, высота — не меньше самой высокой карточки
-## (все одной высоты). Карточки не прячем (за краем их обрезает clip_contents): у скрытой
-## подписи с переносом нет ширины, и её высота раздулась бы на весь столбик слов
+## Естественный размер карточек до масштабирования: высота вмещает все подписи.
 func item_size() -> Vector2:
 	var height: float = card_size.y
 	for item: Control in _items:
@@ -112,25 +113,50 @@ func item_size() -> Vector2:
 
 ## Шаг между центрами соседних карточек
 func step() -> float:
-	return card_size.x * (1.0 + UiTokens.CAROUSEL_SIDE_SCALE) / 2.0 + UiTokens.CAROUSEL_GAP
-
-
-## Где на карусели карточка index (без учёта масштаба)
-func item_rect(index: int) -> Rect2:
-	var center: Vector2 = size / 2.0 + Vector2((index - _shown) * step(), 0.0)
 	var card: Vector2 = item_size()
-	return Rect2(center - card / 2.0, card)
+	return _step_for(card.x * _fit_scale(card))
+
+
+## Видимые границы карточки: по ним проверяем касания и размещаем рамку фокуса.
+func item_rect(index: int) -> Rect2:
+	var card: Vector2 = item_size()
+	var fitted: Vector2 = card * _fit_scale(card)
+	var visual: Vector2 = fitted * _side_scale(index)
+	return Rect2(_center_at(index, fitted.x) - visual / 2.0, visual)
+
+
+func _fit_scale(card: Vector2) -> float:
+	if size.x <= 0.0 or size.y <= 0.0:
+		return 1.0
+	var edge: float = minf(UiTokens.CAROUSEL_EDGE_FADE, size.x / 4.0)
+	var width: float = maxf(1.0, size.x - 2.0 * (edge + UiTokens.SPACE_1))
+	# Запас для рамки фокуса сверху и снизу; текст сохраняет свою раскладку.
+	var height: float = maxf(1.0, size.y - 2.0 * UiTokens.SPACE_2)
+	return minf(1.0, minf(width / card.x, height / card.y))
+
+
+func _step_for(fitted_width: float) -> float:
+	return fitted_width * (1.0 + UiTokens.CAROUSEL_SIDE_SCALE) / 2.0 + UiTokens.CAROUSEL_GAP
+
+
+func _center_at(index: int, fitted_width: float) -> Vector2:
+	return size / 2.0 + Vector2((index - _shown) * _step_for(fitted_width), 0.0)
+
+
+func _side_scale(index: int) -> float:
+	return lerpf(1.0, UiTokens.CAROUSEL_SIDE_SCALE, minf(absf(index - _shown), 1.0))
 
 
 func _place() -> void:
 	var card: Vector2 = item_size()
+	var fit: float = _fit_scale(card)
 	for i: int in _items.size():
 		var item: Control = _items[i]
 		var distance: float = minf(absf(i - _shown), 1.0)
 		item.size = card
-		item.position = item_rect(i).position
+		item.position = _center_at(i, card.x * fit) - card / 2.0
 		item.pivot_offset = card / 2.0
-		item.scale = Vector2.ONE * lerpf(1.0, UiTokens.CAROUSEL_SIDE_SCALE, distance)
+		item.scale = Vector2.ONE * fit * _side_scale(i)
 		item.modulate.a = lerpf(1.0, UiTokens.CAROUSEL_SIDE_ALPHA, distance)
 	_order()
 	_frame.queue_redraw()

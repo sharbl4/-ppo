@@ -3,6 +3,7 @@ extends Overlay
 ## Реплики идут по одной в общей теме и с обычной кнопкой проекта.
 signal finished
 const RUSSO: Font = preload("res://assets/fonts/RussoOne-Regular.ttf")
+const MAX_PANEL_WIDTH: float = 640.0
 
 var _lines: Array
 var _index: int = 0
@@ -18,7 +19,8 @@ func _init() -> void:
 	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_backdrop.color = Color(0.10, 0.14, 0.20, 0.25)
 	_margin = MarginContainer.new()
-	_margin.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_margin.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_margin.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_margin.offset_top = -122
 	_margin.offset_bottom = -10
 	add_child(_margin)
@@ -76,10 +78,14 @@ func _restore() -> void:
 
 func _fit() -> void:
 	var insets: Vector4 = SafeArea.viewport_insets(get_viewport())
-	_margin.offset_left = insets.x + 18
-	_margin.offset_right = -insets.z - 18
+	var width: float = get_viewport().get_visible_rect().size.x
+	var safe_width: float = maxf(0.0, width - insets.x - insets.z - 36)
+	var half_width: float = minf(MAX_PANEL_WIDTH, safe_width) / 2.0
+	var center: float = (insets.x - insets.z) / 2.0
+	_margin.offset_left = center - half_width
+	_margin.offset_right = center + half_width
 	_margin.offset_bottom = -insets.w - 10
-	_margin.offset_top = _margin.offset_bottom - 112
+	_margin.offset_top = _margin.offset_bottom - 92
 
 
 func focus_target() -> Control:

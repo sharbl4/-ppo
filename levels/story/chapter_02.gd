@@ -5,29 +5,44 @@ const TALK = preload("res://levels/story/chapter_dialogue.gd")
 const AUDIO = preload("res://levels/story/chapter_audio.gd")
 const HAZARDS = preload("res://levels/story/neftyaniki_hazards.gd")
 const DOUBLE = preload("res://levels/story/double_encounter.gd")
+const ROUTE = preload("res://levels/story/neftyaniki_route.gd")
+const PHONE = preload("res://levels/story/neftyaniki_phone_route.gd")
 const FONT: Font = preload("res://assets/fonts/RussoOne-Regular.ttf")
 const THEME: Theme = preload("res://ui/theme/game_theme.tres")
 const FLOOR: float = 296.0
 
-enum Place { BUS, REFINERY, NEFTE, MIRA, CAMPUS, COURT, LOBBY, TERMINAL, CROSSING, MIRA_GLIDE, MIRA_FLIGHT }
+enum Place { BUS, REFINERY, NEFTE, MIRA, CAMPUS, COURT, LOBBY, TERMINAL, CROSSING, MIRA_GLIDE, MIRA_FLIGHT,
+	APRIL, KHIMIK, KOROLEV, ZAOZERNAYA, TELECENTER, SIBADI, FOOD, MED, FLOOR2, FLOOR3, FLOOR4 }
 enum Ride { SEAT, HOLD, APPROACH, INSPECT, EVADE, REQUEST, PHANTOM, ARRIVED }
 enum Bird { WAIT, THIEF, DISTRACTED, RETURNED }
 
-const WIDTHS: Array[int] = [640, 920, 1200, 1360, 1660, 1130, 760, 790, 2040, 1510, 1190]
+const WIDTHS: Array[int] = [640, 920, 1200, 1360, 1550, 1130, 965, 1100, 1220, 1040, 1080,
+	2760, 870, 2100, 1770, 950, 880, 810, 830, 910, 910, 740]
 const TITLES: Array[String] = ["Автобус № 73 · до Стрельникова", "Омский НПЗ · проспект Губкина",
-	"Нефтезаводская улица", "Проспект Мира", "Кампус ОмГТУ", "Внутренний двор · УЛК-8", "Вестибюль · УЛК-8",
-	"Проспект Мира, 9Б · ТК «Терминал»", "Нефтезаводская · переправа",
-	"Проспект Мира · подход к «Кристаллу»", "Проспект Мира · к кампусу"]
+	"Площадь Лицкевича", "Проспект Мира", "ОмГТУ · главный вход", "ОмГТУ · двор главного корпуса",
+	"ОмГТУ · вестибюль", "Проспект Мира, 9Б · ТК «Терминал»", "Заозёрная · боковой проезд",
+	"Проспект Мира · у ограды", "Проспект Мира · боковой выезд", "Улица 22 Апреля",
+	"ОМЦ «Химик»", "Проспект Академика Королёва", "Улица Заозёрная", "Развязка у Телецентра",
+	"СибАДИ · проспект Мира, 5", "Проспект Мира, 7А", "Медицинская академия",
+	"ОмГТУ · 2-й этаж", "ОмГТУ · 3-й этаж", "ОмГТУ · 4-й этаж"]
 const RIDER_SHELTERS: Array[float] = [405.0, 480.0, 556.0]
 const BUS_FIRST_RAIL: float = 310.0
 const BUS_EXIT_BUTTON: float = 565.0
 const CONTROLLER_STOP: float = 364.0
 const CONTROLLER_OFFSCREEN: float = 660.0
 const CONTROLLER_SPEED: float = 143.0
+const BUS_SEAT: float = 300.0
+const STAND_TIME: float = 0.35
+const BUS_BRAKE_AT: float = 2.20
+const BUS_STOP_AT: float = 3.25
+const BUS_DOOR_TIME: float = 0.46
 const BIRD_TIN: Vector2 = Vector2(701, 249)
 const BIRD_DROP: float = 732.0
 const BENCH: float = 581.0
-const DOOR: float = 978.0
+const COURT_RETRY: float = 414.0
+const COURT_DOOR: float = 1034.0
+const MAIN_DOOR: float = 1084.0
+const KIOSK: float = 622.0
 
 var place: Place = Place.BUS
 var ride: Ride = Ride.SEAT
@@ -51,14 +66,19 @@ var ride_age: float = 0.0
 var bird_age: float = 0.0
 var scene_bump: float = 0.0
 var bus_braking: bool = false
+var bus_window_offset: float = 0.0
+var bus_approach_offset: float = 0.0
+var bus_door: float = 0.0
 var shot: Dictionary = {}
 var _coin_held: bool = false
+var _belyash_talk: bool = false
+var _duel_started: bool = false
+var campus_pass: bool = false
 var _checkpoint_place: Place = Place.NEFTE
 var _checkpoint_x: float = 90.0
 var double: DOUBLE
 var goal: String = ""
 var complete: bool = false
-var seated: bool = false
 var door_open: float = 0.0
 
 var _solids: Node2D
@@ -68,12 +88,13 @@ var _layer: CanvasLayer
 var _dialogue: TALK
 var _title: Label
 var _goal: Label
-var _buttons: HBoxContainer
+var _buttons: HFlowContainer
 var _act: GameButton
 var _alt: GameButton
 var _throw: GameButton
 var _curtain: ColorRect
 var _voice: AudioStreamPlayer
+var _phone: PHONE
 var _sounds: Dictionary[StringName, AudioStreamWAV] = {}
 var _busy: bool = false
 var _traveling: bool = false
@@ -97,6 +118,7 @@ func _ready() -> void:
 	_solids = Node2D.new()
 	add_child(_solids)
 	_hazards = HAZARDS.new()
+	_hazards.hero = player
 	add_child(_hazards)
 	double = DOUBLE.new()
 	double.hero = player
@@ -111,7 +133,7 @@ func _ready() -> void:
 	add_child(_voice)
 	_build_ui()
 	GameState.life_lost.connect(_life_lost)
-	_set_place(Place.BUS, 300)
+	_set_place(Place.BUS, BUS_SEAT)
 
 
 func _exit_tree() -> void:
@@ -125,11 +147,11 @@ func _build_ui() -> void:
 	add_child(_layer)
 	_title = _label(20)
 	_goal = _label(11)
-	_buttons = HBoxContainer.new()
+	_buttons = HFlowContainer.new()
 	_buttons.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	_buttons.alignment = FlowContainer.ALIGNMENT_CENTER
 	_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_buttons.add_theme_constant_override(&"separation", 5)
+	_buttons.add_theme_constant_override(&"h_separation", 5)
 	_layer.add_child(_buttons)
 	_act = _button("Act", KEY_E, interact)
 	_alt = _button("Alt", KEY_Q, alternate)
@@ -140,6 +162,7 @@ func _build_ui() -> void:
 	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_curtain.hide()
 	_layer.add_child(_curtain)
+	$TouchControls.bind_story_actions(_buttons)
 	SafeArea.watch(_layer, _fit)
 
 
@@ -175,12 +198,11 @@ func _button(id: String, key: Key, callback: Callable) -> GameButton:
 
 func _fit() -> void:
 	var insets: Vector4 = SafeArea.viewport_insets(get_viewport())
+	for label: Label in [_title, _goal]:
+		label.offset_left = insets.x + 10
+		label.offset_right = -insets.z - 10
 	_title.offset_top = insets.y + 43
 	_goal.offset_top = insets.y + 67
-	_buttons.offset_left = insets.x + 109
-	_buttons.offset_right = -insets.z - 77
-	_buttons.offset_top = -insets.w - 53
-	_buttons.offset_bottom = -insets.w - 9
 
 
 func _checkpoint(x: float = -1.0) -> void:
@@ -190,7 +212,7 @@ func _checkpoint(x: float = -1.0) -> void:
 	GameState.set_checkpoint(to_global(Vector2(_checkpoint_x, FLOOR - 12.2)))
 
 
-func _set_place(next: Place, spawn: float) -> void:
+func _set_place(next: Place, spawn: float, carry_walk: bool = false) -> void:
 	place = next
 	scene_age = 0.0
 	shot.clear()
@@ -199,28 +221,26 @@ func _set_place(next: Place, spawn: float) -> void:
 		child.queue_free()
 	var width: float = WIDTHS[place]
 	var cutouts: Array[Vector2] = _hazards.configure(StringName(Place.keys()[place]))
-	var start: float = 0.0
-	for gap: Vector2 in cutouts:
-		_solid(Rect2(start, FLOOR, gap.x - start, 160))
-		start = gap.y
-	_solid(Rect2(start, FLOOR, width - start, 160))
-	if place == Place.CROSSING:
-		_solid(HAZARDS.CURB, true)
-	elif place == Place.MIRA_FLIGHT:
+	if place in [Place.LOBBY, Place.FLOOR2, Place.FLOOR3]:
+		_stair_collision(width)
+	else:
+		var start: float = 0.0
+		for gap: Vector2 in cutouts:
+			_solid(Rect2(start, FLOOR, gap.x - start, 160))
+			start = gap.y
+		_solid(Rect2(start, FLOOR, width - start, 160))
+	if place == Place.MIRA_FLIGHT:
 		_solid(HAZARDS.LAUNCH)
 	_solid(Rect2(-32, -100, 32, 540))
 	_solid(Rect2(width, -100, 32, 540))
-	camera.limit_left = 0
-	camera.limit_top = -30
-	camera.limit_bottom = 375
-	camera.limit_right = int(width)
+	camera.frame_world(Rect2i(0, -30, int(width), 405))
 	player.fall_limit_y = 368
 	player.speed = _normal_speed
-	_move(spawn)
-	if place == Place.COURT:
+	_move(spawn, not carry_walk)
+	door_open = 0.0
+	if place == Place.COURT and not campus_pass:
 		double.reset()
 		snow = 3
-		door_open = 0.0
 	_hud.set_boss_meter("", 0, 3)
 	_title.text = TITLES[place]
 	_title.modulate.a = 1
@@ -229,7 +249,7 @@ func _set_place(next: Place, spawn: float) -> void:
 	_title_motion = create_tween()
 	_title_motion.tween_interval(3.0)
 	_title_motion.tween_property(_title, ^"modulate:a", 0.0, 0.3)
-	_view.queue_redraw()
+	_view.refresh_background()
 	match place:
 		Place.BUS:
 			ride = Ride.SEAT
@@ -239,20 +259,33 @@ func _set_place(next: Place, spawn: float) -> void:
 			controller_stride = 0.0
 			controller_moving = false
 			bus_braking = false
+			bus_window_offset = 0.0
+			bus_approach_offset = 0.0
+			bus_door = 0.0
+			player.facing = -1.0
 			player.hide()
 			player.set_physics_process(false)
 			$TouchControls.hide()
 			goal = "Глава 2 · Двойник"
 		Place.REFINERY: goal = "У остановки что-то шуршит"
-		Place.NEFTE: goal = "К Политеху по Нефтезаводской"
-		Place.CROSSING: goal = "Дождись «Газели» и запрыгни на крышу"
-		Place.MIRA: goal = "Пережди транспорт у остановки"
-		Place.MIRA_GLIDE: goal = "Подбери крылья и держи прыжок до посадки"
-		Place.MIRA_FLIGHT: goal = "Взлети с помоста, когда вороны вернутся на ограду"
-		Place.CAMPUS: goal = "Зайди в кампус ОмГТУ"
-		Place.COURT: goal = "Во дворе кто-то сидит на лавочке"
-		Place.LOBBY: goal = "Глава «Двойник» пройдена"
-		Place.TERMINAL: goal = "Сверни с Мира во двор восьмого корпуса"
+		Place.COURT:
+			goal = "Покажи пропуск у двери" if campus_pass else ROUTE.DESTINATIONS[&"COURT"]
+		_: goal = ROUTE.DESTINATIONS[_place_key()]
+
+
+func _place_key() -> StringName:
+	return StringName(Place.keys()[place])
+
+
+func _stair_collision(width: float) -> void:
+	var body: StaticBody2D = StaticBody2D.new()
+	body.collision_mask = 0
+	var ramp: CollisionPolygon2D = CollisionPolygon2D.new()
+	ramp.polygon = PackedVector2Array([Vector2(0, FLOOR), Vector2(ROUTE.STAIRS.x, FLOOR),
+		Vector2(ROUTE.STAIRS.y, ROUTE.LANDING_Y), Vector2(width, ROUTE.LANDING_Y),
+		Vector2(width, 455), Vector2(0, 455)])
+	body.add_child(ramp)
+	_solids.add_child(body)
 
 
 func _solid(rect: Rect2, step: bool = false) -> void:
@@ -268,8 +301,9 @@ func _solid(rect: Rect2, step: bool = false) -> void:
 	_solids.add_child(body)
 
 
-func _move(x: float) -> void:
-	_release()
+func _move(x: float, reset_input: bool = true) -> void:
+	if reset_input:
+		_release()
 	player.position = Vector2(x, FLOOR - 12.2)
 	player.velocity = Vector2.ZERO
 	player.knockback_timer = 0
@@ -281,24 +315,29 @@ func _release() -> void:
 		Input.action_release(action)
 
 
-func _travel(next: Place, spawn: float) -> void:
+func _travel(next: Place, spawn: float, carry_walk: bool = false) -> void:
 	_traveling = true
-	_release()
+	if not carry_walk:
+		_release()
 	player.set_physics_process(false)
 	_curtain.show()
 	_curtain.modulate.a = 0.0
 	var fade: Tween = create_tween()
-	fade.tween_property(_curtain, ^"modulate:a", 1.0, 0.16)
-	fade.tween_callback(_set_place.bind(next, spawn))
-	fade.tween_property(_curtain, ^"modulate:a", 0.0, 0.24)
+	fade.tween_property(_curtain, ^"modulate:a", 1.0, 0.35 if next == Place.REFINERY else 0.16)
+	fade.tween_callback(_set_place.bind(next, spawn, carry_walk))
+	fade.tween_property(_curtain, ^"modulate:a", 0.0, 0.42 if next == Place.REFINERY else 0.24)
 	await fade.finished
 	_curtain.hide()
 	player.set_physics_process(true)
 	_traveling = false
 	match next:
 		Place.REFINERY: _start_bird()
-		Place.NEFTE, Place.CROSSING, Place.MIRA, Place.MIRA_GLIDE, Place.MIRA_FLIGHT, Place.CAMPUS, Place.TERMINAL, Place.COURT: _checkpoint()
-		Place.LOBBY: _finish()
+		_: _checkpoint()
+	if next == Place.LOBBY and campus_pass:
+		await _say([["Вахтёр", "Геннадий? Вы уже заходили. Вот, отметка в журнале."],
+			["Гена", "Это был не я. Проверьте пропуск."],
+			["Вахтёр", "Фотография ваша. Проходите. Аудитории на четвёртом, лестница справа."],
+			["Гена · сообщение маме", "Я в Политехе. После пар сам позвоню."]])
 
 
 func _say(lines: Array) -> void:
@@ -310,7 +349,7 @@ func _say(lines: Array) -> void:
 	await _dialogue.finished
 	_dialogue = null
 	_busy = false
-	player.set_physics_process(not seated)
+	player.set_physics_process(true)
 
 
 func _sound(kind: StringName) -> void:
@@ -322,8 +361,9 @@ func _sound(kind: StringName) -> void:
 
 func _physics_process(delta: float) -> void:
 	clock += delta
-	_view.queue_redraw()
-	if _busy or _traveling or UiRouter.is_busy():
+	if place != Place.LOBBY and place < Place.FLOOR2:
+		_view.queue_redraw()
+	if _busy or _traveling or _phone != null or UiRouter.is_busy():
 		_buttons.hide()
 		return
 	_buttons.show()
@@ -331,27 +371,37 @@ func _physics_process(delta: float) -> void:
 	match place:
 		Place.BUS: _ride_tick(delta)
 		Place.REFINERY: bird_age += delta
+		Place.APRIL:
+			_safe_checkpoint(1155.0)
+			_safe_checkpoint(1440.0)
+			_safe_checkpoint(1950.0)
+		Place.KOROLEV: _safe_checkpoint(871.0)
+		Place.ZAOZERNAYA:
+			_safe_checkpoint(770.0)
+			_safe_checkpoint(1190.0)
 		Place.CROSSING:
 			if _checkpoint_x < 280.0 and player.position.x >= 280.0 and player.is_on_floor():
 				_checkpoint(280.0)
 			elif _checkpoint_x < 985.0 and player.position.x >= 985.0 and player.is_on_floor():
 				_checkpoint(985.0)
-				goal = "Пережди налёт и следи за люками"
+				goal = "К развязке по тротуару"
 		Place.MIRA_GLIDE:
 			if (_checkpoint_place == place and _checkpoint_x < 374.0
 					and player.position.x >= 374.0 and player.is_on_floor()):
 				_checkpoint(374.0)
-			_flight_checkpoints(605.0, 950.0, "Осмотрись у «Кристалла»")
+			_flight_checkpoints(605.0, 945.0, "Дальше по Мира")
 		Place.MIRA_FLIGHT:
 			_flight_checkpoints(380.0, 945.0, "Продолжай к кампусу")
-		Place.CAMPUS:
-			if _checkpoint_place == place and _checkpoint_x < 909.0 and player.position.x >= 909.0 and player.is_on_floor():
-				_checkpoint(909.0)
 		Place.COURT:
 			double.step(delta / Engine.time_scale)
-			player.speed = _normal_speed * (0.55 if seated else 1.0)
 			if double.hero_missed():
 				_retry_duel()
+		Place.FLOOR4:
+			if player.position.x >= ROUTE.FINISH_X and player.is_on_floor():
+				_finish()
+	if _walks_to_next() and player.is_on_floor() and player.position.x >= WIDTHS[place] - 45:
+		_continue_route(true)
+		return
 	_advance_shot(delta)
 	_update_buttons()
 
@@ -364,6 +414,22 @@ func _flight_checkpoints(takeoff: float, landing: float, next_goal: String) -> v
 	elif _checkpoint_x < landing and player.position.x >= landing:
 		_checkpoint(landing)
 		goal = next_goal
+
+
+func _safe_checkpoint(x: float) -> void:
+	if _checkpoint_place == place and _checkpoint_x < x and player.position.x >= x and player.is_on_floor():
+		_checkpoint(x)
+
+
+func _walks_to_next() -> bool:
+	return place not in [Place.BUS, Place.REFINERY, Place.COURT, Place.CAMPUS, Place.FLOOR4]
+
+
+func _continue_route(carry_walk: bool = false) -> void:
+	var key: StringName = ROUTE.after(_place_key())
+	if key != &"":
+		var next: Place = Place[key]
+		_travel(next, 90.0, carry_walk)
 
 
 func _near(x: float, radius: float = 38) -> bool:
@@ -390,7 +456,7 @@ func _action() -> String:
 			match ride:
 				Ride.SEAT: return "Встать"
 				Ride.HOLD:
-					if _near(BUS_FIRST_RAIL, 34): return "Держаться"
+					if ride_age >= STAND_TIME and _near(BUS_FIRST_RAIL, 34): return "Держаться"
 				Ride.INSPECT:
 					if _near(CONTROLLER_STOP, 44):
 						if not _ticket_shown: return "Показать билет"
@@ -404,36 +470,29 @@ func _action() -> String:
 		Place.REFINERY:
 			if bird == Bird.THIEF and _near(586, 35): return "Набрать снега"
 			if bird == Bird.DISTRACTED and _near(BIRD_DROP, 30): return "Подобрать добычу"
-			if bird == Bird.RETURNED and _near(861): return "По Нефтезаводской"
-		Place.NEFTE:
-			if _near(1140, 45): return "К переправе"
-		Place.CROSSING:
-			if _near(1982, 49): return "На проспект Мира"
-		Place.MIRA:
-			if _near(1298, 46): return "К «Кристаллу»"
-		Place.MIRA_GLIDE:
-			if _near(1454, 46): return "Дальше по Мира"
-		Place.MIRA_FLIGHT:
-			if _near(1130, 46): return "К кампусу"
+			if bird == Bird.RETURNED and _near(861): return "К площади Лицкевича"
 		Place.CAMPUS:
-			if _near(1598, 48): return "К «Терминалу»"
-		Place.TERMINAL:
-			if _near(719, 48): return "Во внутренний двор"
+			if _near(KIOSK, 37) and not _belyash_talk: return "У беляшной"
+			if _near(MAIN_DOOR, 36): return "Во двор главного корпуса"
 		Place.COURT:
-			if double.phase == DOUBLE.Phase.WAIT and _near(BENCH): return "Поговорить"
+			if _near(COURT_DOOR, 36):
+				return "Показать пропуск" if campus_pass else "Проверить дверь"
+			if double.phase == DOUBLE.Phase.WAIT:
+				if _duel_started and (_near(COURT_RETRY, 36) or _near(BENCH)):
+					return "Повторить попытку"
+				if _near(BENCH): return "Поговорить"
 			if double.phase == DOUBLE.Phase.DEMO and double.demo_ready and _near(BENCH, 105): return "Начать испытание"
 			if double.phase == DOUBLE.Phase.ICE and _near(446): return "Набрать снега"
-			if double.phase == DOUBLE.Phase.WON:
-				if _near(DOOR, 41): return "Войти"
-				if _near(BENCH): return "Встать" if seated else "Сесть рядом"
-		Place.LOBBY:
-			if _near(664, 50) and ResourceLoader.exists(Levels.CHAPTER_THREE): return "Дальше"
+			if double.phase == DOUBLE.Phase.WON and not campus_pass and _near(double.pass_x, 32):
+				return "Поднять пропуск"
 	return ""
 
 
 func _alternative() -> String:
 	if place == Place.BUS and ride == Ride.INSPECT and _ticket_shown and _near(CONTROLLER_STOP, 44) and Progress.wallet_tokens > 0:
 		return "Спрятаться"
+	if place >= Place.NEFTE and not complete and player.is_on_floor():
+		return "Маршрут"
 	return ""
 
 
@@ -447,22 +506,28 @@ func interact() -> void:
 				Bird.THIEF: _refill()
 				Bird.DISTRACTED: _recover_bird_loot()
 				Bird.RETURNED: _travel(Place.NEFTE, 90)
-		Place.NEFTE: _travel(Place.CROSSING, 190)
-		Place.CROSSING: _travel(Place.MIRA, 90)
-		Place.MIRA: _travel(Place.MIRA_GLIDE, 90)
-		Place.MIRA_GLIDE: _travel(Place.MIRA_FLIGHT, 90)
-		Place.MIRA_FLIGHT: _travel(Place.CAMPUS, 90)
-		Place.CAMPUS: _travel(Place.TERMINAL, 104)
-		Place.TERMINAL: _travel(Place.COURT, 414)
+		Place.CAMPUS:
+			if _near(KIOSK, 37):
+				_belyash_talk = true
+				_say([["Студентка", "За беляшами? Я за вами. Успеем до пары."],
+					["Гена", "Я пока даже корпус ищу."],
+					["Студентка", "Главный вход дальше по тротуару. Внутри справа лестница."]])
+			else:
+				_continue_route()
 		Place.COURT:
+			if _near(COURT_DOOR, 36):
+				if campus_pass:
+					_enter_building()
+				else:
+					_say([["Гена", "Дверь закрыта. Нужен мой пропуск."]])
+				return
 			match double.phase:
-				DOUBLE.Phase.WAIT: _meet_double()
+				DOUBLE.Phase.WAIT:
+					if _duel_started: _start_duel()
+					else: _meet_double()
 				DOUBLE.Phase.DEMO: _start_duel()
 				DOUBLE.Phase.ICE: _refill()
-				DOUBLE.Phase.WON:
-					if _near(DOOR, 41): _enter_building()
-					else: _sit()
-		Place.LOBBY: GameState.change_level(Levels.CHAPTER_THREE)
+				DOUBLE.Phase.WON: _take_campus_pass()
 
 
 func _enter_building() -> void:
@@ -477,16 +542,40 @@ func _enter_building() -> void:
 
 
 func alternate() -> void:
-	if not _busy and not _traveling and not _alternative().is_empty():
+	if _busy or _traveling or _phone != null or _alternative().is_empty():
+		return
+	if place == Place.BUS:
 		_begin_evasion()
+		return
+	_release()
+	player.velocity = Vector2.ZERO
+	player.set_physics_process(false)
+	_hazards.process_mode = Node.PROCESS_MODE_DISABLED
+	$TouchControls.hide()
+	_buttons.hide()
+	_phone = PHONE.new()
+	_phone.leg_title = TITLES[place]
+	_phone.objective = goal
+	_phone.step = ROUTE.LEGS.find(_place_key()) + 1
+	_phone.total = ROUTE.LEGS.size()
+	for i: int in range(_phone.step, mini(_phone.step + 3, ROUTE.LEGS.size())):
+		_phone.next_legs.append(TITLES[Place[ROUTE.LEGS[i]]])
+	_phone.closed.connect(_close_phone)
+	_layer.add_child(_phone)
+
+
+func _close_phone() -> void:
+	_phone.queue_free()
+	_phone = null
+	player.set_physics_process(true)
+	_hazards.process_mode = Node.PROCESS_MODE_INHERIT
+	$TouchControls.show()
+	_buttons.show()
 
 
 func _bus_action() -> void:
 	match ride:
 		Ride.SEAT:
-			player.show()
-			player.set_physics_process(true)
-			$TouchControls.show()
 			_ride_phase(Ride.HOLD, "Подойди к поручню и держись")
 		Ride.HOLD:
 			held_rail = true
@@ -543,10 +632,16 @@ func _finish_inspection() -> void:
 
 func _ride_tick(delta: float) -> void:
 	ride_age += delta
+	if ride < Ride.PHANTOM:
+		bus_window_offset += delta * 24.0
 	scene_bump = move_toward(scene_bump, 0.0, delta * 18)
 	controller_moving = false
 	match ride:
 		Ride.HOLD:
+			if ride_age >= STAND_TIME and not player.visible:
+				player.show()
+				player.set_physics_process(true)
+				$TouchControls.show()
 			if not bus_braking and ride_age >= 0.9 and ride_age < 2.7:
 				bus_braking = true
 				_sound(&"bell")
@@ -573,9 +668,19 @@ func _ride_tick(delta: float) -> void:
 			_walk_controller(CONTROLLER_OFFSCREEN, CONTROLLER_SPEED, delta)
 		Ride.PHANTOM:
 			_walk_controller(CONTROLLER_OFFSCREEN, CONTROLLER_SPEED, delta)
+			var progress: float = smoothstep(BUS_BRAKE_AT, BUS_STOP_AT, ride_age)
+			bus_window_offset += delta * lerpf(42.0, 0.0, progress)
+			bus_approach_offset = 105.0 * (1.0 - progress)
+			if ride_age >= BUS_BRAKE_AT and not bus_braking:
+				bus_braking = true
+				_sound(&"brake")
+			if ride_age >= BUS_STOP_AT:
+				if bus_door == 0.0:
+					_sound(&"doors")
+				bus_door = smoothstep(BUS_STOP_AT, BUS_STOP_AT + BUS_DOOR_TIME, ride_age)
 			if ride_age >= 1.05:
 				left_reflection = true
-			if ride_age >= 3.4:
+			if bus_door >= 1.0:
 				_ride_phase(Ride.ARRIVED, "Омский НПЗ · выход")
 				_sound(&"bell")
 				_say([["Гена", "А Политех мы проехали?"], ["Водитель", "Проехали. Вы же там вышли."]])
@@ -675,14 +780,19 @@ func _return_bird_coin() -> void:
 
 
 func _meet_double() -> void:
-	await _say([["Двойник", "Ключи взял?"], ["Гена", "Мама тебе тоже написала?"],
-		["Двойник", "Она мне звонит. Я ей отвечаю через раз. Всё собираюсь перезвонить."],
-		["Гена", "У него моя зашитая лямка. И билет, только совсем выцвел."]])
+	await _say([["Двойник", "Ты долго. Я уже отметился за тебя на вахте."],
+		["Гена", "Это мой пропуск. Ты кто?"],
+		["Двойник", "Тот, кто однажды тоже собрался на поезд. Давай билет сюда. Я и без него знаю, чем вечер кончится."],
+		["Гена", "У тебя на рюкзаке мой шов. И в автобусе в окне был ты."],
+		["Двойник", "Ключи взял? Маме я скажу, что после пар домой. Как всегда."],
+		["Гена", "Билет останется у меня. И маме я позвоню сам. Верни пропуск."],
+		["Гена", "Он повторяет за мной с задержкой. Проверю, можно ли его сбить с шага."]])
 	double.demonstrate()
 	goal = "Попробуй пройтись и подпрыгнуть · он повторит"
 
 
 func _start_duel() -> void:
+	_duel_started = true
 	double.begin()
 	_move(444)
 	snow = 3
@@ -691,22 +801,22 @@ func _start_duel() -> void:
 
 func _on_double_changed() -> void:
 	match double.phase:
-		DOUBLE.Phase.COFFEE: goal = "Дойди до метки перед лужей и развернись"
-		DOUBLE.Phase.ICE: goal = "Сбей наледь · дойди до метки перед ней"
-		DOUBLE.Phase.BOARD: goal = "Прыгни к метке перед доской и остановись"
+		DOUBLE.Phase.COFFEE: goal = "Развернись у метки · Двойник по инерции шагнёт на лёд"
+		DOUBLE.Phase.ICE: goal = "Сбей наледь снежком и дойди до метки · он повторит твой шаг"
+		DOUBLE.Phase.BOARD: goal = "Прыгни к метке перед доской и остановись · он приземлится дальше"
 		DOUBLE.Phase.WON:
-			goal = "Войти в 8-й корпус"
+			goal = "Двойник выронил пропуск · подними его"
 			Sfx.play(&"ui_success")
 	if double.phase >= DOUBLE.Phase.COFFEE:
 		_hud.set_boss_meter("Двойник", maxi(0, int(DOUBLE.Phase.WON) - int(double.phase)), 3)
 
 
-func _sit() -> void:
-	seated = not seated
-	_release()
-	player.velocity = Vector2.ZERO
-	player.visible = not seated
-	player.set_physics_process(not seated)
+func _take_campus_pass() -> void:
+	campus_pass = true
+	_checkpoint(double.pass_x)
+	goal = "Покажи пропуск у двери"
+	await _say([["Гена", "Мой пропуск. А билет всё ещё в кармане."],
+		["Гена", "До поезда ещё есть время. Сначала зайду на пары."]])
 
 
 func _life_lost() -> void:
@@ -725,11 +835,11 @@ func _retry_walk() -> void:
 
 func _retry_duel() -> void:
 	double.reset()
-	_move(414)
+	_move(COURT_RETRY)
 	snow = 3
 	shot.clear()
 	_hud.set_boss_meter("", 0, 3)
-	goal = "Попробуй ещё раз · площадка и снег восстановлены"
+	goal = "Попробуй ещё раз · верни свой пропуск"
 	_sound(&"brake")
 
 

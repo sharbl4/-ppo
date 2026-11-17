@@ -58,6 +58,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 script = ExtResource("5_carousel")
+card_size = Vector2(208, 180)
 
 [node name="NextButton" type="Button" parent="Margin/Layout/Stage"]
 unique_name_in_owner = true

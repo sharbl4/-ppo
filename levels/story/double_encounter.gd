@@ -14,6 +14,7 @@ const SHADOW_OFFSET: float = 46.0
 var hero: CharacterBody2D
 var phase: Phase = Phase.WAIT
 var position: Vector2
+var pass_x: float = 0.0
 var facing: float = -1.0
 var demo_ready: bool = false
 var ice_released: bool = false
@@ -29,6 +30,7 @@ var _previous_facing: float = 1.0
 func reset() -> void:
 	phase = Phase.WAIT
 	position = Vector2(608, 284)
+	pass_x = 0.0
 	facing = -1
 	demo_ready = false
 	ice_released = false
@@ -99,8 +101,8 @@ func step(delta: float) -> void:
 				_advance(Phase.BOARD)
 		Phase.BOARD:
 			if _in_zone(BOARD) and not _floor and on_ground and not _hero_on_board():
-				position = Vector2(608, 284)
-				facing = -1
+				position.y = 284.0
+				pass_x = position.x - 13.0
 				_advance(Phase.WON)
 	_floor = on_ground
 

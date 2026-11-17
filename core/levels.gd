@@ -27,8 +27,6 @@ const LIST: Array[Dictionary] = [
 			"district": "Автобус № 73", "kind": "story", "chapter": 2, "requires": CHAPTER_ONE},
 	{"path": "res://levels/main/level_01_central.tscn", "title": "Центральный округ",
 			"district": "От площади Бухгольца до Зелёного острова", "district_id": "central", "kind": "main"},
-	{"path": "res://levels/main/level_02_soviet.tscn", "title": "Советский округ · Городок Водников",
-			"district": "Советский округ", "district_id": "soviet", "kind": "main"},
 	{"path": "res://levels/main/level_03_kirov.tscn", "title": "Левый берег",
 			"district": "Кировский округ", "district_id": "kirov", "kind": "main"},
 	{"path": "res://levels/sandbox/level_sandbox.tscn", "title": "Песочница",

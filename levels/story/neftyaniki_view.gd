@@ -1,53 +1,174 @@
-extends "res://levels/story/chkalovsk_view.gd"
+extends "res://levels/story/neftyaniki_campus_art.gd"
 
 const FACADES = preload("res://levels/story/neftyaniki_facades.gd")
 const HAZARDS = preload("res://levels/story/neftyaniki_hazards.gd")
+const ROUTE = preload("res://levels/story/neftyaniki_route.gd")
+const KHIMIK: Texture2D = preload("res://assets/sprites/neftyaniki/khimik.svg")
+const SIBADI: Texture2D = preload("res://assets/sprites/neftyaniki/sibadi.svg")
+const MEDACADEMY: Texture2D = preload("res://assets/sprites/neftyaniki/medacademy.svg")
+const FOOD_HALL: Texture2D = preload("res://assets/sprites/neftyaniki/mira7a.svg")
 const DUSK: Color = Color("385162")
 const BRONZE: Color = Color("9e754a")
 const ORANGE: Color = Color("c58456")
 const VIOLET: Color = Color("713a80")
 const CHARCOAL: Color = Color("2c3c48")
+const MIRA_ASPHALT := Color("596a74")
+const MIRA_JOIN_ASPHALT := Color("55646e")
 const GATE_SIGN: String = "ОМСКИЙ НЕФТЕПЕРЕРАБАТЫЮЩИЙ ЗАВОД"
+
+var _background_only: bool = false
+var _background_viewport: SubViewport
+var _background_painter: Node2D
+var _background_bounds: Rect2i
+var _background_stage: int = -1
+var _background_scale: int = 1
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if not _background_only:
+		get_viewport().size_changed.connect(refresh_background)
+
+
+func refresh_background() -> void:
+	var stage: int = chapter.place
+	if not _uses_static_background(stage) or DisplayServer.get_name() == "headless":
+		if _background_viewport != null:
+			_background_viewport.queue_free()
+			_background_viewport = null
+			_background_painter = null
+		_background_stage = -1
+		queue_redraw()
+		return
+
+	var camera: Camera2D = chapter.camera
+	var origin := Vector2i(camera.limit_left - 2, camera.limit_top - 2)
+	var far_edge := Vector2i(camera.limit_right + 2, camera.limit_bottom + 2)
+	var bounds := Rect2i(origin, far_edge - origin)
+	# Keep sign text sharp at the default 2x window scale without allocating ultra-wide render targets at 2x.
+	var raster_scale: int = 2 if maxi(bounds.size.x, bounds.size.y) <= 2048 else 1
+	if _background_stage == stage and _background_bounds == bounds and _background_scale == raster_scale:
+		queue_redraw()
+		return
+	_background_stage = stage
+	_background_bounds = bounds
+	_background_scale = raster_scale
+	if _background_viewport == null:
+		_background_viewport = SubViewport.new()
+		_background_viewport.disable_3d = true
+		_background_viewport.gui_disable_input = true
+		_background_viewport.world_2d = World2D.new()
+		_background_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		add_child(_background_viewport)
+		_background_painter = get_script().new()
+		_background_painter.chapter = chapter
+		_background_painter._background_only = true
+		_background_viewport.add_child(_background_painter)
+	_background_viewport.size = bounds.size * raster_scale
+	_background_painter.scale = Vector2.ONE * raster_scale
+	_background_painter.position = -Vector2(bounds.position) * raster_scale
+	_background_painter.queue_redraw()
+	_background_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	queue_redraw()
+
+
+func _uses_static_background(stage: int) -> bool:
+	return (stage == chapter.Place.TERMINAL or stage == chapter.Place.CAMPUS
+		or stage == chapter.Place.COURT or _is_omgtu_interior(stage))
+
+
+func _is_omgtu_interior(stage: int) -> bool:
+	return stage == chapter.Place.LOBBY or stage >= chapter.Place.FLOOR2
 
 
 func _draw() -> void:
 	var stage: int = chapter.place
 	var width: int = chapter.WIDTHS[stage]
-	if stage == chapter.Place.BUS:
+	var indoors: bool = _is_omgtu_interior(stage)
+	if _background_only:
+		_draw_static_background(stage, width)
+		return
+	if _uses_static_background(stage):
+		if _background_viewport != null and _background_stage == stage:
+			draw_texture_rect(_background_viewport.get_texture(), Rect2(_background_bounds), false)
+		else:
+			_draw_static_background(stage, width)
+		match stage:
+			chapter.Place.TERMINAL: _terminal_motion(width)
+			chapter.Place.CAMPUS: _campus_motion(width)
+			chapter.Place.COURT: _campus_court_motion()
+	elif stage == chapter.Place.BUS:
 		_saloon()
-	elif stage == chapter.Place.LOBBY:
-		_lobby(width)
 	else:
 		_street(width)
 		match stage:
 			chapter.Place.REFINERY: _refinery_stop()
 			chapter.Place.NEFTE: _nefte()
+			chapter.Place.APRIL: _april()
+			chapter.Place.KHIMIK: _khimik()
+			chapter.Place.KOROLEV: _korolev()
+			chapter.Place.ZAOZERNAYA: _zaozernaya()
 			chapter.Place.CROSSING: _crossing()
+			chapter.Place.TELECENTER: _telecenter()
 			chapter.Place.MIRA: _mira()
 			chapter.Place.MIRA_GLIDE: _mira_glide()
 			chapter.Place.MIRA_FLIGHT: _mira_flight()
-			chapter.Place.CAMPUS: _campus()
-			chapter.Place.COURT: _campus_court()
-			chapter.Place.TERMINAL: _terminal()
+			chapter.Place.SIBADI: _sibadi()
+			chapter.Place.FOOD: _food()
+			chapter.Place.MED: _medical()
+	if stage != chapter.Place.BUS and not indoors:
+		_sky_flock(width, chapter.clock, stage, chapter.camera.get_screen_center_position().x)
+		_snow_haze(width, chapter.clock)
 	if not chapter.shot.is_empty():
 		var snowball: Vector2 = chapter.snowball_position()
 		draw_circle(snowball, 5, SHADE)
 		draw_circle(snowball - Vector2(0, 1), 4, PALE)
 
 
+func _draw_static_background(stage: int, width: int) -> void:
+	match stage:
+		chapter.Place.COURT: _campus_court()
+		chapter.Place.CAMPUS, chapter.Place.TERMINAL:
+			_street(width)
+			if stage == chapter.Place.CAMPUS:
+				_campus()
+			else:
+				_terminal()
+		_:
+			var floor_no: int = 1 if stage == chapter.Place.LOBBY else stage - chapter.Place.FLOOR2 + 2
+			_main_interior(width, floor_no)
+
+
 func _street(w: int) -> void:
-	box(0, -30, w, 405, Color("9cb4c5"))
-	box(0, 138, w, 100, Color("b6c8d2"))
-	box(0, 235, w, 21, SNOW)
-	box(0, 247, w, 30, Color("5a6a76"))
-	for x: int in range(0, w, 38):
-		box(x + 2, 257, 17, 2, ICE)
-	box(0, 277, w, 19, Color("c1ccd0"))
-	box(0, 295, w, 80, Color("617380"))
+	var facade_side: bool = _on_facade_side()
+	backdrop(Color("9cb4c5"))
+	_winter_clouds(w)
+	band(138, 238, Color("b6c8d2"))
+	band(235, 256, SNOW)
+	if facade_side:
+		band(248, 278, Color("b7c4c8"))
+		band(264, 266, Color("cbd4d2"))
+		for x: int in range(0, w, 25):
+			box(x, 249, 1, 15, Color("9faeb2"))
+			box(x + 13, 266, 1, 12, Color("9faeb2"))
+	else:
+		band(FAR_ROAD_CURB, 277, FAR_ROAD_ASPHALT)
+		for x: int in range(0, w, 38):
+			box(x + 2, 257, 17, 2, ICE)
+	band(277, 296, Color("c1ccd0"))
+	band(295, chapter.camera.limit_bottom + 2, Color("617380"))
 	for x: int in range(0, w, 28):
-		box(x, 296, 20, 2, Color("dbe5e8"))
+		box(x, 296, 28 if facade_side else 20, 2, Color("dbe5e8"))
 		box(x + 3, 284 + x % 8, 8, 1, SHADE)
 		box(x + 9, 324 + x % 17, 11, 1, SHADE.darkened(0.12))
+	if facade_side:
+		for x: int in range(2, w, 41):
+			box(x, 327, 19, 1, ICE)
+
+
+func _on_facade_side() -> bool:
+	return chapter.place in [chapter.Place.KHIMIK, chapter.Place.SIBADI, chapter.Place.FOOD,
+		chapter.Place.MED, chapter.Place.TERMINAL, chapter.Place.CAMPUS]
 
 
 func _building(asset: Texture2D, x: float, base: float, title: String, sign_x: float, sign_y: float,
@@ -61,105 +182,88 @@ func _kristall(x: float, base: float) -> void:
 	sign_text("БИЛЬЯРД  •  БОУЛИНГ  •  КИНОТЕАТР", Rect2(x + 145, base - FACADES.KRISTALL.get_height() + 55, 202, 17), 9, GOLD)
 
 
-func _bus_window(x: float, y: float, w: float, h: float, scroll: float, kristall: bool, arrived: bool) -> void:
-	box(x, y, w, h, Color("9fb9ca"))
-	box(x, y + h * 0.66, w, h * 0.34, Color("c7d5db"))
-	if arrived:
-		var pane: Rect2 = Rect2(x, y + 4, w, h - 8)
-		_window_facade(FACADES.ONPZ, pane, 55, 0.83)
-		_window_facade(FACADES.REFINERY_GATE, pane, 117, 0.92)
-		if pane.has_point(Vector2(349, y + 41)):
-			sign_text("ОМСКИЙ НПЗ", Rect2(315, y + 41, 68, 9), 7, Color("316e98"))
-		box(x, y, w, h, Color(0.55, 0.76, 0.82, 0.07))
-	elif kristall:
-		# Project the very same facade into the three individual window openings.
-		const SCALE: float = 0.59
-		var asset: Texture2D = FACADES.KRISTALL
-		var start: float = 121.0 - scroll
-		var left: float = maxf(x, start)
-		var right: float = minf(x + w, start + asset.get_width() * SCALE)
-		if right > left:
-			draw_texture_rect_region(asset, Rect2(left, y + 5, right - left, h - 9),
-				Rect2((left - start) / SCALE, 0, (right - left) / SCALE, asset.get_height()))
-		var sign_world: float = start + 126.0
-		if sign_world >= x and sign_world + 74 <= x + w:
-			sign_text("КРИСТАЛЛ", Rect2(sign_world, y + 6, 74, 11), 11, VIOLET)
-		box(x, y, w, h, Color(0.55, 0.76, 0.82, 0.07))
-	else:
-		_window_view(x, y, w, h, scroll, 0.36)
+func _bus_window(pane: Rect2, scroll: float, kristall: float, refinery: float, university: float) -> void:
+	var x: float = pane.position.x
+	var y: float = pane.position.y
+	var w: float = pane.size.x
+	var h: float = pane.size.y
+	_window_view(x, y, w, h, scroll + x, 0.65)
+	if university > 0.0:
+		_window_facade(FACADES.MAIN, pane, 113 - fposmod(scroll, 340.0), 0.67, university)
+	if kristall > 0.0:
+		_window_facade(FACADES.KRISTALL, pane, 174.0 - (chapter.ride_age - 1.0) * 84.0, 0.66, kristall)
+	if refinery > 0.0:
+		var approach: float = chapter.bus_approach_offset
+		box(x, y, w, h, Color(0.65, 0.74, 0.78, refinery))
+		box(x, y + h * 0.70, w, h * 0.30, Color(0.82, 0.87, 0.89, refinery))
+		_window_facade(FACADES.ONPZ, pane, 32 + approach, 1.15, refinery)
+		_window_facade(FACADES.REFINERY_GATE, pane.grow_individual(0, -16, 0, 0), 183 + approach, 0.87, refinery)
+		var center: float = 347 + approach
+		if center - 24 >= x and center + 24 <= pane.end.x:
+			sign_text("ОМСКИЙ НПЗ", Rect2(center - 24, y + 44, 48, 9), 6, Color(0.18, 0.37, 0.49, refinery))
 
 
-func _window_facade(asset: Texture2D, pane: Rect2, start: float, scale_x: float) -> void:
+func _window_facade(asset: Texture2D, pane: Rect2, start: float, scale_x: float, alpha: float) -> void:
 	var left: float = maxf(pane.position.x, start)
 	var right: float = minf(pane.end.x, start + asset.get_width() * scale_x)
 	if right > left:
 		draw_texture_rect_region(asset, Rect2(left, pane.position.y, right - left, pane.size.y),
-			Rect2((left - start) / scale_x, 0, (right - left) / scale_x, asset.get_height()))
+			Rect2((left - start) / scale_x, 0, (right - left) / scale_x, asset.get_height()),
+			Color(1, 1, 1, alpha))
 
 
 func _saloon() -> void:
 	var ride: int = chapter.ride
+	var phantom: bool = ride == chapter.Ride.PHANTOM
 	var arrived: bool = ride == chapter.Ride.ARRIVED
-	var bump: float = 0.0 if arrived else roundf(sin(chapter.clock * 38) * chapter.scene_bump * 0.5)
-	box(-120, -100, 880, 520, Color("596a74"))
-	box(0, 92, 640, 176, Color("a7b4b3"))
-	box(0, 100, 640, 19, Color("415860"))
-	box(0, 212, 640, 61, Color("72908e"))
-	box(0, 271, 640, 110, Color("475460"))
-	var glimpse: bool = ride == chapter.Ride.PHANTOM and chapter.ride_age > 0.75 and chapter.ride_age < 2.37
-	var university: bool = ride == chapter.Ride.REQUEST or (ride == chapter.Ride.PHANTOM and chapter.ride_age <= 0.75)
-	for x: int in [57, 232, 414]:
-		box(x, 127 + bump, 159, 92, CHARCOAL)
-		_bus_window(x + 4, 133 + bump, 151, 79,
-			(chapter.ride_age - 1.25) * 32 if glimpse else chapter.clock * 18, glimpse, arrived)
-		if university and x == 232:
-			draw_texture_rect(FACADES.MAIN, Rect2(x + 4, 157 + bump, 151, 53), false)
-		box(x + 75, 130 + bump, 3, 86, GLASS)
-		box(x - 5, 227, 31, 34, DUSK)
-		box(x - 3, 229, 26, 26, Color("618a8d"))
-		box(x - 4, 257, 40, 8, Color("355964"))
-	for x: int in [35, 150, 264, 310, 379, 493, 554, 611]:
-		box(x, 113, 3, 176, GOLD.darkened(0.22))
-		box(x - 1, 112, 5, 3, SNOW)
-	box(113, 113, 391, 2, GOLD)
-	box(563, 131, 64, 136, CHARCOAL)
-	var door_open: bool = ride == chapter.Ride.ARRIVED
-	box(567, 134, 55, 128, Color("9db2bd") if door_open else Color("557480"))
-	if not door_open:
-		box(593, 134, 4, 129, DUSK)
-		box(570, 145, 21, 58, Color("8aa8b6"))
-		box(599, 145, 20, 58, Color("8aa8b6"))
-	box(556, 215, 8, 11, INK)
-	box(558, 217, 4, 5, RED)
-	box(185, 92, 270, 27, INK)
+	var age: float = chapter.ride_age
+	var bump: float = roundf(sin(chapter.clock * 37) * chapter.scene_bump * 0.45)
+	if phantom:
+		bump += roundf(sin(smoothstep(chapter.BUS_BRAKE_AT, chapter.BUS_STOP_AT, age) * PI) * 2.0)
+	_paz_shell()
+	var glimpse: float = smoothstep(0.56, 0.94, age) * (1.0 - smoothstep(1.65, 2.22, age)) if phantom else 0.0
+	var university: float = (1.0 - smoothstep(0.10, 0.72, age)) if phantom else float(ride == chapter.Ride.REQUEST)
+	var refinery: float = smoothstep(1.90, 2.75, age) if phantom else float(arrived)
+	for x: int in [57, 227, 397]:
+		var pane: Rect2 = Rect2(x + 4, 143 + bump, 140, 74)
+		box(x, 139 + bump, 148, 82, INK)
+		_bus_window(pane, chapter.bus_window_offset, glimpse, refinery, university)
+		box(x + 58, 141 + bump, 3, 77, GLASS)
+		box(x + 4, 144 + bump, 140, 2, Color(0.9, 0.96, 1, 0.22))
+		box(x + 123, 149 + bump, 4, 2, Color("6a6f67"))
+	if phantom and age > 1.20 and age < 1.95:
+		_penguin(469 - (age - 1.20) * 37, 207, 2, chapter.clock, -1)
+	if phantom and age < 1.62:
+		var phantom_t: float = clampf((age - 0.12) / 1.43, 0.0, 1.0)
+		var reflected_x: float = lerpf(300.0, 524.0, smoothstep(0.0, 1.0, phantom_t))
+		if reflected_x < 370.0 or reflected_x > 411.0:
+			_reflection(reflected_x, 197 + bump + sin(phantom_t * TAU * 3) * 2, phantom_t < 0.035)
+	elif not chapter.left_reflection:
+		_reflection(300, 197 + bump, ride == chapter.Ride.SEAT or (ride == chapter.Ride.HOLD and age < 1.0))
+	for x: int in [120, 205, 300, 392, 472]:
+		_paz_seat(x, 8.0 if x == 300 else 0.0)
+	_paz_door(chapter.bus_door)
+	for x: int in [43, 213, 310, 382, 551]:
+		_paz_rail(x)
+	box(193, 109, 254, 21, INK)
 	var display: PackedStringArray = chapter.bus_display().split("|")
 	if display.size() == 2:
-		sign_text(display[0], Rect2(185, 94, 270, 10), 9, GOLD)
-		sign_text(display[1], Rect2(185, 105, 270, 10), 9, GOLD)
+		sign_text(display[0], Rect2(193, 109, 254, 10), 8, GOLD)
+		sign_text(display[1], Rect2(193, 119, 254, 10), 8, GOLD)
 	else:
-		sign_text(display[0], Rect2(185, 92, 270, 27), 11, GOLD)
-	if chapter.bus_braking:
-		box(98, 97, 76, 17, RED)
-		sign_text("ТОРМОЖЕНИЕ", Rect2(98, 97, 76, 17), 8, SNOW)
-	if ride == chapter.Ride.SEAT:
-		_hero_pose(Vector2(300, 286), -1, Color.WHITE, true)
-	if ride == chapter.Ride.PHANTOM and chapter.ride_age < 1.55:
-		var phantom_t: float = clampf((chapter.ride_age - 0.12) / 1.43, 0.0, 1.0)
-		var reflected_x: float = lerpf(300.0, 554.0, smoothstep(0.0, 1.0, phantom_t))
-		# Hide the reflection as it passes the wall between the panes.
-		if reflected_x < 375.0 or reflected_x > 433.0:
-			_reflection(reflected_x, 186 + bump + sin(phantom_t * TAU * 3) * 2, phantom_t < 0.035)
-	elif not chapter.left_reflection:
-		var still_seated: bool = ride == chapter.Ride.SEAT or (ride == chapter.Ride.HOLD and chapter.ride_age < 1.0)
-		_reflection(300, 186 + bump, still_seated)
-	if ride == chapter.Ride.PHANTOM and chapter.ride_age > 1.2 and chapter.ride_age < 1.95:
-		_penguin(470 - (chapter.ride_age - 1.2) * 39, 203, 2, chapter.clock, -1)
+		sign_text(display[0], Rect2(193, 109, 254, 21), 10, GOLD)
+	if chapter.bus_braking and ride == chapter.Ride.HOLD:
+		box(98, 111, 76, 15, RED)
+		sign_text("ТОРМОЖЕНИЕ", Rect2(98, 111, 76, 15), 8, SNOW)
+	if not chapter.player.visible:
+		_seated_hero(chapter.BUS_SEAT, F, chapter.player.facing,
+			age / chapter.STAND_TIME if ride == chapter.Ride.HOLD else 0.0)
 	for i: int in 3:
-		var px: float = chapter.RIDER_SHELTERS[i] + sin(chapter.clock * 2 + i) * 2.0
+		var px: float = chapter.RIDER_SHELTERS[i] + sin(chapter.clock * 2 + i) * (0.5 if arrived else 1.6)
 		if ride == chapter.Ride.EVADE and i == chapter.hidden_count:
 			draw_arc(Vector2(px, 291), 19, PI, TAU, 12, GOLD, 2)
 		var passenger: int = (i + chapter.hidden_count) % 3
-		_person(px, 286, [Color("656278"), Color("7a4d59"), Color("776345")][passenger], INK)
+		_person(px, 290, [Color("656278"), Color("7a4d59"), Color("776345")][passenger], INK)
 	if ride >= chapter.Ride.APPROACH and ride < chapter.Ride.ARRIVED:
 		_draw_controller()
 
@@ -193,8 +297,7 @@ func _reflection(x: float, y: float, sit: bool) -> void:
 
 func _hero_pose(at: Vector2, facing: float, tint: Color, sit: bool = false) -> void:
 	var size_y: float = 24 if sit else 32
-	var rect: Rect2 = Rect2(at.x - facing * 16, at.y - size_y, 32 * facing, size_y)
-	draw_texture_rect_region(HERO, rect, Rect2(0, 0, 32, 32), tint)
+	_hero_region(at, facing, size_y, size_y, 32, tint)
 
 
 func _factory(x: float, base: float) -> void:
@@ -219,6 +322,7 @@ func _refinery_stop() -> void:
 	sign_text("1 мин", Rect2(641, 221, 45, 17), 10, GOLD if int(chapter.bird_age) % 2 == 0 else Color("ead592"))
 	_branch_sign("Омский НПЗ", 595, 181)
 	_drift(567, F, 49, 10)
+	_winter_walker(753, 884, 267, chapter.clock, 0.7, Color("6d7064"))
 	box(695, 245, 12, 10, DUSK)
 	box(696, 245, 10, 2, SNOW)
 	if chapter.bird == chapter.Bird.THIEF:
@@ -231,7 +335,7 @@ func _refinery_stop() -> void:
 		else:
 			polygon([Vector2(727, 280), Vector2(733, 271), Vector2(740, 280)], PALE)
 	if chapter.bird == chapter.Bird.RETURNED:
-		_branch_sign("Нефтезаводская", 861)
+		_branch_sign("Площадь Лицкевича", 861)
 
 
 func _magpie(at: Vector2) -> void:
@@ -243,77 +347,467 @@ func _magpie(at: Vector2) -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
-func _yard_fence(left: int, right: int) -> void:
-	box(left, 214, right - left, 52, Color("607783"))
-	box(left, 214, right - left, 4, Color("82949b"))
-	box(left, 248, right - left, 3, DUSK)
-	for x: int in range(left + 4, right - 1, 18):
-		box(x, 219, 2, 47, Color("495e68"))
-	box(left, 265, right - left, 2, SNOW)
+func _driveway(left: float, width: float, setback: float = 0.0) -> void:
+	var center: float = left + width * 0.5
+	_road_join(Vector2(center + setback, 226), Vector2(center, FAR_ROAD_CURB),
+		width * 0.18, width * 0.5, FAR_ROAD_ASPHALT)
 
 
-func _driveway(left: float, width: float) -> void:
-	box(left, 247, width, 49, Color("65777f"))
-	box(left, 247, 3, 49, ICE)
-	box(left + width - 3, 247, 3, 49, ICE)
-	for x: int in range(int(left + 10), int(left + width - 8), 18):
-		box(x, 283, 10, 2, GOLD.darkened(0.10))
+func _recessed_blocks(left: int, right: int, base: float, seed: int) -> void:
+	var x: int = left
+	while x + 68 <= right:
+		var phase: int = (x + seed) % 5
+		var w: int = mini(108 + phase * 10, right - x)
+		var house: Texture2D = PANEL_HOUSE if phase % 2 == 0 else BRICK_HOUSE
+		_five_storey(house, x, base + (phase % 3) * 3, w, 0.51 + phase * 0.035,
+			Color(0.74, 0.85, 0.91, 0.61))
+		x += w + 12 + phase * 2
+
+
+func _residential_entrance(x: float, base: float, width: float) -> void:
+	# Short shoveled path, snow shoulders and a bench; all behind the playable sidewalk.
+	polygon([Vector2(x, base - 8), Vector2(x + width, base - 8),
+		Vector2(x + width + 11, base), Vector2(x - 8, base)], Color("a6b2b4"))
+	line([Vector2(x - 8, base), Vector2(x + width + 11, base)], ICE)
+	var seat_x: float = x + width - 22
+	box(seat_x, base - 15, 26, 4, Color("836d5b"))
+	box(seat_x - 1, base - 10, 28, 2, Color("695c52"))
+	box(seat_x + 2, base - 8, 2, 5, Color("56626a"))
+	box(seat_x + 22, base - 8, 2, 5, Color("56626a"))
+	box(x + width + 12, base - 9, 6, 7, Color("687775"))
+	box(x + width + 11, base - 10, 8, 2, SNOW)
 
 
 func _nefte() -> void:
-	for x: int in [30, 662]:
-		_factory(x, 246)
-	_yard_fence(0, 412)
-	_yard_fence(480, 953)
-	for x: int in [620, 665, 715]:
-		_crow_post(x, 244 - (x - 620) * 0.16)
-	_driveway(952, 185)
-	_branch_sign("К переправе", 1140)
+	_factory(40, 212)
+	_five_storey(PANEL_HOUSE, 65, 239, 212, 0.95)
+	_housing(292, 218, 9, 9, Color("adafa2"))
+	_housing(525, 227, 9, 12, Color("b7b5a5"))
+	for x: int in [540, 621]:
+		box(x, 73, 11, 152, Color("a46c58"))
+		box(x - 5, 70, 21, 3, SNOW)
+		for y: int in range(80, 175, 15):
+			box(x + 3, y, 4, 9, Color("c1bc9f"))
+	_five_storey(RENOVATED_PANEL_HOUSE, 881, 244, 272)
+	_building(LICKEVICHA, 380, 250, "ЭЛЬДОРАДО", 75, 16, 126, 13, 13, Color("a13d3a"))
+	sign_text("НА ЛИЦКЕВИЧА", Rect2(654, 158, 93, 13), 8, GOLD)
+	sign_text("ФОТО", Rect2(659, 174, 40, 10), 6)
+	sign_text("ПРОДУКТЫ", Rect2(659, 200, 84, 12), 7)
+	_wires(1200, 150)
+	for x: int in [106, 273, 813, 1033]:
+		_tree(x, 248, 57 + x % 24)
+	_crosswalk(330)
+	_winter_walker(409, 727, 250, chapter.clock, 0.16, Color("806659"))
+	_winter_walker(806, 1078, 255, chapter.clock, 0.58, Color("627479"))
+	_street_steam(808, 242, chapter.clock, 0.82)
+	for i: int in 4:
+		_street_car(448 + i * 55, 246, [Color("a4abb0"), Color("536d82"), Color("745e65"), Color("87928a")][i], -1)
+	_traffic(1200, 2.0)
+	_shelter(242, "Площадь Лицкевича")
+	_crow_post(770, 212)
+	_crow_post(840, 204)
+	_branch_sign("Улица 22 Апреля", 1140)
+
+
+func _april() -> void:
+	var front: Array[Color] = [Color("b9ad9c"), Color("b5b4a6"), Color("b69a88"), Color("a9a99f")]
+	var houses: Array[Texture2D] = [BRICK_HOUSE, PANEL_HOUSE, RED_BRICK_HOUSE, RENOVATED_PANEL_HOUSE]
+	for i: int in 12:
+		var x: float = i * 239.0 - 20.0
+		if i in [4, 8]:
+			_recessed_blocks(int(x) + 5, int(x) + 228, 232, i * 11)
+			_spruce(x + 27, 247, 51)
+			_spruce(x + 216, 246, 43)
+			_campus_birch(x + 159, 245, 67, -1)
+			_residential_entrance(x + 86, 243, 42)
+			continue
+		if i in [2, 7]:
+			_housing(x, 239, 9, 10, front[i % 4])
+		else:
+			_five_storey(houses[(i + floori(i * 0.25)) % 4], x, 241 + i % 3, 212, 0.93 + (i % 3) * 0.05)
+		_tree(x + 21, 251, 46 + (i * 21) % 28)
+	box(98, 199, 260, 50, Color("b7b8aa"))
+	box(98, 196, 260, 5, SNOW)
+	box(101, 209, 254, 5, Color("aa5047"))
+	for x: int in range(106, 345, 18):
+		box(x, 220, 13, 21, Color("6e8993"))
+	sign_text("22 АПРЕЛЯ", Rect2(205, 201, 86, 8), 6, Color("2d515b"))
+	_crosswalk(795)
+	_crosswalk(1835)
+	_wires(2760, 147)
+	_shelter(480, "Улица 22 Апреля")
+	_shelter(1510, "Улица Энергетиков")
+	_fence_street(531, 274, 195)
+	_fence_street(1323, 274, 200)
+	_winter_walker(510, 737, 254, chapter.clock, 0.42, Color("7b6b67"))
+	_winter_walker(945, 1270, 246, chapter.clock, 0.78, Color("6a665a"))
+	_winter_walker(1885, 2170, 246, chapter.clock, 0.27, Color("5d7177"))
+	_winter_walker(2316, 2618, 248, chapter.clock, 0.53, Color("8b675e"))
+	_traffic(2760, 4.6)
+	for p: Vector2 in [Vector2(875, 208), Vector2(920, 202), Vector2(2265, 213), Vector2(2310, 206)]:
+		_crow_post(p.x, p.y)
+	_stepanych_mark(HAZARDS.APRIL_HOLE)
+
+
+func _khimik() -> void:
+	_housing(614, 226, 7, 11, Color("a99787"))
+	_khimik_square()
+	sprite(KHIMIK, 103, 229)
+	for info: Array in [["ОБЛАСТНОЙ", 532, 75], ["МОЛОДЁЖНЫЙ", 551, 83], ["ЦЕНТР", 601, 91]]:
+		var area := Rect2(float(info[1]), float(info[2]), 70, 9)
+		sign_text(info[0], Rect2(area.position + Vector2.ONE, area.size), 7, Color("555851"))
+		sign_text(info[0], area, 7, Color("e1dbca"))
+	_khimik_roof()
+	_khimik_banner()
+	_island(198, 260, 67)
+	box(227, 245, 10, 17, Color("97857a"))
+	box(225, 244, 14, 3, Color("ae9b8d"))
+	polygon([Vector2(226, 244), Vector2(227, 239), Vector2(230, 237), Vector2(230, 234),
+		Vector2(227, 232), Vector2(229, 228), Vector2(234, 226), Vector2(236, 230),
+		Vector2(235, 236), Vector2(239, 240), Vector2(241, 244)], Color("515b57"))
+	_island(619, 253, 82)
+	_campus_birch(75, 258, 128, -1)
+	_campus_birch(104, 248, 106, 1)
+	_campus_birch(54, 258, 119, 1)
+	_spruce(41, 250, 83)
+	_spruce(89, 254, 63)
+	_khimik_forecourt_rail()
+	box(734, 186, 92, 54, Color("454e51"))
+	box(738, 183, 86, 4, Color("d7dad3"))
+	box(779, 211, 39, 24, Color("687e87"))
+	box(746, 211, 12, 29, Color("8e5e50"))
+	box(779, 222, 39, 1, Color("abb8b6"))
+	sign_text("ROSTIC’S", Rect2(739, 190, 61, 11), 8)
+	for i: int in 3:
+		_street_car(611 + i * 50, 265 - i * 6, [Color("445560"), Color("9c9c98"), Color("647986")][i], -1)
+	_mira_line(870, [755])
+	_crosswalk(765)
+	_winter_walker(175, 435, 245, chapter.clock, 0.28, Color("806b64"))
+	_winter_walker(360, 548, 268, chapter.clock, 0.18, Color("526a7c"))
+	_branch_sign("Проспект Королёва", 795, 226)
+
+
+func _khimik_square() -> void:
+	var paving := Color("a9aeaa")
+	polygon([Vector2(165, 220), Vector2(668, 220), Vector2(741, 279),
+		Vector2(96, 279)], paving)
+	for x: int in range(102, 731, 25):
+		line([Vector2(x, 279), Vector2(410 + (x - 410) * 0.79, 222)], Color("909b98"))
+	for y: int in [225, 231, 238, 247, 258, 271]:
+		var left: float = lerpf(164, 97, (y - 220.0) / 59.0)
+		var right: float = lerpf(668, 741, (y - 220.0) / 59.0)
+		box(left, y, right - left, 1, Color("959e99"))
+	box(129, 277, 574, 2, Color("c3c9c3"))
+	_drift(101, 274, 62, 7)
+	_drift(552, 272, 49, 5)
+
+
+func _khimik_roof() -> void:
+	draw_set_transform(Vector2(285, 129), -0.28, Vector2(0.82, 1.08))
+	draw_circle(Vector2.ZERO, 11, Color("54758a"))
+	draw_circle(Vector2.ZERO, 9, Color("65879a"))
+	box(-5, -3, 10, 3, SNOW)
+	box(-5, 0, 10, 2, Color("406788"))
+	box(-5, 2, 10, 2, Color("ae4e48"))
+	draw_set_transform(Vector2.ZERO)
+	for x: int in [257, 312]:
+		box(x, 124, 1, 15, Color("72776f"))
+		box(x + 1, 125, 8, 5, SNOW)
+		box(x + 1, 127, 8, 1, Color("406788"))
+		box(x + 1, 129, 8, 1, Color("ae4e48"))
+
+
+func _khimik_banner() -> void:
+	var colors: Array[Color] = [Color("997051"), Color("6c8167"), Color("99556d"),
+		Color("aa687b"), Color("965065"), Color("b78a53"), Color("8e5977")]
+	var widths: Array[int] = [39, 57, 76, 54, 57, 47, 23]
+	var titles: Array[String] = ["", "ФЕШ", "ХИМИК", "КВН", "СТУДВЕСНА", "", ""]
+	var left: float = 144
+	for i: int in widths.size():
+		var w: int = widths[i]
+		box(left, 214, w, 20, colors[i])
+		polygon([Vector2(left, 214), Vector2(left + w * 0.62, 214),
+			Vector2(left + w * 0.25, 233), Vector2(left, 233)], colors[i].lightened(0.12))
+		if not titles[i].is_empty():
+			sign_text(titles[i], Rect2(left + 1, 214, w - 2, 19), 7 if i == 4 else 13)
+		box(left, 212, 1, 22, Color("777069"))
+		left += w
+	for at: Vector2 in [Vector2(151, 217), Vector2(162, 227), Vector2(172, 219), Vector2(462, 222)]:
+		draw_circle(at, 3, Color("c5a277"))
+		draw_circle(at, 1, Color("a46059"))
+
+
+func _khimik_forecourt_rail() -> void:
+	# Low separate fence panels stand between the sidewalk and the open plaza.
+	for x: int in [174, 270, 366, 457, 535]:
+		var tint := Color("626d66")
+		box(x, 258, 2, 17, tint)
+		box(x + 47, 258, 2, 17, tint)
+		box(x, 260, 48, 1, tint)
+		box(x, 273, 48, 1, tint)
+		line([Vector2(x + 2, 261), Vector2(x + 46, 273)], tint)
+		line([Vector2(x + 2, 273), Vector2(x + 46, 261)], tint)
+
+
+func _plaza_pavers(left: int, right: int, base: float) -> void:
+	box(left, base - 10, right - left, 18, Color("adb8ba"))
+	for i: int in range(left + 5, right, 24):
+		line([Vector2(i, base - 8), Vector2(i - 3, base + 7)], Color("9ca8aa"))
+	box(left, base - 4, right - left, 1, Color("cbd0cc"))
+	box(left, base + 2, right - left, 1, Color("bfcaca"))
+
+
+func _korolev() -> void:
+	_recessed_blocks(1012, 1344, 226, 22)
+	for i: int in 7:
+		var x: float = 30.0 + i * 331
+		if i == 3:
+			continue
+		if i in [0, 2, 4]:
+			_housing(x, 239, 9, 14, Color("baaa91"))
+		else:
+			_five_storey(RED_BRICK_HOUSE if i == 1 else RENOVATED_PANEL_HOUSE, x, 242, 292)
+	for x: int in range(91, 1950, 98):
+		if x < 935 or x > 1055:
+			_tree(x, 247, 48 + x % 28)
+	for x: int in range(1067, 1250, 35):
+		_spruce(x, 247, 49 + x % 29)
+	_fence_street(1023, 249, 304)
+	_wires(2100, 145)
+	_shelter(727, "Проспект Королёва")
+	_crosswalk(1890)
+	_traffic(2100, 3.1)
+	_winter_walker(450, 700, 255, chapter.clock, 0.28, Color("6d6571"))
+	_winter_walker(1255, 1582, 251, chapter.clock, 0.67, Color("7e6e59"))
+	_branch_sign("Заозёрная", 2038)
+
+
+func _zaozernaya() -> void:
+	for i: int in 5:
+		var x: int = 16 + i * 239
+		if i == 2:
+			_five_storey(BRICK_HOUSE, x, 243, 215)
+		else:
+			_housing(x, 236, 9, 10, [Color("b5ac97"), Color("b6b8a9"), Color("b58f78")][i % 3])
+	_recessed_blocks(1206, 1775, 228, 53)
+	_five_storey(RENOVATED_PANEL_HOUSE, 1086, 242, 323, 0.90)
+	_five_storey(PANEL_HOUSE, 1612, 242, 158, 0.82)
+	_residential_entrance(1160, 248, 45)
+	_residential_entrance(1294, 248, 48)
+	for x: int in [124, 287, 624, 847]:
+		_tree(x, 247, 63 + x % 17)
+	_campus_birch(1131, 246, 70, 1)
+	_campus_birch(1417, 245, 77, -1)
+	_spruce(1559, 239, 47)
+	_spruce(1665, 244, 48)
+	_street_car(1370, 242, Color("7d898b"), -1)
+	_winter_walker(1080, 1424, 248, chapter.clock, 0.46, Color("765963"))
+	_winter_walker(1583, 1740, 249, chapter.clock, 0.69, Color("546872"))
+	_street_steam(1430, 245, chapter.clock)
+	_wires(1770, 143)
+	_shelter(602, "Улица Заозёрная")
+	_driveway(1460, 130, 19)
+	_fence_street(1268, 270, 158)
+	_crow_post(964, 209)
+	_crow_post(1018, 203)
+	_traffic(1770, 4.2)
+	_branch_sign("К развязке", 1709)
 
 
 func _crossing() -> void:
-	for x: int in [0, 608, 1210, 1660]:
-		_factory(x, 242)
-	_yard_fence(0, 307)
-	_yard_fence(903, 1180)
-	_yard_fence(1226, 1465)
-	_yard_fence(1535, 1745)
-	_yard_fence(1815, 2040)
-	_driveway(307, 110)
-	_driveway(865, 145)
-	_chasm(HAZARDS.BRIDGE, 278.0)
-	_branch_sign("Посадка на крышу", 328, 223)
-	_branch_sign("Сход на тротуар", 928, 225)
-	for post: Vector2 in [Vector2(1185, 242), Vector2(1234, 226), Vector2(1510, 233), Vector2(1571, 226)]:
-		_crow_post(post.x, post.y)
-	for gap: Vector2 in HAZARDS.HOLES:
-		_stepanych_mark(gap)
-	var curb: Rect2 = HAZARDS.CURB
-	box(curb.position.x, curb.position.y, curb.size.x, curb.size.y, SNOW)
-	box(curb.position.x, curb.end.y, curb.size.x, 2, SHADE)
-	_branch_sign("Проспект Мира", 1982)
+	_recessed_blocks(285, 955, 222, 27)
+	# The service road runs behind the playable crossing and its drop.
+	box(289, 226, 662, 4, Color("a4b3b7"))
+	_fence_street(311, 235, 25)
+	_fence_street(399, 235, 480)
+	for x: int in [409, 545, 724, 853]:
+		_light_pole(x, 235, 35)
+	_housing(12, 233, 6, 13, Color("ada797"))
+	_housing(936, 225, 6, 15, Color("b0aaa0"))
+	for x: int in [185, 293, 988, 1128]:
+		_tree(x, 251, 54 + x % 24)
+	_driveway(318, 94)
+	_driveway(867, 155, -26)
+	_chasm(HAZARDS.BRIDGE, 287.0)
+	var span: Vector2 = HAZARDS.BRIDGE
+	_fence_street(span.x - 29, 284, int(span.y - span.x) + 56)
+	box(span.x - 30, 290, span.y - span.x + 60, 6, Color("616f73"))
+	for x: int in range(int(span.x + 12), int(span.y), 42):
+		box(x, 300, 12, 4, GOLD.darkened(0.37))
+	_branch_sign("На крышу «Газели»", 331, 223)
+	_branch_sign("На тротуар", 923, 224)
+	_branch_sign("Телецентр", 1153, 233)
+
+
+func _telecenter() -> void:
+	_recessed_blocks(333, 664, 225, 62)
+	_housing(613, 227, 7, 13, Color("b6ac9e"))
+	box(46, 176, 318, 66, Color("b3b5a7"))
+	box(46, 173, 318, 5, SNOW)
+	for x: int in range(62, 358, 21):
+		box(x, 192, 14, 37, Color("697d87"))
+	var top: Vector2 = Vector2(197, 12)
+	line([Vector2(180, 180), top, Vector2(214, 180)], Color("97726a"), 2)
+	for i: int in 10:
+		var a: float = float(i) / 10
+		var y: float = lerpf(173, 20, a)
+		var dx: float = lerpf(16, 2, a)
+		line([Vector2(197 - dx, y), Vector2(197 + dx, y - 12), Vector2(197 + dx, y),
+			Vector2(197 - dx, y)], Color("97726a") if i % 3 < 2 else SNOW)
+	for x: int in [91, 228, 300, 375, 698]:
+		_spruce(x, 249, 59 + x % 28)
+	_road_join(Vector2(425, 220), Vector2(842, FAR_ROAD_CURB), 23, 88, FAR_ROAD_ASPHALT)
+	_fence_street(421, 277, 364)
+	_crosswalk(705)
+	_shelter(116, "Телецентр")
+	_winter_walker(114, 330, 250, chapter.clock, 0.32, Color("5f6e79"))
+	_wires(950, 150)
+	_branch_sign("Обход съезда · Мира", 884, 228)
 
 
 func _mira() -> void:
-	sprite(LONG_BLOCK, 12, 240, 0.72)
-	sprite(BLOCK, 563, 245, 0.72)
-	sprite(BLOCK, 1025, 241, 0.59)
-	for x: int in [282, 705, 988]:
-		_tree(x, 268, 93)
-	_driveway(777, 139)
-	box(658, 217, 103, 60, DUSK)
-	box(662, 221, 95, 50, ICE)
-	box(653, 214, 111, 4, SNOW)
-	_bench(709, 275)
-	_branch_sign("Карман остановки", 715)
-	_direction(476, 288, -1)
-	_direction(1004, 288, 1)
-	_branch_sign("К «Кристаллу»", 1298)
+	_recessed_blocks(663, 904, 226, 13)
+	_recessed_blocks(1133, 1360, 226, 37)
+	_five_storey(RED_BRICK_HOUSE, 34, 242, 292)
+	_housing(436, 238, 6, 10, Color("c2ac95"))
+	_five_storey(BRICK_HOUSE, 883, 240, 192, 0.95)
+	for x: int in [43, 301, 511, 692, 1059, 1259]:
+		_tree(x, 250, 72 + x % 28)
+	_wires(1360, 142)
+	_crosswalk(864)
+	_driveway(732, 105)
+	_driveway(1063, 109, 13)
+	_traffic(1360, 3.5)
+	_winter_walker(64, 545, 247, chapter.clock, 0.45, Color("716154"))
+	_winter_walker(924, 1245, 250, chapter.clock, 0.81, Color("6b6a84"))
+	_residential_entrance(971, 245, 42)
+	_shelter(386, "Проспект Мира")
+	_ice_awning()
+	_stepanych_mark(HAZARDS.MIRA_HOLE)
+	_branch_sign("К СибАДИ", 1298)
+
+
+func _sibadi() -> void:
+	_building(SIBADI, 130, 244, "СИБИРСКИЙ ГОСУДАРСТВЕННЫЙ АВТОМОБИЛЬНО-ДОРОЖНЫЙ УНИВЕРСИТЕТ",
+		105, 51, 390, 10, 7, Color("41618a"))
+	var entrance_sign := Rect2(375, 186, 110, 11)
+	draw_rect(entrance_sign, Color("30434f"))
+	sign_text("У СибАДИ одна потеха...", entrance_sign, 8)
+	_plaza_pavers(166, 698, 256)
+	for x: int in [202, 547]:
+		_island(x, 258, 116)
+		_fence_street(x + 6, 267, 105)
+	for x: int in [94, 751, 821]:
+		_tree(x, 251, 65 + x % 23)
+	_wires(880, 149)
+	_winter_walker(252, 621, 267, chapter.clock, 0.26, Color("69696f"))
+	_traffic(880, 2.23)
+	_branch_sign("Проспект Мира, 7А", 806)
+
+
+func _food() -> void:
+	_five_storey(BRICK_HOUSE, 18, 218, 232, 0.88)
+	_five_storey(RENOVATED_PANEL_HOUSE, 628, 221, 212, 0.91)
+	sprite(FOOD_HALL, 120, 247)
+	_food_sign("Rostic’s", Rect2(158, 168, 120, 15), Color("99393c"), 11)
+	_food_sign("Додо Пицца", Rect2(300, 168, 154, 15), Color("343d3e"), 12)
+	_food_sign("ПРОВІАНТЪ", Rect2(466, 168, 78, 15), Color("6b4d36"), 8)
+	_food_sign("Вкусно — и точка", Rect2(553, 168, 137, 15), Color("41513d"), 9)
+	sign_text("7А", Rect2(136, 221, 20, 12), 7, SNOW)
+	_plaza_pavers(136, 697, 252)
+	for x: int in [372, 390, 408]:
+		draw_arc(Vector2(x, 248), 7, PI, TAU, 12, Color("c37746"), 2)
+	_winter_walker(291, 540, 259, chapter.clock, 0.56, Color("6b6b7d"))
+	_winter_walker(575, 725, 254, chapter.clock, 0.27, Color("825b57"))
+	_traffic(810, 3.7)
+	_wires(810, 145)
+	_branch_sign("Медакадемия", 754)
+
+
+func _food_sign(value: String, area: Rect2, color: Color, points: int) -> void:
+	draw_rect(area, color)
+	sign_text(value, area, points)
+
+
+func _medical() -> void:
+	_five_storey(RED_BRICK_HOUSE, 605, 224, 252, 0.91)
+	_building(MEDACADEMY, 142, 248, "МЕДИЦИНСКАЯ АКАДЕМИЯ", 156, 39, 257, 20, 11, Color("6f6657"))
+	_plaza_pavers(154, 693, 257)
+	for x: int in [97, 714, 758]:
+		_spruce(x, 246, 71 + x % 25)
+	_wires(830, 152)
+	_fence_street(161, 272, 410)
+	_winter_walker(252, 597, 254, chapter.clock, 0.52, Color("6f646b"))
+	_traffic(830, 1.85)
+	_branch_sign("ТК «Терминал»", 771)
+
+
+func _ice_awning() -> void:
+	var x: float = HAZARDS.ICE_X
+	var stage: float = chapter._hazards.ice_phase
+	var warn: bool = stage < HAZARDS.ICE_WARN
+	var landing: float = stage - HAZARDS.ICE_WARN - HAZARDS.ICE_FALL
+	box(x - 34, 192, 68, 9, Color("616f72"))
+	box(x - 34, 191, 68, 2, SNOW)
+	box(x - 32, 200, 4, 58, Color("728788"))
+	box(x + 27, 200, 4, 58, Color("728788"))
+	_drift(x - 36, F, 18, 7)
+	_drift(x + 23, F, 19, 8)
+	# Blink and sprinkle snow before the hitbox becomes active.
+	if warn and fposmod(stage * 5.0, 1.0) < 0.64:
+		box(x - 30, 195, 7, 5, Color("eac671"))
+	if warn:
+		for i: int in 6:
+			box(x - 8 + i * 3, 209 + fposmod(stage * 39 + i * 6, 57), 2, 2, SNOW)
+	if stage < HAZARDS.ICE_WARN + HAZARDS.ICE_FALL:
+		var tip: float = chapter._hazards.ice_height()
+		polygon([Vector2(x - 11, tip - 6), Vector2(x + 13, tip - 7), Vector2(x + 9, tip + 4),
+			Vector2(x + 2, tip + 8), Vector2(x - 3, tip + 2)], Color("b0d1dd"))
+		box(x - 8, tip - 5, 15, 2, PALE)
+	elif landing < 1.0:
+		var spread: float = minf(1, landing * 4)
+		for i: int in 5:
+			box(x - 2 + spread * (i - 2) * 10, 290 + i % 2, 3, 3, Color("afcbd5"))
+	box(x - 57, 258, 26, 19, INK)
+	box(x - 56, 259, 24, 16, GOLD)
+	sign_text("НАЛЕДЬ", Rect2(x - 57, 258, 26, 17), 5, INK)
+	box(x - 53, 277, 2, 5, INK)
+	box(x - 37, 277, 2, 5, INK)
+
+
+func _shelter(x: float, nameplate: String) -> void:
+	box(x - 45, 214, 90, 39, Color("8cabb6"))
+	box(x - 43, 218, 86, 29, Color("b2c5c9"))
+	box(x - 40, 219, 11, 27, Color("d7dedb"))
+	box(x - 46, 214, 3, 40, DUSK)
+	box(x + 43, 214, 3, 40, DUSK)
+	box(x - 49, 210, 98, 6, DUSK)
+	box(x - 49, 209, 98, 2, SNOW)
+	box(x - 21, 244, 44, 3, WOOD)
+	box(x - 17, 247, 3, 6, DUSK)
+	box(x + 16, 247, 3, 6, DUSK)
+	box(x - 37, 222, 74, 10, Color("285975"))
+	sign_text(nameplate, Rect2(x - 36, 222, 72, 10), 7)
+
+
+func _traffic(w: float, seed: float) -> void:
+	var west: float = fposmod(seed * 91 + chapter.clock * 54.0, w + 100.0)
+	var east: float = fposmod(seed * 44 + chapter.clock * 36.0, w + 100.0)
+	var front: bool = _on_facade_side()
+	_street_car(west - 50, 316 if front else 262, Color("556978"), 1)
+	_street_car(w + 50 - east, 347 if front else 272, Color("847779"), -1)
 
 
 func _mira_glide() -> void:
-	sprite(LONG_BLOCK, 6, 241, 0.70)
-	_yard_fence(396, 605)
+	_recessed_blocks(415, 940, 222, 39)
+	_five_storey(PANEL_HOUSE, 6, 241, 208)
+	_five_storey(RENOVATED_PANEL_HOUSE, 236, 240, 203, 0.89)
+	_residential_entrance(299, 248, 34)
+	_winter_walker(89, 366, 248, chapter.clock, 0.76, Color("6b625d"))
+	_campus_fence(396, 415, 245)
+	_campus_fence(551, 650, 245)
+	for x: int in [644, 709, 812, 878]:
+		_spruce(x, 245, 40 + x % 14)
 	for post: Vector2 in [Vector2(432, 229), Vector2(478, 214), Vector2(523, 215)]:
 		_crow_post(post.x, post.y)
 	_driveway(404, 149)
@@ -321,16 +815,21 @@ func _mira_glide() -> void:
 	_chasm(HAZARDS.FIRST_FLIGHT, 278.0)
 	_branch_sign("Крылья · держи прыжок", 659, 227)
 	_landing(HAZARDS.FIRST_FLIGHT.y)
-	_kristall(974, 246)
-	_branch_sign("Дальше по Мира", 1454)
+	_housing(914, 243, 4, 8, Color("baaa96"))
+	_traffic(1040, 1.7)
 
 
 func _mira_flight() -> void:
-	sprite(BLOCK, 6, 242, 0.81)
-	sprite(BLOCK, 940, 246, 0.56)
-	_yard_fence(317, 445)
-	_yard_fence(760, 860)
-	_yard_fence(928, 1090)
+	_recessed_blocks(351, 956, 222, 47)
+	for x: int in [377, 515, 624, 708, 883]:
+		_tree(x, 241, 46 + x % 22)
+	_five_storey(BRICK_HOUSE, 6, 242, 179)
+	_five_storey(RED_BRICK_HOUSE, 194, 242, 195, 0.91)
+	_five_storey(PANEL_HOUSE, 940, 246, 150, 0.77)
+	_winter_walker(947, 1142, 253, chapter.clock, 0.61, Color("726c59"))
+	_campus_fence(317, 445, 243)
+	_campus_fence(760, 860, 243)
+	_campus_fence(928, 1090, 243)
 	_crow_post(840, 183)
 	_crow_post(812, 171)
 	var deck: Rect2 = HAZARDS.LAUNCH
@@ -343,7 +842,7 @@ func _mira_flight() -> void:
 	_landing(HAZARDS.SECOND_FLIGHT.y)
 	box(HAZARDS.SECOND_FLIGHT.y + 12, 254, 88, 21, CHARCOAL)
 	sign_text("Посадка →", Rect2(HAZARDS.SECOND_FLIGHT.y + 12, 254, 88, 21), 10, SNOW)
-	_branch_sign("Кампус ОмГТУ", 1130)
+	_branch_sign("СибАДИ", 1031)
 
 
 func _chasm(gap: Vector2, edge_y: float) -> void:
@@ -385,41 +884,221 @@ func _landing(x: float) -> void:
 
 
 func _campus() -> void:
-	_building(FACADES.BUILDING6, 14, 245, "УЛК-6", 142, 118, 21, 7, 6)
-	_building(FACADES.MAIN, 465, 245, "ОМСКИЙ ГОСУДАРСТВЕННЫЙ ТЕХНИЧЕСКИЙ УНИВЕРСИТЕТ", 39, 35, 272, 14, 8)
-	for bounds: Rect2 in [Rect2(506, 244, 105, 7), Rect2(665, 246, 101, 7)]:
-		box(bounds.position.x, bounds.position.y, bounds.size.x, bounds.size.y, Color("807367"))
-		box(bounds.position.x, bounds.position.y - 2, bounds.size.x, 3, SNOW)
-	_building(FACADES.BUILDING1, 889, 263, "УЛК-1", 182, 119, 29, 9, 7, Color("4b5361"))
-	box(822, 181, 68, 28, Color("9faba6"))
-	box(825, 183, 64, 13, GLASS)
-	for x: int in range(826, 890, 11):
-		box(x, 183, 2, 13, ICE)
-	_driveway(424, 274)
-	for x: int in [840, 1230]:
-		_tree(x, 268, 82)
-	_crow_post(1100, 235)
-	_crow_post(1144, 225)
-	_branch_sign("К «Терминалу»", 1598)
+	var w: int = chapter.WIDTHS[chapter.place]
+	_campus_mira_ground()
+	_mira_asphalt(w)
+	sprite(ULK1_MIRA, -143, 223)
+	sign_text("МАШИНОСТРОИТЕЛЬНЫЙ ИНСТИТУТ", Rect2(241, 137, 105, 8), 4, Color("5a5248"))
+	sprite(OMGTU_MIRA, 870, 216, 0.86)
+	sign_text("ОМСКИЙ ГОСУДАРСТВЕННЫЙ ТЕХНИЧЕСКИЙ УНИВЕРСИТЕТ",
+		Rect2(926, 156, 250, 8), 5, Color("4b4845"))
+	_ulk6_from_mira(1361)
+
+	_campus_path(478, 449, 22, 8, 221)
+	_road_join(Vector2(1307, 218), Vector2(1347, 302), 14, 44, MIRA_JOIN_ASPHALT)
+	# From the stop the plaza fans out before the entrance.
+	_campus_path(1082, 1072, 94, 113, 218)
+	for x: int in range(981, 1175, 19):
+		box(x, 254 + x % 4, 10, 1, Color("a8afac"))
+	for y: int in [226, 238, 252, 266]:
+		box(972, y, 211, 1, Color("a4aaa6"))
+	_campus_grove(10, 405, 31)
+	_campus_grove(506, 825, 82)
+	_campus_grove(885, 962, 39)
+	_campus_grove(1194, 1307, 83)
+	_campus_grove(1390, w + 16, 5)
+	_campus_fence(0, 453)
+	_campus_fence(499, 959)
+	_campus_fence(1195, 1302)
+	_campus_fence(1391, w)
+	for x: int in [961, 996, 1139, 1198]:
+		box(x, 237, 2, 22, Color("626f6a"))
+	box(962, 242, 35, 1, Color("747f74"))
+	box(1139, 242, 60, 1, Color("747f74"))
+	for x: int in [993, 1138]:
+		box(x, 246, 6, 7, Color("a9a89d"))
+		box(x - 1, 246, 8, 1, SNOW)
+	_mira_line(w, [157, 461, 819, 1295])
+	_mira_curb_rail(0, 377)
+	_mira_curb_rail(940, 1001)
+	_mira_curb_rail(1162, 1301)
+	_mira_curb_rail(1391, w)
+	_belyashi(chapter.KIOSK - 44.0)
+	_mira_stop(864, 282)
+	sign_text("Технический университет", Rect2(766, 248, 69, 8), 5)
+	var entry: float = chapter.MAIN_DOOR
+	box(entry - 23, 193, 46, 23, Color("3e4f54"))
+	box(entry - 20, 195, 18, 20, Color("8da4ab"))
+	box(entry + 2, 195, 18, 20, Color("91aab0"))
+	box(entry - 21, 205, 42, 1, Color("ccd4cb"))
+	box(entry - 27, 216, 54, 3, Color("c8ceca"))
+	box(entry - 25, 187, 50, 7, Color("43535a"))
+	sign_text("ГЛАВНЫЙ ВХОД", Rect2(entry - 25, 187, 50, 7), 5)
+	_branch_sign("Во двор", entry - 56, 239)
+	_direction(entry - 27, 283, 1)
+	_branch_sign("Бульвар Инженеров", 1324, 245)
+
+
+func _campus_motion(w: int) -> void:
+	_belyashi_motion(chapter.KIOSK - 44.0)
+	_winter_walker(72, 432, 279, chapter.clock, 0.53, Color("6b606a"))
+	_winter_walker(890, 1022, 280, chapter.clock, 0.3, Color("63727a"))
+	_winter_walker(1146, 1222, 254, chapter.clock, 0.67, Color("857160"))
+	_traffic(w, 3.2)
+
+
+func _belyashi(x: float) -> void:
+	sprite(BELYASHI, x, 274)
+	sign_text("ГОРЯЧИЕ БЕЛЯШИ", Rect2(x + 2, 220, 65, 9), 6, Color("9e3f3a"))
+	sign_text("ПОНЧИКИ ОТ ГЛЕБА", Rect2(x + 69, 220, 63, 9), 5, Color("745845"))
+	sign_text("ШАУРМА И ВЫПЕЧКА", Rect2(x + 133, 220, 67, 9), 5, Color("754b45"))
+	box(x + 202, 220, 59, 6, Color("435660"))
+	box(x + 212, 262, 38, 3, Color("806d60"))
+	box(x + 214, 265, 2, 7, Color("566265"))
+	box(x + 247, 265, 2, 7, Color("566265"))
+
+
+func _belyashi_motion(x: float) -> void:
+	var phase: float = fposmod(chapter.clock * 0.6, 1.0)
+	for i: int in 4:
+		var t: float = fposmod(phase + i * 0.25, 1.0)
+		box(x + 38 + roundf(t * 9.0), 235 - roundf(t * 22.0), 3 + roundf(t * 4.0), 2,
+			Color(0.94, 0.95, 0.93, 0.23 * (1.0 - t)))
+	_winter_walker(x - 25, x + 33, 281, chapter.clock * 0.63, 0.32, Color("812f42"))
+	_winter_walker(x + 51, x + 59, 284, chapter.clock * 0.14, 0.27, Color("666072"))
+	_winter_walker(x + 129, x + 152, 281, chapter.clock * 0.11, 0.42, Color("53636a"))
+	_winter_walker(x + 218, x + 244, 282, chapter.clock * 0.35, 0.56, Color("926566"))
 
 
 func _terminal() -> void:
-	_building(FACADES.TERMINAL, 188, 244, "ТОРГОВЫЙ КОМПЛЕКС «ТЕРМИНАЛ»", 68, 20, 285, 16, 11, Color("e8edf0"))
-	_tree(136, 272, 94)
-	_tree(644, 264, 85)
-	box(174, 245, 396, 3, ICE)
-	_branch_sign("Двор УЛК-8", 719)
+	var w: int = chapter.WIDTHS[chapter.place]
+	_campus_mira_ground()
+	_terminal_streets(w)
+	_ulk8_from_mira(786, 224, 0.76)
+	sprite(ULK1_MIRA, 822, 223)
+	_campus_grove(830, w + 14, 19)
+	_campus_fence(818, w)
+	_housing(7, 224, 6, 7, Color("acaba0"))
+	_terminal_flank()
+	sprite(FACADES.TERMINAL, 184, 244)
+	box(251, 120, 294, 12, Color("625b54"))
+	sign_text("ТОРГОВЫЙ КОМПЛЕКС", Rect2(254, 120, 149, 12), 9)
+	for x: int in range(264, 536, 34):
+		box(x, 97, 22, 2, Color("c0c7c2"))
+		box(x, 98, 1, 15, Color("899a9c"))
+		box(x + 21, 98, 1, 15, Color("899a9c"))
+	sign_text("Т Е Р М И Н А Л", Rect2(264, 94, 236, 20), 17, Color("354a55"))
+	sign_text("Т Е Р М И Н А Л", Rect2(264, 93, 236, 20), 17, Color("f3ede0"))
+	sign_text("ELIX GYM", Rect2(251, 160, 36, 10), 5)
+	sign_text("DOSMARCO", Rect2(292, 160, 38, 10), 5)
+	sign_text("PARADISE", Rect2(371, 160, 33, 10), 5)
+	sign_text("SUNLIGHT", Rect2(413, 160, 41, 10), 5)
+	sign_text("ДОЧКИ", Rect2(461, 180, 29, 10), 5)
+	sign_text("DNS", Rect2(511, 159, 39, 12), 7, Color("f2bd8e"))
+	box(199, 245, 364, 17, Color("8f9695"))
+	for i: int in 6:
+		var x: float = 230 + i * 48
+		box(x - 20, 249, 40, 1, ICE)
+		_street_car(x, 256, [Color("c0c5c6"), Color("7d8382"), Color("516476")][i % 3], -1)
+	_mira_curb_rail(175, 649)
+	_mira_curb_rail(850, w)
+	_campus_birch(601, 257, 46, -1)
+	_spruce(811, 242, 69)
+	_campus_birch(831, 253, 89, 1)
+	_mira_line(w, [129, 557, 874])
+	_direction(990, 283, 1)
+
+
+func _terminal_motion(w: int) -> void:
+	_winter_walker(197, 545, 274, chapter.clock, 0.44, Color("786969"))
+	_winter_walker(554, 670, 269, chapter.clock, 0.15, Color("5d7178"))
+	_traffic(w, 6.4)
+
+
+func _mira_asphalt(w: int) -> void:
+	band(298, chapter.camera.limit_bottom + 2, MIRA_ASPHALT)
+	band(302, 317, MIRA_JOIN_ASPHALT)
+	band(335, chapter.camera.limit_bottom + 2, Color("52626c"))
+	for x: int in range(0, w, 52):
+		box(x + 6, 327, 27, 1, Color("a1aeb3"))
+		box(x + 12, 328, 19, 1, Color("758792"))
+		box(x + 27, 307 + x % 12, 13, 1, Color("627580"))
+		box(x + 3, 341 + x % 21, 21, 1, Color("60717c"))
+	band(298, 301, Color("4b5c65"))
+
+
+func _terminal_streets(w: int) -> void:
+	_mira_asphalt(w)
+	_road_join(Vector2(733, 219), Vector2(748, 302), 13, 95, MIRA_JOIN_ASPHALT, true)
+	box(650, 298, 10, 3, Color("3f5059"))
+	for i: int in 3:
+		box(652 + 2 * i, 298, 1, 3, Color("77848a"))
+
+
+func _terminal_flank() -> void:
+	# Cladding and glazing recede together towards the far end of the street.
+	polygon([Vector2(542, 115), Vector2(705, 161), Vector2(705, 224), Vector2(542, 241)],
+		Color("8d766a"))
+	polygon([Vector2(542, 225), Vector2(704, 213), Vector2(705, 224), Vector2(542, 241)],
+		Color("6d635d"))
+	polygon([Vector2(549, 122), Vector2(699, 164), Vector2(699, 179), Vector2(549, 153)],
+		Color("57717c"))
+	for i: int in 10:
+		var t: float = float(i) / 10.0
+		var x: float = lerpf(550, 699, t)
+		line([Vector2(x, lerpf(123, 164, t)), Vector2(x, lerpf(153, 179, t))],
+			Color("9ca9a7"), 1)
+	for i: int in 5:
+		var y: float = 160 + i * 14
+		line([Vector2(549, y), Vector2(704, 183 + i * 7)], Color("806e64"))
+	line([Vector2(543, 114), Vector2(705, 160)], Color("ddded4"), 2)
 
 
 func _campus_court() -> void:
-	box(0, 245, 1130, 36, SNOW)
-	box(0, 281, 1130, 15, Color("bac8ce"))
-	_building(FACADES.BUILDING8, 460, 280, "ПРИЁМНАЯ КОМИССИЯ", 434, 117, 175, 13, 10, Color("314442"))
-	box(893, 280, 175, 15, Color("b0bfc1"))
-	box(905, 282, 144, 2, Color("dbe5e8"))
-	for x: int in [150, 328, 749, 1095]:
-		_tree(x, 278, 98)
+	var w: int = chapter.WIDTHS[chapter.place]
+	backdrop(Color("9cb4c5"))
+	band(133, 243, Color("b6c8ce"))
+	band(232, 251, SNOW)
+	band(252, F, Color("a8b5b7"))
+	band(F, chapter.camera.limit_bottom + 2, Color("77888f"))
+	for y: int in [256, 263, 274, 294, 314, 340]:
+		box(0, y, w, 1, Color("8b9b9d"))
+	for x: int in range(12, w, 41):
+		line([Vector2(x, 296), Vector2(570 + (x - 570) * 0.87, 254)], Color("94a2a2"))
+
+	# Same main building and pink cladding as on Mira, seen from the campus side.
+	sprite(OMGTU_MIRA, 202, 251, 1.48)
+	_building(FACADES.MAIN, 762, 248, "ОМГТУ · ГЛАВНЫЙ КОРПУС", 42, 35, 272, 14, 9)
+	_island(30, 261, 151)
+	_island(275, 265, 115)
+	_island(475, 254, 136)
+	_campus_grove(17, 188, 53)
+	_campus_birch(380, 259, 96, -1)
+	_campus_birch(524, 255, 89, 1)
+	_spruce(394, 259, 77)
+	_campus_fence(0, 150, 268)
+	_campus_fence(201, 315, 267)
+	_bench(307, 275)
+	_light_pole(439, 270, 68)
+	_light_pole(956, 270, 63)
+
+	var entry: float = chapter.COURT_DOOR
+	box(entry - 27, 208, 54, 44, DUSK)
+	box(entry - 30, 251, 60, 4, SNOW)
+	box(entry - 29, 197, 58, 9, DUSK)
+	sign_text("ВЕСТИБЮЛЬ", Rect2(entry - 28, 197, 56, 9), 6)
+	box(entry + 29, 222, 5, 9, INK)
+	_direction(entry - 25, 284, 1)
 	_bench(chapter.BENCH, F)
+
+
+func _campus_court_motion() -> void:
+	var entry: float = chapter.COURT_DOOR
+	var aperture: float = roundf(chapter.door_open * 17)
+	box(entry - 24, 211, 22 - aperture, 38, Color("91a9ad"))
+	box(entry + 2 + aperture, 211, 22 - aperture, 38, Color("91a9ad"))
+	box(entry - 24, 231, 48, 2, Color("bdcdd0"))
+	box(entry + 30, 223, 3, 3, Color("679f8b") if chapter.campus_pass else Color("a96258"))
 	var phase: int = chapter.double.phase
 	if phase <= chapter.double.Phase.COFFEE:
 		_slush(chapter.double.COFFEE.x, chapter.double.COFFEE.y, Color("8ba4ba"))
@@ -431,6 +1110,7 @@ func _campus_court() -> void:
 			_mark(714)
 		else:
 			var ice: Vector2 = chapter.double.ICE_TARGET
+			box(ice.x - 29, ice.y - 8, 67, 5, SNOW)
 			box(ice.x - 23, ice.y - 5, 40, 4, DUSK)
 			polygon([ice - Vector2(11, 1), ice + Vector2(12, 1), ice + Vector2(7, 15),
 				ice + Vector2(0, 9), ice + Vector2(-4, 18)], Color("a5d1de"))
@@ -452,17 +1132,22 @@ func _campus_court() -> void:
 	for i: int in 3:
 		box(shadow.x - 9, shadow.y - 2 + i * 2, 4, 1, GOLD)
 	if waiting:
-		_key(chapter.BENCH - 16, 267, false)
+		_campus_id(shadow.x + 15, 268, false)
 		box(shadow.x + 6, shadow.y - 2, 8, 4, Color("dfd0b0"))
-	if chapter.seated:
-		_hero_pose(Vector2(chapter.BENCH - 8, F), 1, Color.WHITE, true)
-	if statue:
-		_branch_sign("Вход в УЛК-8", chapter.DOOR - 97, 242)
-	if chapter.door_open > 0.0:
-		var opening: float = 29.0 * chapter.door_open
-		box(chapter.DOOR - opening * 0.5, 252, opening, 20, Color("273d42"))
-		box(chapter.DOOR - opening * 0.5 + 1, 253, 2, 18, Color("674031"))
-		box(chapter.DOOR + opening * 0.5 - 2, 253, 2, 18, Color("d8ad74"))
+	if statue and not chapter.campus_pass:
+		_campus_id(chapter.double.pass_x, F - 8, true)
+
+
+func _campus_id(x: float, y: float, dropped: bool) -> void:
+	if dropped:
+		var lift: float = roundf(sin(chapter.clock * 5.0) * 2.0)
+		polygon([Vector2(x - 4, y - 12 + lift), Vector2(x + 4, y - 12 + lift),
+			Vector2(x, y - 7 + lift)], GOLD)
+	box(x - 7, y, 15, 9, INK)
+	box(x - 6, y + 1, 13, 7, PALE)
+	box(x - 5, y + 2, 4, 5, Color("6e8997"))
+	box(x + 1, y + 2, 5, 1, DUSK)
+	box(x + 1, y + 4, 4, 1, DUSK)
 
 
 func _slush(left: float, right: float, tint: Color) -> void:
@@ -476,24 +1161,84 @@ func _mark(x: float) -> void:
 	box(x - 4, F - 4, 8, 1, SNOW)
 
 
-func _lobby(w: int) -> void:
-	box(0, -10, w, 386, Color("b4aca0"))
-	box(0, 108, w, 170, Color("c2b5aa"))
-	box(0, 277, w, 19, Color("8a6f61"))
-	box(0, 296, w, 79, Color("7b7b78"))
-	for x: int in range(0, w, 41):
-		box(x, 298, 1, 77, Color("6b6967"))
-	box(58, 164, 132, 113, INK)
-	for x: int in [63, 104, 145]:
-		box(x, 169, 36, 106, DUSK)
-		box(x + 2, 173, 31, 61, Color("91aebe"))
-	box(229, 152, 254, 28, DUSK)
-	sign_text("УЛК-8  /  ОМГТУ", Rect2(229, 152, 254, 28), 16, SNOW)
-	box(314, 239, 190, 39, Color("786359"))
-	box(311, 234, 196, 7, DUSK)
-	_person(419, 273, Color("635458"), INK)
-	box(317, 242, 184, 36, Color("786359"))
-	box(311, 234, 196, 7, DUSK)
-	_door(619, 162, 78, false)
-	box(607, 140, 102, 16, CHARCOAL)
-	sign_text("В КОРПУС", Rect2(607, 140, 102, 16), 9)
+func _main_interior(w: int, floor_no: int) -> void:
+	backdrop(Color("bbb7a9"))
+	band(112, 260, Color("d6cfc0"))
+	band(260, F, Color("b1a99d"))
+	band(F, chapter.camera.limit_bottom + 2, Color("797c78"))
+	for x: int in range(4, w, 44):
+		box(x, 298, 1, 74, Color("686d69"))
+		if x % 3 == 1:
+			box(x, 102, 39, 3, PALE)
+	for x: int in [224, 387]:
+		box(x - 4, 123, 15, 168, Color("a8a498"))
+		box(x, 123, 8, 168, Color("e2dbcb"))
+	if floor_no == 1:
+		_main_lobby_details()
+	else:
+		_corridor_details(floor_no)
+	if floor_no == 4:
+		_door(444, 149, 63, false)
+		box(422, 130, 109, 14, DUSK)
+		sign_text("4-Й ЭТАЖ", Rect2(422, 130, 109, 14), 11)
+		box(524, 166, 45, 27, DUSK)
+		sign_text("АУДИТОРИИ", Rect2(524, 168, 45, 21), 6)
+		return
+	_stairs(w, floor_no)
+
+
+func _main_lobby_details() -> void:
+	box(45, 140, 152, 139, INK)
+	for x: int in [48, 85, 122, 159]:
+		box(x, 144, 32, 132, DUSK)
+		box(x + 2, 148, 28, 84, Color("91aab2"))
+		box(x + 2, 215, 28, 1, Color("edf0e2"))
+	sign_text("ВЫХОД НА ПРОСПЕКТ МИРА", Rect2(43, 124, 154, 12), 8, Color("59645b"))
+	box(235, 138, 151, 26, DUSK)
+	sign_text("ОМГТУ · ГЛАВНЫЙ КОРПУС", Rect2(235, 138, 151, 26), 9)
+	_person(329, 275, Color("5a6775"), INK)
+	box(273, 244, 110, 48, Color("928272"))
+	box(268, 241, 121, 6, Color("605e5b"))
+	for x: int in [249, 278, 409]:
+		box(x, 281, 21, 5, DUSK)
+		box(x + 5, 286, 3, 8, Color("585c57"))
+	box(408, 190, 48, 31, Color("82998f"))
+	sign_text("1-Й ЭТАЖ", Rect2(408, 190, 48, 31), 7)
+
+
+func _corridor_details(floor_no: int) -> void:
+	var color: Color = [Color("78878a"), Color("748985"), Color("8f7e76")][floor_no - 2]
+	for x: int in [54, 122, 190]:
+		box(x, 137, 42, 91, Color("e6e8dd"))
+		box(x + 3, 141, 35, 82, Color("98b0ba"))
+		box(x + 20, 141, 1, 82, Color("d2ddd8"))
+		box(x + 3, 182, 36, 1, Color("d2ddd8"))
+	box(255, 154, 116, 27, color)
+	sign_text("%d-Й ЭТАЖ" % floor_no, Rect2(255, 154, 116, 27), 12)
+	box(332, 212, 22, 61, Color("aaa293"))
+	box(331, 207, 19, 12, Color("718066"))
+	for x: int in [88, 164]:
+		_bench(x, 293)
+
+
+func _stairs(w: int, floor_no: int) -> void:
+	var left: float = ROUTE.STAIRS.x
+	var right: float = ROUTE.STAIRS.y
+	var top: float = ROUTE.LANDING_Y
+	polygon([Vector2(left, F), Vector2(right, top), Vector2(w, top), Vector2(w, F + 35),
+		Vector2(right, F + 35), Vector2(left, F + 16)], Color("938b7e"))
+	for i: int in 16:
+		var x: float = lerpf(left, right, float(i) / 16)
+		var y: float = lerpf(F, top, float(i) / 16)
+		box(x, y - 2, (right - left) / 16 + 1, 5, Color("aaa59c"))
+		box(x + (right - left) / 16, y - 8, 2, 8, Color("6c7470"))
+	box(right, top - 2, w - right, 5, Color("adaca1"))
+	line([Vector2(left - 6, F - 30), Vector2(right, top - 31),
+		Vector2(right + 70, top - 31)], Color("545c60"), 4)
+	for i: int in 9:
+		var a: float = float(i) / 8
+		var x: float = lerpf(left, right, a)
+		var y: float = lerpf(F, top, a)
+		box(x, y - 28, 2, 27, Color("677276"))
+	box(right + 32, top - 101, 129, 22, Color("536c76"))
+	sign_text("ЛЕСТНИЦА · %d-Й ЭТАЖ" % (floor_no + 1), Rect2(right + 32, top - 101, 129, 22), 8)

@@ -17,6 +17,7 @@ const MAIN_MENU: String = "res://ui/menus/main_menu.tscn"
 const WIN_SCREEN: String = "res://ui/screens/win_screen.tscn"
 const SANDBOX: String = "res://levels/sandbox/level_sandbox.tscn"
 const CENTRAL: String = "res://levels/main/level_01_central.tscn"
+const REMOVED_SOVIET: String = "res://levels/main/level_02_soviet.tscn"
 
 # Кнопка главного меню -> корень экрана, который она открывает
 const SCREENS: Dictionary = {
@@ -260,13 +261,14 @@ func test_level_select() -> void:
 	var chapter_one: int = levels.find(levels.CHAPTER_ONE)
 	var chapter_two: int = levels.find(levels.CHAPTER_TWO)
 	var central_index: int = levels.find(CENTRAL)
-	var soviet_index: int = levels.find(levels.next_in_list(CENTRAL))
+	check(levels.find(REMOVED_SOVIET) == -1 and not ResourceLoader.exists(REMOVED_SOVIET),
+			"Советский округ удалён из списка и из игры")
 	var first: Control = carousel.get_item(chapter_one)
 	check(first.get_meta(&"playable") and "глава 1" in card_text(first), "глава 1 открыта")
 	check(carousel.current == chapter_one, "выбор открывается на главе 1")
 	check(not carousel.get_item(chapter_two).get_meta(&"playable"), "глава 2 закрыта до посадки в автобус")
 	check(carousel.get_item(central_index).get_meta(&"playable"), "Центральный округ открыт отдельно")
-	check(not carousel.get_item(soviet_index).get_meta(&"playable"), "Советский округ до финиша закрыт")
+	check_level_cards_fit(carousel)
 	var future_ok: bool = true
 	for i in range(1, carousel.item_count()):
 		var card: Control = carousel.get_item(i)
@@ -289,6 +291,7 @@ func test_level_select() -> void:
 	check(levels.debug_unlock_all and "всё открыто" in header.title, "U — все уровни открыты (отладка)")
 	check(current_scene.get_node("%Carousel").item_count() == list.size(),
 			"карточки перестроены")
+	check_level_cards_fit(carousel)
 	await press_key(KEY_U)
 	check(not levels.debug_unlock_all and not "всё открыто" in header.title, "U ещё раз — как было")
 
@@ -296,7 +299,7 @@ func test_level_select() -> void:
 	await open(MAIN_MENU, "MainMenu")
 	await open("res://ui/menus/level_select.tscn", "LevelSelect")
 	carousel = current_scene.get_node("%Carousel")
-	check(carousel.get_item(soviet_index).get_meta(&"playable"), "после Центрального открыт Советский округ")
+	check(levels.next_main(CENTRAL) != REMOVED_SOVIET, "после финиша нет перехода в Советский округ")
 	progress.mark_level_completed(levels.CHAPTER_ONE)
 	await open(MAIN_MENU, "MainMenu")
 	await open("res://ui/menus/level_select.tscn", "LevelSelect")
@@ -306,6 +309,7 @@ func test_level_select() -> void:
 	carousel.select(central_index, false)
 	var text: String = card_text(carousel.get_item(central_index))
 	check("01:23.4" in text and "120" in text, "на карточке рекорд: " + text)
+	check_level_cards_fit(carousel)
 
 	current_scene.get_node("%PlayButton").pressed.emit()
 	check(await wait_scene("CentralDistrict", 2.0), "«Играть» запускает Центральный округ")
@@ -315,6 +319,20 @@ func test_level_select() -> void:
 			break
 	check(game_state.timer_running, "уровень пошёл")
 	progress.records = {}
+
+
+func check_level_cards_fit(carousel: Control) -> void:
+	var selected: int = carousel.current
+	var all_fit: bool = true
+	var visible_area := Rect2(Vector2.ZERO, carousel.size)
+	for i: int in carousel.item_count():
+		carousel.select(i, false)
+		var card: Control = carousel.get_item(i)
+		var drawn: Rect2 = card.get_transform() * Rect2(Vector2.ZERO, card.size)
+		all_fit = all_fit and visible_area.encloses(drawn)
+	carousel.select(selected, false)
+	check(all_fit, "выбранные карточки полностью внутри карусели")
+	check(current_scene.get_node("%Dots").count == carousel.item_count(), "у каждой карточки одна точка")
 
 
 func test_settings_from_menu() -> void:

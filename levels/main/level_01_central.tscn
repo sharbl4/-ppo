@@ -912,7 +912,6 @@ polygon = PackedVector2Array(-8, -165, 8, -174, 8, -180, -8, -171)
 [node name="DistrictExit" parent="." instance=ExtResource("finish")]
 position = Vector2(5960, 342)
 monitoring = false
-continue_directly = true
 
 [node name="CollisionShape2D" parent="DistrictExit" index="0"]
 shape = SubResource("DistrictGate")

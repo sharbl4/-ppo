@@ -1,4 +1,25 @@
-# Экспорт под Linux/X11
+# Экспорт игры
+
+## Android: тестовый APK
+
+1. Установите **OpenJDK 17** и **Android SDK**. Через SDK Manager добавьте **Android SDK Platform 34**, **Build-Tools 34.0.0**, **Platform-Tools** и **Command-line Tools**. Полный список компонентов, в том числе для сборки Gradle, есть в [инструкции Godot 4.4](https://docs.godotengine.org/en/4.4/tutorials/export/exporting_for_android.html).
+2. В Godot 4.4.1 откройте **Редактор → Управление шаблонами экспорта** и установите шаблоны **4.4.1.stable**.
+3. В **Редактор → Настройки редактора → Export → Android** укажите **Java SDK Path** (папку JDK 17) и **Android SDK Path** (обычно `%LOCALAPPDATA%\Android\Sdk` на Windows).
+4. Откройте **Проект → Экспорт → Android → Экспортировать проект**. Выберите файл `try_to_leave_omsk.apk` и оставьте включённым **Экспорт с отладкой** для тестовой установки. Пресет использует готовый шаблон Godot и включает обе архитектуры ARM.
+
+Из PowerShell, в корне проекта (замените путь к Godot на свой):
+
+```powershell
+$godot = 'C:\Godot\Godot_v4.4.1-stable_win64_console.exe'
+New-Item -ItemType Directory -Force build/android | Out-Null
+& $godot --headless --export-debug "Android" build/android/try_to_leave_omsk.apk
+```
+
+Готовый APK можно открыть на Android или установить командой `adb install -r build/android/try_to_leave_omsk.apk` на подключённое устройство с отладкой по USB. Для обновления с сохранением данных сохраняйте идентификатор приложения и используйте тот же ключ подписи.
+
+APK предназначен для Android. Для нативной установки на ОС Аврора требуется [подписанный RPM](https://developer.auroraos.ru/doc/software_development/guidelines/rpm_requirements).
+
+## Linux/X11
 
 Пресет лежит в `export_presets.cfg` и называется `Linux/X11`.
 
