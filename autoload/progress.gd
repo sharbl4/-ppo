@@ -39,6 +39,8 @@ var purchases: Dictionary = {}
 var equipped_skin: String = ShopCatalog.DEFAULT_SKIN
 ## Действия обучения, которые игрок уже выполнил хотя бы раз: имя -> true
 var hints_done: Dictionary = {}
+var editor_access: bool = false
+var campus_editor_completed: bool = false
 
 
 func _ready() -> void:
@@ -96,6 +98,12 @@ func mark_level_completed(level_path: String) -> void:
 ## В старых сохранениях прохождение отмечено только рекордом.
 func is_level_completed(level_path: String) -> bool:
 	return _completed_levels.has(level_path) or records.has(level_path)
+
+
+func complete_campus_editor() -> void:
+	editor_access = true
+	campus_editor_completed = true
+	SaveStore.save()
 
 
 ## Действие из обучения выполнено (впервые — запоминаем на диске и сообщаем).
@@ -167,12 +175,16 @@ func reset() -> void:
 	purchases = {}
 	equipped_skin = ShopCatalog.DEFAULT_SKIN
 	hints_done = {}
+	editor_access = false
+	campus_editor_completed = false
 	SaveStore.save()
 	hints_reset.emit()
 
 
 ## Читаем прогресс из файла. Чего нет или что испорчено — пусто
 func _on_save_loaded() -> void:
+	campus_editor_completed = SaveStore.data.get("campus_editor_completed", false) == true
+	editor_access = campus_editor_completed or SaveStore.data.get("editor_access", false) == true
 	wallet_tokens = maxi(0, _read_count(SaveStore.data.get(WALLET_KEY, 0)) - _held_tokens)
 	records = _read_records(SaveStore.get_dictionary(RECORDS_KEY))
 	_completed_levels = _read_flags(SaveStore.get_dictionary(COMPLETED_LEVELS_KEY), false)
@@ -185,6 +197,8 @@ func _on_save_loaded() -> void:
 
 
 func _on_save_saving() -> void:
+	SaveStore.data["editor_access"] = editor_access
+	SaveStore.data["campus_editor_completed"] = campus_editor_completed
 	SaveStore.data[WALLET_KEY] = wallet_tokens + _held_tokens
 	SaveStore.data[RECORDS_KEY] = records
 	SaveStore.data[COMPLETED_LEVELS_KEY] = _completed_levels

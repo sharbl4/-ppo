@@ -29,7 +29,7 @@ const JSON_INDENT: String = "\t"
 ## Поле с версией формата. Файл без него — версия 1 (до появления версий)
 const VERSION_KEY: String = "version"
 ## Текущая версия формата
-const CURRENT_VERSION: int = 4
+const CURRENT_VERSION: int = 5
 ## Версия 1 хранила уровни в папке levels/ без подпапок
 const OLD_LEVELS_DIR: String = "res://levels/"
 const SANDBOX_LEVEL: String = "level_sandbox.tscn"
@@ -111,6 +111,8 @@ func _migrate(saved: Dictionary) -> Dictionary:
 		saved = _migrate_v2(saved)
 	if from < 4:
 		_migrate_v3(saved)
+	if from < 5 and not saved.is_empty():
+		saved["editor_access"] = true
 	saved[VERSION_KEY] = CURRENT_VERSION
 	return saved
 

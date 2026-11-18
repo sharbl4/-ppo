@@ -57,7 +57,7 @@ func _exit_tree() -> void:
 
 
 ## Сыграть звук по имени
-func play(id: StringName) -> void:
+func play(id: StringName, pitch: float = 1.0) -> void:
 	var stream: AudioStream = get_stream(id)
 	if stream == null:
 		return
@@ -69,9 +69,9 @@ func play(id: StringName) -> void:
 
 	var player: AudioStreamPlayer = _pick_player(id)
 	player.stream = stream
-	player.pitch_scale = 1.0
+	player.pitch_scale = pitch
 	if id in VARIED:
-		player.pitch_scale = randf_range(1.0 - PITCH_SPREAD, 1.0 + PITCH_SPREAD)
+		player.pitch_scale *= randf_range(1.0 - PITCH_SPREAD, 1.0 + PITCH_SPREAD)
 	player_ids[player] = id
 	player.play()
 	played.emit(id)
