@@ -1,6 +1,7 @@
 extends SceneTree
 
 const TWO: String = "res://levels/story/chapter_02.tscn"
+const THREE: String = "res://levels/story/chapter_03.tscn"
 const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
 var user_dir: RefCounted
 var state: Node
@@ -652,8 +653,18 @@ func play(wallet: int, fare: bool) -> void:
 		if not await walk_end(next):
 			return
 	check(not level.complete, "на лестничной площадке 4-го этажа глава ещё не завершена")
-	await towards(555)
-	check(level.complete and progress.is_level_completed(TWO), "глава завершилась в коридоре 4-го этажа")
+	if fare: await shot("21_floor4")
+	Input.action_press(&"move_right")
+	for frame: int in 150:
+		if not is_instance_valid(level) or level.complete:
+			break
+		await physics_frame
+	Input.action_release(&"move_right")
+	check(progress.is_level_completed(TWO), "глава завершилась в коридоре 4-го этажа")
+	for frame: int in 165:
+		if current_scene != null and current_scene.scene_file_path == THREE:
+			break
+		await physics_frame
+	check(current_scene != null and current_scene.scene_file_path == THREE, "из коридора началась третья глава")
 	if fare:
-		check(not state.timer_running, "таймер остановился на 4-м этаже")
-		await shot("21_floor4")
+		await shot("22_chapter3")

@@ -67,6 +67,7 @@ var current_level_path: String = ""
 var last_level_path: String = ""
 ## Следующий уровень после пройденного (пусто — дальше финал)
 var last_next_level: String = ""
+var chapter_handoff: Dictionary = {}
 ## Общее время прохождения: настоящие секунды всех пройденных за игру уровней
 ## (с начала игры — reset_game). Показывает экран победы
 var run_time: float = 0.0
@@ -265,6 +266,7 @@ func replay_last_level() -> void:
 ## Перейти на другую сцену (меню, уровень) — с анимацией перехода (UiRouter).
 ## back — это «Назад»: экран уезжает в обратную сторону. Пауза снимается
 func go_to_scene(path: String, back: bool = false) -> void:
+	chapter_handoff.clear()
 	Settings.set_game_active(false)
 	get_tree().paused = false
 	paused_by_player = false
@@ -276,6 +278,14 @@ func go_to_scene(path: String, back: bool = false) -> void:
 	game_speed = DEFAULT_GAME_SPEED
 	run_speed_multiplier = 1.0
 	UiRouter.go(path, back)
+
+
+func take_chapter_handoff(path: String) -> Dictionary:
+	if chapter_handoff.get("path") != path:
+		return {}
+	var payload: Dictionary = chapter_handoff
+	chapter_handoff = {}
+	return payload
 
 
 ## Снова полный запас жизней

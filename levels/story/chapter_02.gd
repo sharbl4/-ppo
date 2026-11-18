@@ -847,9 +847,12 @@ func _finish() -> void:
 	if complete:
 		return
 	complete = true
+	var active_bonuses: Dictionary = GameState.bonuses.duplicate()
 	GameState.finish_level(level_path)
 	goal = "Глава «Двойник» пройдена"
 	if ResourceLoader.exists(Levels.CHAPTER_THREE):
+		GameState.chapter_handoff = {"path": Levels.CHAPTER_THREE, "position": player.position,
+			"facing": player.facing, "bonuses": active_bonuses, "pass": campus_pass}
 		GameState.change_level(Levels.CHAPTER_THREE)
 	else:
 		GameState.enter_untimed_play()
