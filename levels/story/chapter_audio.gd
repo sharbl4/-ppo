@@ -3,11 +3,16 @@ extends RefCounted
 static func clip(kind: StringName) -> AudioStreamWAV:
 	const RATE: int = 16000
 	var duration: float = 2.35
+	var looped: bool = kind in [&"hum", &"fan", &"porch"]
 	var notes: Array[int] = [40, 40, 43, 46, 45, 43, 40, 38]
 	if kind == &"keys" or kind == &"pigeon":
 		duration = 0.78
 	elif kind in [&"bell", &"brake", &"doors", &"magpie", &"tin"]:
 		duration = 0.63
+	elif looped:
+		duration = 2.0
+	elif kind in [&"chalk", &"tangent", &"left", &"right", &"reader"]:
+		duration = 0.36 if kind != &"reader" else 0.15
 	var count: int = roundi(duration * RATE)
 	var pcm: PackedByteArray = PackedByteArray()
 	pcm.resize(count * 2)
@@ -19,6 +24,20 @@ static func clip(kind: StringName) -> AudioStreamWAV:
 		noise = lerpf(noise, rng.randf_range(-1, 1), 0.075)
 		var sample: float = 0.0
 		match kind:
+			&"hum", &"fan", &"porch":
+				var base: float = 100.0 if kind == &"hum" else (66.0 if kind == &"fan" else 38.0)
+				sample = sin(TAU * base * t) * 0.17 + sin(TAU * base * 2 * t) * 0.04
+				sample += noise * (0.2 if kind == &"hum" else 0.65)
+			&"murmur":
+				var pulse: float = pow(maxf(0.0, sin(TAU * t * 3.3) * sin(TAU * t * 0.81)), 1.5)
+				var voice: float = TAU * (109.0 * t + sin(t * 10.0) * 0.10)
+				sample = (sin(voice) * 0.32 + sin(voice * 3.0) * 0.08 + noise * 0.25) * pulse
+			&"reader": sample = sin(TAU * 1110.0 * t) * exp(-13 * t) * 0.7
+			&"chalk": sample = (sin(TAU * 1830.0 * t) * 0.24 + noise * 2.3) * exp(-5 * t)
+			&"tangent": sample = (noise * 1.5 + sin(TAU * (810.0 * t - 480.0 * t * t)) * 0.4) * exp(-7 * t)
+			&"left", &"right":
+				var high: bool = (kind == &"left") == (t >= 0.13)
+				sample = sin(TAU * (760.0 if high else 420.0) * t) * (0.47 if t < 0.09 or t >= 0.13 else 0.0)
 			&"bell":
 				sample = sin(TAU * (801.0 if t < 0.16 else 644.0) * t) * (0.38 if t < 0.33 else 0.0)
 			&"brake":
@@ -51,4 +70,7 @@ static func clip(kind: StringName) -> AudioStreamWAV:
 	stream.format = AudioStreamWAV.FORMAT_16_BITS
 	stream.mix_rate = RATE
 	stream.data = pcm
+	if looped:
+		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		stream.loop_end = count
 	return stream

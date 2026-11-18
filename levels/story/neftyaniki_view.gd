@@ -12,6 +12,8 @@ const BRONZE: Color = Color("9e754a")
 const ORANGE: Color = Color("c58456")
 const VIOLET: Color = Color("713a80")
 const CHARCOAL: Color = Color("2c3c48")
+const CHECKPOINT_DUSK: Color = Color("536a85")
+const GATE_COLORS: Array[Color] = [Color("e78e83"), Color("f3c784"), Color("9edac4")]
 const MIRA_ASPHALT := Color("596a74")
 const MIRA_JOIN_ASPHALT := Color("55646e")
 const GATE_SIGN: String = "ОМСКИЙ НЕФТЕПЕРЕРАБАТЫЮЩИЙ ЗАВОД"
@@ -1183,6 +1185,10 @@ func _main_interior(w: int, floor_no: int) -> void:
 		sign_text("4-Й ЭТАЖ", Rect2(422, 130, 109, 14), 11)
 		box(524, 166, 45, 27, DUSK)
 		sign_text("АУДИТОРИИ", Rect2(524, 168, 45, 21), 6)
+		box(524, 204, 80, 17, DUSK)
+		line([Vector2(542, 212), Vector2(532, 212)], SNOW, 1)
+		line([Vector2(536, 208), Vector2(532, 212), Vector2(536, 216)], SNOW, 1)
+		sign_text("ЛЕСТНИЦА", Rect2(545, 204, 55, 17), 8)
 		return
 	_stairs(w, floor_no)
 
@@ -1191,19 +1197,53 @@ func _main_lobby_details() -> void:
 	box(45, 140, 152, 139, INK)
 	for x: int in [48, 85, 122, 159]:
 		box(x, 144, 32, 132, DUSK)
-		box(x + 2, 148, 28, 84, Color("91aab2"))
-		box(x + 2, 215, 28, 1, Color("edf0e2"))
+		box(x + 2, 148, 28, 84, CHECKPOINT_DUSK)
+		box(x + 2, 198, 28, 23, Color("ae8987"))
+		box(x + 2, 215, 28, 1, Color("ece2c9"))
 	sign_text("ВЫХОД НА ПРОСПЕКТ МИРА", Rect2(43, 124, 154, 12), 8, Color("59645b"))
 	box(235, 138, 151, 26, DUSK)
 	sign_text("ОМГТУ · ГЛАВНЫЙ КОРПУС", Rect2(235, 138, 151, 26), 9)
-	_person(329, 275, Color("5a6775"), INK)
-	box(273, 244, 110, 48, Color("928272"))
-	box(268, 241, 121, 6, Color("605e5b"))
-	for x: int in [249, 278, 409]:
-		box(x, 281, 21, 5, DUSK)
-		box(x + 5, 286, 3, 8, Color("585c57"))
-	box(408, 190, 48, 31, Color("82998f"))
-	sign_text("1-Й ЭТАЖ", Rect2(408, 190, 48, 31), 7)
+	box(204, 234, 255, 62, Color("b7ad9b"))
+	box(369, 245, 92, 51, Color("9c8770"))
+	box(365, 241, 98, 6, Color("645e56"))
+	box(373, 257, 84, 1, Color("bcaa92"))
+	box(395, 188, 64, 43, INK)
+	box(398, 191, 58, 34, Color("35474b"))
+	box(422, 229, 9, 13, INK)
+	box(404, 157, 50, 16, DUSK)
+	sign_text(ROUTE.CCTV_TIME, Rect2(404, 157, 50, 16), 12)
+	for x: float in ROUTE.GATES:
+		box(x - 13, 259, 26, 37, Color("646e70"))
+		box(x - 10, 262, 8, 31, Color("aeb6ae"))
+		box(x - 14, 255, 28, 6, Color("474f55"))
+	box(ROUTE.SIDE_GATE - 3, 252, 6, 44, Color("4b5d63"))
+	if _checkpoint_is_passive():
+		for x: float in ROUTE.GATES:
+			_checkpoint_signal(x, 2, false)
+		_checkpoint_guard(ROUTE.GUARD_X + 21)
+
+
+func _checkpoint_is_passive() -> bool:
+	return true
+
+
+func _checkpoint_signal(x: float, state: int, show_prompt: bool) -> void:
+	var tint: Color = GATE_COLORS[state]
+	box(x - 6, 253, 12, 3, tint)
+	if state == 2:
+		line([Vector2(x + 5, 273), Vector2(x + 10, 255)], Color("b0bbb4"), 3)
+	else:
+		box(x - 25, 270, 37, 6, Color("707a7d"))
+		box(x - 25, 270, 37, 1, Color("c0c5bb"))
+	if show_prompt:
+		var badge := Rect2(x - 31, 234, 62, 16)
+		draw_rect(badge, INK)
+		box(x - 31, 249, 62, 1, tint)
+		sign_text(["■", "••", "←"][state], badge, 9, tint)
+
+
+func _checkpoint_guard(x: float) -> void:
+	_person(x, 293, Color("4b5e69"), Color("323e49"))
 
 
 func _corridor_details(floor_no: int) -> void:

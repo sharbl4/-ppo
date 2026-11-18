@@ -18,6 +18,7 @@ var selected_type: String = "start"
 var tile_kind: int = -1
 var camera_center: Vector2 = Vector2(320.0, 160.0)
 var zoom: float = 1.0
+var exercise_cells: Array[Vector2i] = []
 
 var _painting: bool = false
 var _panning: bool = false
@@ -123,6 +124,11 @@ func _draw_level() -> void:
 		draw_rect(_screen_rect(rect), UiTokens.PRIMARY_DARK, false, maxf(1.0, zoom))
 	for item: Dictionary in session.data.all_objects():
 		_draw_object(item)
+	for cell: Vector2i in exercise_cells:
+		if not cells.has(cell):
+			var rect: Rect2 = _screen_rect(_cell_rect(cell))
+			draw_rect(rect.grow(-1), Color(0.97, 0.73, 0.28, 0.34))
+			draw_rect(rect.grow(-1), Color("a56c25"), false, 1.0)
 
 
 func _draw_object(item: Dictionary) -> void:
@@ -282,6 +288,8 @@ func _begin_paint(cell: Vector2i) -> void:
 
 
 func _paint_cell(cell: Vector2i) -> void:
+	if not exercise_cells.is_empty() and not exercise_cells.has(cell):
+		return
 	if session == null or cell.x < 0 or cell.y < 0 \
 			or cell.x >= LevelCatalog.MAX_SIZE.x or cell.y >= LevelCatalog.MAX_SIZE.y:
 		return

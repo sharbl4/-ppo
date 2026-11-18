@@ -3,6 +3,7 @@ extends Node
 ## Уровни остаются в user://levels; здесь хранится только открытая сессия.
 
 const SHARE_CODE_SCRIPT: GDScript = preload("res://core/level_format/level_share_code.gd")
+const CAMPUS = preload("res://levels/story/campus_editor_puzzle.gd")
 
 signal level_opened(path: String)
 signal level_saved(path: String)
@@ -19,6 +20,31 @@ var is_playtest: bool = false
 var playtest_return_path: String = "res://ui/editor/editor_screen.tscn"
 var last_import_issues: Array[LevelIssue] = []
 var _playtest_hash: String = ""
+var campus_active: bool = false
+var _parked_session: EditorSession
+var _parked_path: String
+
+
+func open_campus(draft: LevelData) -> void:
+	_parked_session = session
+	_parked_path = current_path
+	campus_active = true
+	session = EditorSession.new()
+	session.data = draft
+	session.validate()
+	current_path = CAMPUS.PATH
+	GameState.change_level(CAMPUS.EDITOR)
+
+
+func leave_campus() -> void:
+	GameState.chapter_handoff["draft"] = session.data
+	campus_active = false
+	is_playtest = false
+	session = _parked_session
+	current_path = _parked_path
+	_parked_session = null
+	_parked_path = ""
+	GameState.change_level(Levels.CHAPTER_THREE)
 
 
 func _ready() -> void:
@@ -47,6 +73,9 @@ func open_level(level_id: String) -> bool:
 func save_current() -> bool:
 	if session == null or session.data == null:
 		return false
+	if campus_active:
+		session.mark_saved()
+		return true
 	if not repository.save_level(session.data):
 		return false
 	session.mark_saved()
@@ -78,7 +107,9 @@ func prepare_runtime(path: String) -> bool:
 	runtime_data = null
 	runtime_path = ""
 	var data: LevelData
-	if path.begins_with(repository.directory + "/"):
+	if campus_active and path == CAMPUS.PATH:
+		data = session.data.duplicate_level()
+	elif path.begins_with(repository.directory + "/"):
 		data = repository.load_level(path.get_file().get_basename())
 	else:
 		var issues: Array[LevelIssue] = []
@@ -97,6 +128,8 @@ func build_runtime_level() -> Node2D:
 		return null
 	var builder: LevelBuilder = LevelBuilder.new()
 	var level: Node2D = builder.build(runtime_data, runtime_path)
+	if campus_active and runtime_path == CAMPUS.PATH:
+		CAMPUS.decorate(level)
 	if has_spawn_override:
 		var player: Node2D = level.get_node("Player")
 		player.position = spawn_override
@@ -109,6 +142,8 @@ func build_runtime_level() -> Node2D:
 func start_playtest(from_here: bool, position: Vector2,
 		return_path: String = "res://ui/editor/editor_screen.tscn") -> bool:
 	if session == null or not save_current():
+		return false
+	if campus_active and (from_here or not CAMPUS.repaired(session.data)):
 		return false
 	is_playtest = true
 	playtest_return_path = return_path
@@ -127,6 +162,14 @@ func finish_playtest() -> void:
 	var verified: bool = _verify_current_hash()
 	is_playtest = false
 	playtest_finished.emit(verified)
+	if campus_active and verified:
+		Progress.complete_campus_editor()
+		GameState.chapter_handoff["editor_reward"] = true
+		leave_campus()
+		return
+	if campus_active:
+		GameState.change_level(playtest_return_path)
+		return
 	GameState.go_to_scene(playtest_return_path)
 
 
@@ -135,6 +178,9 @@ func cancel_playtest() -> void:
 	if not is_playtest:
 		return
 	is_playtest = false
+	if campus_active:
+		GameState.change_level(playtest_return_path)
+		return
 	GameState.go_to_scene(playtest_return_path)
 
 

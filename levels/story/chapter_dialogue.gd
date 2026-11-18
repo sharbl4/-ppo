@@ -11,6 +11,8 @@ var _speaker: Label
 var _line: Label
 var _next: GameButton
 var _margin: MarginContainer
+var _portrait: TextureRect
+var _portraits: Dictionary
 
 
 func _init() -> void:
@@ -31,11 +33,22 @@ func _init() -> void:
 	var stack: VBoxContainer = VBoxContainer.new()
 	stack.add_theme_constant_override(&"separation", 4)
 	panel.add_child(stack)
+	var heading := HBoxContainer.new()
+	stack.add_child(heading)
+	_portrait = TextureRect.new()
+	_portrait.custom_minimum_size = Vector2(48, 48)
+	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_portrait.hide()
+	heading.add_child(_portrait)
 	_speaker = Label.new()
 	_speaker.theme_type_variation = &"LabelBold"
 	_speaker.add_theme_font_override(&"font", RUSSO)
 	_speaker.add_theme_color_override(&"font_color", UiTokens.PRIMARY_DARK)
-	stack.add_child(_speaker)
+	_speaker.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_speaker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(_speaker)
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 12)
 	stack.add_child(row)
@@ -54,8 +67,9 @@ func _init() -> void:
 	row.add_child(_next)
 
 
-func play(host: Node, lines: Array) -> void:
+func play(host: Node, lines: Array, portraits: Dictionary = {}) -> void:
 	_lines = lines
+	_portraits = portraits
 	_show_line()
 	open(host)
 	SafeArea.watch(self, _fit)
@@ -105,6 +119,8 @@ func advance() -> void:
 
 func _show_line() -> void:
 	_speaker.text = _lines[_index][0]
+	_portrait.texture = _portraits.get(_speaker.text)
+	_portrait.visible = _portrait.texture != null
 	_line.text = _lines[_index][1]
 	_next.text = "Готово" if _index == _lines.size() - 1 else "Дальше"
 
