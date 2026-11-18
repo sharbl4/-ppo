@@ -58,6 +58,9 @@ func _ready() -> void:
 		GameState.go_to_scene(UiRouter.previous(), true)
 		return
 	var session: EditorSession = LevelEditorRuntime.session
+	if LevelEditorRuntime.campus_active:
+		_build_campus_exercise(session)
+		return
 	header.title = session.data.title
 	header.back_button.text = ""
 	header.back_button.tooltip_text = "Назад"
@@ -79,6 +82,27 @@ func _ready() -> void:
 	session.validate()
 	if not Progress.is_done(&"editor_tutorial"):
 		_show_tutorial()
+
+
+func _build_campus_exercise(session: EditorSession) -> void:
+	header.title = "Г‑415Г"
+	header.back_button.text = ""
+	header.back_button.tooltip_text = "В класс"
+	header.back_button.custom_minimum_size.x = UiTokens.TOUCH_MIN
+	(header.get_node("Title") as Label).add_theme_font_size_override(&"font_size", UiTokens.FONT_SUBTITLE)
+	canvas.exercise_cells = LevelEditorRuntime.CAMPUS.MISSING
+	canvas.bind_session(session)
+	canvas.tile_kind = LevelTiles.Kind.GROUND
+	canvas.camera_center = Vector2(184, 91)
+	canvas.zoom = 1.35
+	_tool_status.text = "Закрась 7 клеток → плейтест"
+	_add_button(_dock_bar, "Плейтест", &"play", _campus_playtest, GameButton.Variant.PRIMARY)
+	_add_button(_dock_bar, "В класс", &"chevron-left", go_back, GameButton.Variant.SECONDARY)
+
+
+func _campus_playtest() -> void:
+	if not LevelEditorRuntime.start_playtest(false, Vector2.ZERO):
+		Toast.show_message(self, "Сначала заполни все выделенные клетки", &"info")
 
 
 func _exit_tree() -> void:
@@ -608,6 +632,9 @@ func _compact_tool_button(button: GameButton) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if LevelEditorRuntime.campus_active:
+		super(event)
+		return
 	if LevelEditorRuntime.session == null:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -682,6 +709,9 @@ func _nudge_selection(direction: Vector2i) -> void:
 
 
 func go_back() -> void:
+	if LevelEditorRuntime.campus_active:
+		LevelEditorRuntime.leave_campus()
+		return
 	if LevelEditorRuntime.session != null and LevelEditorRuntime.session.is_dirty:
 		LevelEditorRuntime.save_current()
 	super()

@@ -20,6 +20,7 @@ const EDITOR_SCENE: String = "res://ui/editor/editor_screen.tscn"
 var selected_id: String = ""
 var _create_district: String = "central"
 var _districts: Array[String] = []
+var _edit_button: GameButton
 
 
 func _ready() -> void:
@@ -35,7 +36,8 @@ func _ready() -> void:
 func _build_actions() -> void:
 	actions.add_child(_make_button("Играть", &"play", _play_selected,
 			GameButton.Variant.PRIMARY))
-	actions.add_child(_make_button("Править", &"pencil-ruler", _edit_selected))
+	_edit_button = _make_button("Править", &"pencil-ruler", _edit_selected)
+	actions.add_child(_edit_button)
 	actions.add_child(_make_button("Переименовать", &"pencil-ruler", _rename_selected,
 			GameButton.Variant.SECONDARY))
 	actions.add_child(_make_button("Дублировать", &"layers", _duplicate_selected,
@@ -95,10 +97,12 @@ func _refresh_details() -> void:
 	actions.visible = has_level
 	for child: Node in actions.get_children():
 		(child as GameButton).disabled = not has_level
+	_edit_button.disabled = not has_level or not Progress.editor_access
 	detail_title.text = data.title if has_level else "Выбери уровень"
 	detail_subtitle.text = _district_name(data.district) if has_level else "Уровни хранятся на устройстве"
 	if not has_level:
-		detail_status.text = "Создай уровень или выбери его в списке."
+		detail_status.text = "Создай уровень или выбери его в списке." if Progress.editor_access \
+				else "Редактор можно открыть в компьютерном классе главы «Бедные люди»."
 		return
 	var validator: LevelValidator = LevelValidator.new(1.2)
 	var issues: Array[LevelIssue] = validator.validate(data)
@@ -111,6 +115,9 @@ func _refresh_details() -> void:
 
 
 func _show_create_sheet() -> void:
+	if not Progress.editor_access:
+		Toast.show_message(self, "Загляни в компьютерный класс главы «Бедные люди»", &"lock")
+		return
 	_districts.clear()
 	for item: Dictionary in ShopCatalog.items_of(ShopCatalog.LOCATION):
 		if LevelEditorRuntime.repository.can_use_district(item["id"]):
@@ -165,6 +172,8 @@ func _create_level(title: LineEdit, sheet: Sheet) -> void:
 
 
 func _edit_selected() -> void:
+	if not Progress.editor_access:
+		return
 	if not LevelEditorRuntime.open_level(selected_id):
 		Toast.show_message(self, "Не удалось открыть уровень", &"info")
 		_refresh_list()

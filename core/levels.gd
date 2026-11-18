@@ -19,12 +19,15 @@ extends RefCounted
 const CHAPTER_ONE: String = "res://levels/story/chapter_01.tscn"
 const CHAPTER_TWO: String = "res://levels/story/chapter_02.tscn"
 const CHAPTER_THREE: String = "res://levels/story/chapter_03.tscn"
+const CHAPTER_FOUR: String = "res://levels/story/chapter_04.tscn"
 
 const LIST: Array[Dictionary] = [
 	{"path": CHAPTER_ONE, "title": "Преступление и наказание",
 			"district": "Чкаловский посёлок", "kind": "story", "chapter": 1, "next": CHAPTER_TWO, "requires": ""},
 	{"path": CHAPTER_TWO, "title": "Двойник",
-			"district": "Автобус № 73", "kind": "story", "chapter": 2, "requires": CHAPTER_ONE},
+			"district": "Автобус № 73", "kind": "story", "chapter": 2, "next": CHAPTER_THREE, "requires": CHAPTER_ONE},
+	{"path": CHAPTER_THREE, "title": "Бедные люди",
+			"district": "ОмГТУ · главный корпус", "kind": "story", "chapter": 3, "next": CHAPTER_FOUR, "requires": CHAPTER_TWO},
 	{"path": "res://levels/main/level_01_central.tscn", "title": "Центральный округ",
 			"district": "От площади Бухгольца до Зелёного острова", "district_id": "central", "kind": "main"},
 	{"path": "res://levels/main/level_03_kirov.tscn", "title": "Левый берег",

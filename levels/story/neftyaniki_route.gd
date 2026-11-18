@@ -34,6 +34,10 @@ const DESTINATIONS: Dictionary = {
 const STAIRS: Vector2 = Vector2(465, 665)
 const LANDING_Y: float = 205.0
 const FINISH_X: float = 495.0
+const GUARD_X: float = 428.0
+const GATES: Array[float] = [342.0, 268.0, 194.0]
+const SIDE_GATE: float = 137.0
+const CCTV_TIME: String = "18:47"
 ## Longitude, latitude of each slice on the map; indoor slices share the entrance.
 const COORDINATES: Array[Vector2] = [
 	Vector2(73.26504,55.03723), Vector2(73.27354,55.04004), Vector2(73.29459,55.04223),
