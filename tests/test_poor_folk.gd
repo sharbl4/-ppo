@@ -1,6 +1,6 @@
 extends SceneTree
 
-const USER_DIR = preload("res://tests/support/test_user_dir.gd")
+const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
 const LEVEL_SELECT: String = "res://ui/menus/level_select.tscn"
 const TEACHER: String = "Казаков Сергей Геннадьевич"
 var catalog: GDScript
@@ -22,7 +22,7 @@ func _initialize() -> void:
 
 
 func run() -> void:
-	var user_dir: RefCounted = USER_DIR.new(self)
+	var user_dir: RefCounted = USER_DIR_SCRIPT.new(self)
 	catalog = load("res://core/levels.gd")
 	puzzle = load("res://levels/story/campus_editor_puzzle.gd")
 	exam_type = load("res://levels/story/campus_exam.gd")
@@ -37,6 +37,7 @@ func run() -> void:
 	check(not catalog.is_unlocked(index) and not progress.editor_access, "новое сохранение: глава и редактор закрыты")
 	state.change_level(catalog.CHAPTER_TWO)
 	if not await wait_scene(catalog.CHAPTER_TWO):
+		user_dir.cleanup()
 		quit(1)
 		return
 	var previous: Node = current_scene
@@ -54,6 +55,7 @@ func run() -> void:
 	var transitioned: bool = await wait_scene(catalog.CHAPTER_THREE)
 	key(KEY_D, false)
 	if not transitioned:
+		user_dir.cleanup()
 		quit(1)
 		return
 	chapter = current_scene
@@ -68,6 +70,7 @@ func run() -> void:
 	check(progress.is_level_completed(catalog.CHAPTER_THREE) and not progress.editor_access, "основной сюжет сохраняется без побочного задания")
 	state.go_to_scene(LEVEL_SELECT)
 	if not await wait_scene(LEVEL_SELECT):
+		user_dir.cleanup()
 		quit(1)
 		return
 	var selection: Node = current_scene
@@ -76,6 +79,7 @@ func run() -> void:
 	check(not play.disabled, "карточка третьей главы доступна после загрузки сохранения")
 	await click(play)
 	if not await wait_scene(catalog.CHAPTER_THREE):
+		user_dir.cleanup()
 		quit(1)
 		return
 	chapter = current_scene
@@ -151,11 +155,15 @@ func motion(level: Node, code: Key, down: bool) -> void:
 	if not touch_mode:
 		key(code, down)
 		return
-	var path: String = "RightCorner/JumpButton" if code == KEY_SPACE else \
-			("LeftCorner/LeftButton" if code == KEY_A else "LeftCorner/RightButton")
-	var button: Node2D = level.get_node("TouchControls/" + path)
-	var point: Vector2 = button.get_global_transform_with_canvas() * Vector2(28, 28)
-	tap_point(point, down, 2 if code == KEY_SPACE else 1)
+	var controls: Node = level.get_node("TouchControls")
+	if code == KEY_SPACE:
+		var jump: Node2D = controls.get_node("RightCorner/JumpButton")
+		tap_point(jump.get_global_transform_with_canvas() * Vector2(28, 28), down, 2)
+		return
+	var stick: Control = controls.get_node("LeftCorner")
+	var offset: Vector2 = Vector2(-25 if code == KEY_A else 25, 0)
+	var point: Vector2 = stick.get_global_transform_with_canvas() * (stick.size / 2.0 + offset)
+	tap_point(point, down, 1)
 
 
 func walk(level: Node, target: float, jump: bool = false, until_place: int = -1) -> void:

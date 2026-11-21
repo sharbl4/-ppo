@@ -69,7 +69,7 @@ func _build_tabs() -> void:
 		_add_toggle(screen, "fullscreen", "Полный экран")
 
 	var buttons: VBoxContainer = _add_page("Кнопки", titles)
-	_add_slider(buttons, "touch_scale", "Размер кнопок")
+	_add_slider(buttons, "touch_scale", "Размер управления")
 	_add_slider(buttons, "touch_opacity", "Непрозрачность")
 	_add_toggle(buttons, "left_handed", "Для левши (прыжок слева)")
 	if Settings.can_vibrate():

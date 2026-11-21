@@ -3,6 +3,8 @@
 [ext_resource type="Script" path="res://ui/hud/touch_controls.gd" id="1_touch"]
 [ext_resource type="Script" path="res://ui/hud/touch_button_face.gd" id="2_face"]
 
+[ext_resource type="Script" path="res://ui/hud/touch_stick.gd" id="3_stick"]
+
 [sub_resource type="Gradient" id="Gradient_normal"]
 offsets = PackedFloat32Array(0, 0.9, 1)
 colors = PackedColorArray(1, 1, 1, 0.35, 1, 1, 1, 0.35, 1, 1, 1, 0)
@@ -27,9 +29,6 @@ fill = 1
 fill_from = Vector2(0.5, 0.5)
 fill_to = Vector2(1, 0.5)
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_button"]
-radius = 28.0
-
 [sub_resource type="CircleShape2D" id="CircleShape2D_jump"]
 radius = 40.0
 
@@ -43,32 +42,12 @@ anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 16.0
-offset_top = -72.0
-offset_right = 140.0
+offset_top = -100.0
+offset_right = 100.0
 offset_bottom = -16.0
 grow_vertical = 0
 mouse_filter = 2
-
-[node name="LeftButton" type="TouchScreenButton" parent="LeftCorner"]
-texture_normal = SubResource("GradientTexture2D_normal")
-texture_pressed = SubResource("GradientTexture2D_pressed")
-shape = SubResource("CircleShape2D_button")
-passby_press = true
-action = "move_left"
-
-[node name="Face" type="Node2D" parent="LeftCorner/LeftButton"]
-script = ExtResource("2_face")
-
-[node name="RightButton" type="TouchScreenButton" parent="LeftCorner"]
-position = Vector2(68, 0)
-texture_normal = SubResource("GradientTexture2D_normal")
-texture_pressed = SubResource("GradientTexture2D_pressed")
-shape = SubResource("CircleShape2D_button")
-passby_press = true
-action = "move_right"
-
-[node name="Face" type="Node2D" parent="LeftCorner/RightButton"]
-script = ExtResource("2_face")
+script = ExtResource("3_stick")
 
 [node name="RightCorner" type="Control" parent="."]
 layout_mode = 3
@@ -89,7 +68,6 @@ mouse_filter = 2
 texture_normal = SubResource("GradientTexture2D_normal")
 texture_pressed = SubResource("GradientTexture2D_pressed")
 shape = SubResource("CircleShape2D_jump")
-passby_press = true
 action = "jump"
 
 [node name="Face" type="Node2D" parent="RightCorner/JumpButton"]

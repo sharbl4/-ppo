@@ -1,6 +1,7 @@
 extends "res://levels/template/level.gd"
 
 const ART = preload("res://levels/story/campus_interior.gd")
+const SIDE_ROUTE = preload("res://levels/story/story_side_route.gd")
 const EXAM = preload("res://levels/story/campus_exam.gd")
 const PUZZLE = preload("res://levels/story/campus_editor_puzzle.gd")
 const ROUTE = preload("res://levels/story/neftyaniki_route.gd")
@@ -50,6 +51,7 @@ var _busy: bool = false
 var _switching: bool = false
 var _foot: Vector2
 var _geometry: Node2D
+var _side_tokens: Dictionary[SIDE_ROUTE.Style, bool] = {}
 var _panels: Array[AnimatableBody2D] = []
 var _background: ART
 var _foreground: ART
@@ -239,6 +241,11 @@ func _build_geometry(width: int) -> void:
 		_solid(Rect2(0, FLOOR, width, 150))
 	if place == Place.EXAM_ROOM:
 		_refresh_panels()
+	elif place == Place.LAB:
+		var trail: SIDE_ROUTE = SIDE_ROUTE.new()
+		trail.style = SIDE_ROUTE.Style.LAB
+		trail.collected = _side_tokens
+		_geometry.add_child(trail)
 
 
 func _solid(rect: Rect2) -> void:

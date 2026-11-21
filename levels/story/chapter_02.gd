@@ -1,5 +1,7 @@
 extends "res://levels/template/level.gd"
 
+const SIDE_ROUTE = preload("res://levels/story/story_side_route.gd")
+
 const ART = preload("res://levels/story/neftyaniki_view.gd")
 const TALK = preload("res://levels/story/chapter_dialogue.gd")
 const AUDIO = preload("res://levels/story/chapter_audio.gd")
@@ -82,6 +84,7 @@ var complete: bool = false
 var door_open: float = 0.0
 
 var _solids: Node2D
+var _side_tokens: Dictionary[SIDE_ROUTE.Style, bool] = {}
 var _hazards: HAZARDS
 var _view: Node2D
 var _layer: CanvasLayer
@@ -231,6 +234,11 @@ func _set_place(next: Place, spawn: float, carry_walk: bool = false) -> void:
 		_solid(Rect2(start, FLOOR, width - start, 160))
 	if place == Place.MIRA_FLIGHT:
 		_solid(HAZARDS.LAUNCH)
+	if place in [Place.SIBADI, Place.FOOD]:
+		var trail: SIDE_ROUTE = SIDE_ROUTE.new()
+		trail.style = SIDE_ROUTE.Style.PLANTERS if place == Place.SIBADI else SIDE_ROUTE.Style.DELIVERY
+		trail.collected = _side_tokens
+		_solids.add_child(trail)
 	_solid(Rect2(-32, -100, 32, 540))
 	_solid(Rect2(width, -100, 32, 540))
 	camera.frame_world(Rect2i(0, -30, int(width), 405))

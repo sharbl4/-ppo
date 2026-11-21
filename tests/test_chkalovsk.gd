@@ -4,6 +4,7 @@ const ONE: String = "res://levels/story/chapter_01.tscn"
 const TWO: String = "res://levels/story/chapter_02.tscn"
 const SAVE_KEY: String = "chkalovsk_checkpoint"
 const SELECT: String = "res://ui/menus/level_select.tscn"
+const COURSE_DRIVER: GDScript = preload("res://tests/support/chkalovsk_course_driver.gd")
 const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
 
 var failures: int
@@ -45,7 +46,9 @@ func start_ignores_old_stop() -> void:
 	legacy.store_string(JSON.stringify({"version": 3, SAVE_KEY: {"place": stop, "keys": true, "token": true}}))
 	legacy.close()
 	store.reload()
-	state.go_to_scene(SELECT)
+	state.go_to_scene("res://ui/menus/main_menu.tscn")
+	await wait_for_scene("res://ui/menus/main_menu.tscn")
+	await click_at(current_scene.get_node("%PlayButton"))
 	await wait_for_scene(SELECT)
 	var play: Button = current_scene.get_node("%PlayButton")
 	check(play.text == "Играть", "в выборе главы осталась кнопка «Играть»")
@@ -145,6 +148,13 @@ func use_at(x: float, jumps: Array[float] = []) -> void:
 	await action(&"Interact", KEY_E)
 	await finish_dialogues()
 	await frames(15)
+	if level.place == level.Place.PASSAGE:
+		var args: PackedStringArray = OS.get_cmdline_user_args()
+		check(await COURSE_DRIVER.cross(self, level, args[0] if not args.is_empty() else ""),
+			"платформенный переход пройден с обычным управлением")
+		await action(&"Interact", KEY_E)
+		await finish_dialogues()
+		await frames(15)
 
 
 func pause_during_dialogue() -> void:
@@ -244,12 +254,12 @@ func chapter(with_keys: bool, extra_checks: bool) -> void:
 			await finish_dialogues()
 		await shot("04_letov")
 		await walk_to(1330)
-		check(state.level_tokens == 3, "у стены Летова можно собрать три жетона")
+		check(state.level_tokens - level.course_tokens == 3, "у стены Летова можно собрать три жетона")
 		await use_at(1450)
 		check(level.place == level.Place.KOSMOS and absf(hero.position.x - level.WALL_ENTRANCE) < 34,
 			"дальний выход со стены возвращает к указателю на проспекте")
 		await use_at(level.WALL_ENTRANCE)
-		check(level._pickups.get_child_count() == 0 and state.level_tokens == 3,
+		check(level._pickups.get_child_count() == 0 and state.level_tokens - level.course_tokens == 3,
 			"при повторном входе жетоны у стены не появляются снова")
 		await use_at(76)
 		check(level.place == level.Place.KOSMOS, "ближний выход со стены тоже ведёт на проспект")
@@ -261,7 +271,7 @@ func chapter(with_keys: bool, extra_checks: bool) -> void:
 		await use_at(388)
 		check(level.syringes_seen, "осмотр шприцев в отдельном тупике")
 		await walk_to(583)
-		check(state.level_tokens == 6, "ещё три жетона можно собрать в гаражном тупике")
+		check(state.level_tokens - level.course_tokens == 6, "ещё три жетона можно собрать в гаражном тупике")
 		await use_at(78)
 		check(level.place == level.Place.GARAGES, "из тупика можно вернуться к гаражам")
 	await use_at(284)
@@ -282,8 +292,8 @@ func chapter(with_keys: bool, extra_checks: bool) -> void:
 	if extra_checks:
 		var wallet: int = root.get_node("Progress").wallet_tokens
 		var token_chip: Control = level.get_node("HUD").get_node("%Tokens")
-		check(token_chip.target == wallet + 7, "HUD складывает кошелёк и жетоны текущего уровня")
-		check(level.place == level.Place.CAFE and level.keys_taken and state.level_tokens == 7
+		check(token_chip.target == wallet + 7 + level.course_tokens, "HUD складывает кошелёк и жетоны текущего уровня")
+		check(level.place == level.Place.CAFE and level.keys_taken and state.level_tokens - level.course_tokens == 7
 			and not store.data.has(SAVE_KEY), "жетоны и ключи хранятся в текущем прохождении")
 	await use_at(570)
 	await use_at(223)
@@ -351,3 +361,9 @@ func chapter(with_keys: bool, extra_checks: bool) -> void:
 	Input.action_release(&"move_right")
 	check(arrived.position.x > start + 20, "в «Двойнике» управление возвращается")
 	check(store.get_dictionary(SAVE_KEY).is_empty(), "после финала чекпоинт главы снят")
+	var progress: Node = root.get_node("Progress")
+	check(progress.is_level_completed(ONE), "финиш первой главы сохраняет её завершение")
+	store.save()
+	progress._completed_levels.clear()
+	store.reload()
+	check(progress.is_level_completed(ONE), "завершение первой главы восстановлено с диска")

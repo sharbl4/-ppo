@@ -36,7 +36,7 @@ func run() -> void:
 	current_scene = screen
 	await process_frame
 	test_layout(session)
-	test_properties(session)
+	await test_properties(session)
 	test_copy_paste(session)
 	screen.queue_free()
 	await process_frame
@@ -76,8 +76,8 @@ func test_properties(session: RefCounted) -> void:
 
 func test_copy_paste(session: RefCounted) -> void:
 	print("Кнопки копирования на сенсорном экране")
-	var copy: GameButton = _toolbar_button("Копировать")
-	var paste: GameButton = _toolbar_button("Вставить")
+	var copy: Button = _toolbar_button("Копировать")
+	var paste: Button = _toolbar_button("Вставить")
 	check(not copy.disabled and paste.disabled, "копировать можно после выбора, вставлять — после копии")
 	copy.pressed.emit()
 	check(not paste.disabled, "кнопка вставки стала доступна")
@@ -85,8 +85,8 @@ func test_copy_paste(session: RefCounted) -> void:
 	check(session.data.objects_of("token").size() == 2, "касанием вставлен второй объект")
 
 
-func _toolbar_button(text: String) -> GameButton:
+func _toolbar_button(text: String) -> Button:
 	for child: Node in screen.get_node("%Toolbar").get_children():
-		if child is GameButton and (child as GameButton).text == text:
+		if child is Button and (child as Button).text == text:
 			return child
 	return null
