@@ -20,6 +20,8 @@ const CHAPTER_ONE: String = "res://levels/story/chapter_01.tscn"
 const CHAPTER_TWO: String = "res://levels/story/chapter_02.tscn"
 const CHAPTER_THREE: String = "res://levels/story/chapter_03.tscn"
 const CHAPTER_FOUR: String = "res://levels/story/chapter_04.tscn"
+const CHAPTER_FIVE: String = "res://levels/story/chapter_05.tscn"
+const CHAPTER_SIX: String = "res://levels/story/chapter_06.tscn"
 
 const LIST: Array[Dictionary] = [
 	{"path": CHAPTER_ONE, "title": "Преступление и наказание",
@@ -28,6 +30,12 @@ const LIST: Array[Dictionary] = [
 			"district": "Автобус № 73", "kind": "story", "chapter": 2, "next": CHAPTER_THREE, "requires": CHAPTER_ONE},
 	{"path": CHAPTER_THREE, "title": "Бедные люди",
 			"district": "ОмГТУ · главный корпус", "kind": "story", "chapter": 3, "next": CHAPTER_FOUR, "requires": CHAPTER_TWO},
+	{"path": CHAPTER_FOUR, "title": "Белые ночи",
+			"district": "Любинский проспект · Тарские ворота", "kind": "story", "chapter": 4, "next": CHAPTER_FIVE, "requires": CHAPTER_THREE},
+	{"path": CHAPTER_FIVE, "title": "Бесы",
+			"district": "Омск-Пассажирский · Ленинградский мост · G-Drive Арена", "kind": "story", "chapter": 5, "next": CHAPTER_SIX, "requires": CHAPTER_FOUR},
+	{"path": CHAPTER_SIX, "title": "Игрок",
+			"district": "G-Drive Арена · Иртыш · Библиотека имени Пушкина", "kind": "story", "chapter": 6, "next": "res://levels/story/chapter_07.tscn", "requires": CHAPTER_FIVE},
 	{"path": "res://levels/main/level_01_central.tscn", "title": "Центральный округ",
 			"district": "От площади Бухгольца до Зелёного острова", "district_id": "central", "kind": "main"},
 	{"path": "res://levels/main/level_03_kirov.tscn", "title": "Левый берег",
