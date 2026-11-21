@@ -123,7 +123,10 @@ const FOCUS_GAP: int = 3
 ## 6–6.7" — 44 px ≈ 7–8 мм: близко к рекомендациям Apple (44 pt) и Material (48 dp ≈ 9 мм)
 const TOUCH_MIN: int = 44
 const TOUCH_MARGIN: int = 16
-const TOUCH_HEIGHT: int = 56
+const TOUCH_HEIGHT: int = 84
+const TOUCH_JUMP_SIZE: int = 56
+const TOUCH_STICK_TRAVEL: float = 23.0
+const TOUCH_STICK_DEAD_ZONE: float = 4.0
 const TOUCH_BACKDROP_EXTRA: int = 4
 ## Высота обычной кнопки и большой (главные действия)
 const BUTTON_HEIGHT: int = 44

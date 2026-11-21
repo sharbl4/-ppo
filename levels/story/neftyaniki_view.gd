@@ -90,11 +90,14 @@ func _draw() -> void:
 	if _background_only:
 		_draw_static_background(stage, width)
 		return
+	var sky_time: float = ambient_time(chapter.clock)
 	if _uses_static_background(stage):
 		if _background_viewport != null and _background_stage == stage:
 			draw_texture_rect(_background_viewport.get_texture(), Rect2(_background_bounds), false)
 		else:
 			_draw_static_background(stage, width)
+		if not indoors:
+			_winter_clouds(width, sky_time, 3.0)
 		match stage:
 			chapter.Place.TERMINAL: _terminal_motion(width)
 			chapter.Place.CAMPUS: _campus_motion(width)
@@ -102,7 +105,7 @@ func _draw() -> void:
 	elif stage == chapter.Place.BUS:
 		_saloon()
 	else:
-		_street(width)
+		_street(width, sky_time)
 		match stage:
 			chapter.Place.REFINERY: _refinery_stop()
 			chapter.Place.NEFTE: _nefte()
@@ -119,8 +122,8 @@ func _draw() -> void:
 			chapter.Place.FOOD: _food()
 			chapter.Place.MED: _medical()
 	if stage != chapter.Place.BUS and not indoors:
-		_sky_flock(width, chapter.clock, stage, chapter.camera.get_screen_center_position().x)
-		_snow_haze(width, chapter.clock)
+		_sky_flock(width, sky_time, stage, chapter.camera.get_screen_center_position().x)
+		_snow_haze(width, sky_time)
 	if not chapter.shot.is_empty():
 		var snowball: Vector2 = chapter.snowball_position()
 		draw_circle(snowball, 5, SHADE)
@@ -141,10 +144,10 @@ func _draw_static_background(stage: int, width: int) -> void:
 			_main_interior(width, floor_no)
 
 
-func _street(w: int) -> void:
+func _street(w: int, sky_time: float = 0.0) -> void:
 	var facade_side: bool = _on_facade_side()
 	backdrop(Color("9cb4c5"))
-	_winter_clouds(w)
+	_winter_clouds(w, sky_time)
 	band(138, 238, Color("b6c8d2"))
 	band(235, 256, SNOW)
 	if facade_side:
@@ -304,6 +307,10 @@ func _hero_pose(at: Vector2, facing: float, tint: Color, sit: bool = false) -> v
 
 func _factory(x: float, base: float) -> void:
 	sprite(FACADES.ONPZ, x, base)
+	var time: float = ambient_time(chapter.clock)
+	var top: float = base - FACADES.ONPZ.get_height()
+	draw_stack_smoke(self, Vector2(x + 106, top + 29), time, 1.19)
+	draw_stack_smoke(self, Vector2(x + 396, top + 57), time, 1.42)
 
 
 func _refinery_stop() -> void:

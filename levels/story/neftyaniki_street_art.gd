@@ -93,36 +93,11 @@ func _island(x: float, y: float, w: float) -> void:
 		box(x + i, y - 6 + i % 5, 7, 1, ICE)
 
 
-func _snow_haze(w: float, t: float) -> void:
-	for i: int in 27:
+func _snow_haze(w: float, t: float, count: int = 27) -> void:
+	for i: int in count:
 		var x: float = fposmod(i * 47.3 - t * (4.2 + i % 4), w)
 		var y: float = fposmod(i * 29.0 + t * (9.0 + i % 7), 277.0)
 		box(roundf(x), roundf(y), 1 + i % 2, 1, Color(0.96, 0.97, 0.99, 0.41))
-
-
-func _winter_clouds(w: int) -> void:
-	var tint := Color(0.86, 0.91, 0.94, 0.23)
-	for x: int in range(-66, w, 336):
-		var y: float = 49 + posmod(x * 7, 43)
-		polygon([Vector2(x, y + 7), Vector2(x + 55, y + 5), Vector2(x + 77, y),
-			Vector2(x + 130, y + 1), Vector2(x + 149, y + 5), Vector2(x + 193, y + 6),
-			Vector2(x + 172, y + 9), Vector2(x + 45, y + 10)], tint)
-
-
-func _sky_flock(w: int, t: float, seed: int, camera_x: float) -> void:
-	var span: float = w + 220.0
-	var sway: float = sin(t * 0.95 + seed)
-	var start: float = fposmod(t * 27.0 + seed * 97.0, span)
-	var base: float = 69.0 + (seed % 3) * 9 + sway * 4.0
-	var shade := Color(0.22, 0.31, 0.35, 0.72)
-	for i: int in 4:
-		var x: float = fposmod(start - i * 11.0, span) - 105.0
-		if absf(x - camera_x) > 800.0:
-			continue
-		var wing: float = roundf(sin(t * 9.0 - i * 1.4) * 2.0)
-		var y: float = base + [0.0, 4.0, -2.0, 7.0][i]
-		var p := Vector2(roundf(x), roundf(y))
-		line([p + Vector2(-4, -wing), p, p + Vector2(3, -wing)], shade)
 
 
 func _street_steam(x: float, base: float, t: float, strength: float = 1.0) -> void:

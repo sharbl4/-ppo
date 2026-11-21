@@ -147,7 +147,7 @@ func _show_create_sheet() -> void:
 		location.theme_type_variation = &"LabelBold"
 		sheet.body.add_child(location)
 	else:
-		var location: OptionButton = OptionButton.new()
+		var location: OptionButton = load("res://ui/components/sound_option_button.gd").new()
 		for district: String in _districts:
 			location.add_item(_district_name(district))
 		location.select(0)

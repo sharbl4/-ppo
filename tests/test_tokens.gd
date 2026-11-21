@@ -68,8 +68,8 @@ func over(color: Color, background: Color) -> Color:
 func test_contrast() -> void:
 	print("Контраст текста")
 	var pairs: Array = [
-		["ink на primary (кнопка)", t.INK, t.PRIMARY, AA],
-		["ink на primary под пальцем", t.INK, t.PRIMARY_PRESSED, AA],
+		["белый на primary (кнопка)", t.WHITE, t.PRIMARY, AA],
+		["белый на primary под пальцем", t.WHITE, t.PRIMARY_PRESSED, AA],
 		["ink на primary_light (панель)", t.INK, t.PRIMARY_LIGHT, AA],
 		["ink на белом", t.INK, t.SURFACE, AA],
 		["ink на surface_alt", t.INK, t.SURFACE_ALT, AA],
@@ -92,9 +92,6 @@ func test_contrast() -> void:
 	for pair: Array in pairs:
 		var ratio: float = contrast(pair[1], pair[2])
 		check(ratio >= pair[3], "%s: %.2f (нужно %.1f)" % [pair[0], ratio, pair[3]])
-	# Белого текста на зелёном нет: он не проходит даже 3:1
-	check(contrast(t.WHITE, t.PRIMARY) < AA_LARGE, "белый на primary не годится (%.2f) — не используем"
-			% contrast(t.WHITE, t.PRIMARY))
 
 
 func test_scales() -> void:
@@ -139,7 +136,7 @@ func test_theme() -> void:
 	check(theme != null, "тема загружается")
 	check(theme.get_color(&"font_color", &"Label").is_equal_approx(t.INK), "текст — ink")
 	check(theme.get_stylebox(&"normal", &"Button").bg_color.is_equal_approx(t.PRIMARY), "кнопка — primary")
-	check(theme.get_color(&"font_color", &"Button").is_equal_approx(t.INK), "текст кнопки — ink")
+	check(theme.get_color(&"font_color", &"Button").is_equal_approx(t.WHITE), "текст основной кнопки — белый")
 	check(theme.get_stylebox(&"normal", &"Button").border_width_bottom == t.OUTLINE + t.BUTTON_DEPTH,
 			"у кнопки «тень» снизу")
 	for type: StringName in [&"ButtonSecondary", &"ButtonGhost", &"ButtonDanger", &"LabelTitle",

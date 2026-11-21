@@ -201,11 +201,10 @@ func test_touch_and_hud() -> void:
 	check(fps_counter.visible == OS.is_debug_build(), "счётчик FPS виден только в debug-сборке")
 	check(fps_counter.get_parent() == current_scene.get_node("HUD"),
 			"счётчик FPS не занимает строку в колонке бонусов")
-	var arrows: Control = touch.get_node("LeftCorner")
+	var stick: Control = touch.get_node("LeftCorner")
 	var jump: Control = touch.get_node("RightCorner")
 	var jump_button: Node2D = jump.get_node("JumpButton")
-	var left_button: Node2D = arrows.get_node("LeftButton")
-	check(jump_button.global_position.x > left_button.global_position.x, "обычно прыжок справа")
+	check(jump_button.global_position.x > stick.get_global_rect().get_center().x, "обычно прыжок справа")
 	var size_before: Vector2 = jump_button.get_global_transform().get_scale()
 
 	settings.set_value("touch_scale", 1.4)
@@ -213,7 +212,7 @@ func test_touch_and_hud() -> void:
 	await frames(1)
 	var size_after: Vector2 = jump_button.get_global_transform().get_scale()
 	check(is_equal_approx(size_after.x / size_before.x, 1.4), "кнопки крупнее в 1.4 раза (и зона касания)")
-	check(is_equal_approx(arrows.modulate.a, 0.5) and is_equal_approx(jump.modulate.a, 0.5),
+	check(is_equal_approx(stick.modulate.a, 0.5) and is_equal_approx(jump.modulate.a, 0.5),
 			"непрозрачность 50%")
 	var viewport_size: Vector2 = touch.get_viewport().get_visible_rect().size
 	var jump_rect: Rect2 = jump.get_global_rect()
@@ -222,14 +221,15 @@ func test_touch_and_hud() -> void:
 
 	settings.set_value("left_handed", true)
 	await frames(1)
-	check(jump_button.global_position.x < left_button.global_position.x, "для левши прыжок слева")
+	check(jump_button.global_position.x < stick.get_global_rect().get_center().x, "для левши прыжок слева")
 	check(jump.get_global_rect().position.x >= -0.5
-			and arrows.get_global_rect().end.x <= viewport_size.x + 0.5, "для левши кнопки на экране")
+			and stick.get_global_rect().end.x <= viewport_size.x + 0.5, "для левши управление на экране")
+	await test_touch_stick(touch, stick, jump_button)
 	settings.set_value("left_handed", false)
 	settings.set_value("touch_scale", 1.0)
 	settings.set_value("touch_opacity", 1.0)
 	await frames(1)
-	check(jump_button.global_position.x > left_button.global_position.x, "снова прыжок справа")
+	check(jump_button.global_position.x > stick.get_global_rect().get_center().x, "снова прыжок справа")
 
 	var level_time: Control = current_scene.get_node("HUD/LevelTime")
 	check(level_time.visible, "таймер в HUD виден")
@@ -240,6 +240,60 @@ func test_touch_and_hud() -> void:
 	check(game_state.level_time > time_before, "спрятанный таймер идёт дальше (рекорды считаются)")
 	settings.set_value("show_timer", true)
 	check(level_time.visible, "таймер снова виден")
+
+
+func test_touch_stick(touch: CanvasLayer, stick: Control, jump_button: Node2D) -> void:
+	var transform: Transform2D = stick.get_global_transform_with_canvas()
+	var center: Vector2 = stick.size / 2.0
+	var finger: InputEventScreenTouch = InputEventScreenTouch.new()
+	finger.index = 3
+	finger.position = transform * center
+	finger.pressed = true
+	root.push_input(finger, true)
+	check(is_zero_approx(Input.get_axis("move_left", "move_right")), "в центре стика есть мёртвая зона")
+
+	var drag: InputEventScreenDrag = InputEventScreenDrag.new()
+	drag.index = finger.index
+	drag.position = transform * (center + Vector2(12, 0))
+	root.push_input(drag, true)
+	var amount: float = Input.get_axis("move_left", "move_right")
+	check(amount > 0.0 and amount < 1.0, "неполное отклонение даёт плавное движение")
+
+	var jump: InputEventScreenTouch = InputEventScreenTouch.new()
+	jump.index = 4
+	jump.position = jump_button.get_global_transform_with_canvas() * Vector2(28, 28)
+	jump.pressed = true
+	root.push_input(jump, true)
+	await frames(1)
+	check(Input.is_action_pressed("jump") and Input.is_action_pressed("move_right"),
+			"второй палец прыгает при зажатом стике")
+
+	drag.position = transform * (center - Vector2(70, 0))
+	root.push_input(drag, true)
+	check(is_equal_approx(Input.get_axis("move_left", "move_right"), -1.0),
+			"палец за пределами круга сохраняет управление и меняет направление")
+	finger.pressed = false
+	finger.position = drag.position
+	root.push_input(finger, true)
+	check(is_zero_approx(Input.get_axis("move_left", "move_right")) and Input.is_action_pressed("jump"),
+			"отпускание стика не отпускает прыжок")
+	jump.pressed = false
+	root.push_input(jump, true)
+	check(not Input.is_action_pressed("jump"), "прыжок отпускается своим пальцем")
+
+	finger.pressed = true
+	finger.position = transform * (center + Vector2(25, 0))
+	root.push_input(finger, true)
+	touch.hide()
+	check(is_zero_approx(Input.get_axis("move_left", "move_right")),
+			"скрытие управления освобождает стик")
+	touch.show()
+	root.push_input(finger, true)
+	check(Input.is_action_pressed("move_right"), "после показа стик снова принимает касания")
+	paused = true
+	check(is_zero_approx(Input.get_axis("move_left", "move_right")),
+			"на паузе стик сбрасывает движение")
+	paused = false
 
 
 func test_reduce_flashes() -> void:

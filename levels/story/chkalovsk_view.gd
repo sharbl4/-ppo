@@ -46,13 +46,15 @@ func _draw() -> void:
 	if stage == chapter.Place.CAFE:
 		_coffee()
 		return
-	_winter(w, stage)
+	var sky_time: float = ambient_time(t)
+	_winter(w, stage, sky_time)
+	_sky_flock(w, sky_time, stage, chapter.camera.get_screen_center_position().x, 79.0)
 	match stage:
 		chapter.Place.COURT: _court(t)
 		chapter.Place.KOSMOS: _kosmos()
 		chapter.Place.GARAGES: _garages(t)
-		chapter.Place.PRIVATE: _private(t)
-		chapter.Place.VALYA: _valya(t)
+		chapter.Place.PRIVATE: _private(t, sky_time)
+		chapter.Place.VALYA: _valya(t, sky_time)
 		chapter.Place.STOP: _bus_stop()
 		chapter.Place.LETOV: _letov(w)
 		chapter.Place.DEAD_END: _dead_end()
@@ -123,8 +125,60 @@ func sprite(asset: Texture2D, x: float, bottom_y: float, factor: float = 1) -> v
 	draw_texture_rect(asset, Rect2(Vector2(x, bottom_y - dimensions.y), dimensions), false)
 
 
-func _winter(w: int, stage: int) -> void:
+## Общая фаза фоновых эффектов. При уменьшении движения остаётся неподвижный кадр.
+static func ambient_time(time: float) -> float:
+	return 0.0 if UiMotion.reduced() else time
+
+
+func _winter_clouds(w: int, time: float, height: float = 47.0) -> void:
+	var tint: Color = Color(0.88, 0.93, 0.97, 0.28)
+	const SPACING: int = 315
+	var count: int = ceili((w + 360.0) / SPACING)
+	var span: float = float(count * SPACING)
+	for index: int in count:
+		var x: float = roundf(fposmod(index * SPACING + time * 6.5, span)) - 200.0
+		var y: float = height + (index * 37) % 31
+		polygon([Vector2(x,y+7), Vector2(x+30,y+5), Vector2(x+61,y+5),
+			Vector2(x+79,y), Vector2(x+128,y+1), Vector2(x+155,y+6),
+			Vector2(x+198,y+8), Vector2(x+147,y+11), Vector2(x+37,y+11)], tint)
+		box(x+39, y+16, 63 + (index % 3) * 19, 2, Color(0.88, 0.93, 0.97, 0.15))
+
+
+func _sky_flock(w: int, time: float, seed: int, camera_x: float, height: float = 61.0) -> void:
+	var span: float = w + 290.0
+	var start: float = time * 30.0 + (seed % 5) * 54.0 + 203.0
+	var base: float = height + (seed % 3) * 9 + sin(time * 0.95 + seed) * 5.0
+	var shade: Color = Color(0.22, 0.31, 0.35, 0.58)
+	for index: int in 4:
+		var x: float = fposmod(start - index * 13.0, span) - 125.0
+		if absf(x - camera_x) > 800.0:
+			continue
+		var wing: float = roundf(sin(time * 9.0 - index * 1.4) * 2.0)
+		var p: Vector2 = Vector2(roundf(x), roundf(base + [0.0, 5.0, -2.0, 9.0][index]))
+		line([p + Vector2(-4, -wing), p, p + Vector2(3, -wing)], shade)
+
+
+## Шлейф поднимается от устья трубы, расширяется и постепенно рассеивается.
+static func draw_stack_smoke(target: CanvasItem, mouth: Vector2, time: float, size: float = 1.0) -> void:
+	for index: int in 6:
+		var age: float = fposmod(time * 0.19 + index / 6.0 + mouth.x * 0.003, 1.0)
+		var drift: float = 12.0 * age + 68.0 * age * age
+		var center: Vector2 = (mouth + Vector2(drift, -48.0 * age) * size).round()
+		var width: float = roundf((7.0 + age * 31.0) * size)
+		var height: float = maxf(3.0, roundf((4.0 + age * 9.0) * size))
+		var alpha: float = sin(age * PI) * (0.42 - age * 0.15)
+		var edge: Vector2 = (center - Vector2(width * 0.5, height)).round()
+		var shoulder: float = maxf(1.0, roundf(width * 0.16))
+		var tint: Color = Color(0.81, 0.87, 0.90, alpha)
+		target.draw_rect(Rect2(edge + Vector2(0, 2), Vector2(width, height - 2)), tint)
+		target.draw_rect(Rect2(edge + Vector2(shoulder, 0), Vector2(width - shoulder * 2.0, 2)), tint)
+		target.draw_rect(Rect2(edge + Vector2(shoulder, height), Vector2(width - shoulder * 3.0, 2)),
+			Color(0.89, 0.93, 0.95, alpha * 0.62))
+
+
+func _winter(w: int, stage: int, sky_time: float) -> void:
 	backdrop(Color("94afc4"))
+	_winter_clouds(w, sky_time)
 	band(142, 222, Color("afc4d1"))
 	band(222, 262, ICE)
 	for i: int in range(24):
@@ -448,8 +502,10 @@ func _house(x: float, y: float, tint: Color) -> void:
 		box(a + 2, y - 38, 20, 2, SNOW)
 
 
-func _private(t: float) -> void:
+func _private(t: float, sky_time: float) -> void:
 	_house(33, 275, Color("888a74"))
+	draw_stack_smoke(self, Vector2(142, 137), sky_time)
+	draw_stack_smoke(self, Vector2(572, 141), sky_time, 0.87)
 	_house(463, 279, Color("91716c"))
 	_house(716, 277, Color("a89981"))
 	_fence(3, 230, 193, true)
@@ -492,9 +548,10 @@ func _ice_gate(x: float, opened: bool) -> void:
 		box(x + 6, 245, 6, 8, PALE)
 
 
-func _valya(t: float) -> void:
+func _valya(t: float, sky_time: float) -> void:
 	_house(89, 283, Color("a18876"))
 	_house(613, 278, Color("8f9b8b"))
+	draw_stack_smoke(self, Vector2(198, 145), sky_time, 1.13)
 	_fence(3, 216, 792, false)
 	_fence(841, 208, 55, true)
 	_tree(280, 255, 111)

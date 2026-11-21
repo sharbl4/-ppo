@@ -13,6 +13,7 @@ const GLASS_DUSK: Color = Color("536a85")
 var dynamic: bool = false
 var cctv: bool = false
 var _record_time: float = 0.0
+var _porch_phase: float = 0.0
 
 
 func _ready() -> void:
@@ -27,6 +28,11 @@ func _process(delta: float) -> void:
 		_record_time = 0.0
 		queue_redraw()
 
+	if not dynamic and chapter.place == chapter.Place.PORCH:
+		var phase: float = ambient_time(chapter.clock)
+		if phase != _porch_phase:
+			_porch_phase = phase
+			queue_redraw()
 
 func _draw() -> void:
 	var width: int = chapter.WIDTHS[chapter.place]
@@ -296,8 +302,11 @@ func _vestibule(width: int) -> void:
 
 func _porch(width: int) -> void:
 	backdrop(Color("394961"))
+	_winter_clouds(width, _porch_phase, 11.0)
+	_sky_flock(width, _porch_phase, 0, chapter.camera.get_screen_center_position().x, 43.0)
 	band(86, 222, Color("645e74"))
 	band(222, 296, Color("545d6b"))
+	_snow_haze(110.0, _porch_phase, 7)
 	box(114, 31, width - 112, 148, Color("bdb3a6"))
 	box(114, 46, width - 112, 12, Color("6a5156"))
 	box(138, 77, width - 136, 79, Color("776065"))

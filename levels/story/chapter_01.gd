@@ -5,6 +5,7 @@ const TALK = preload("res://levels/story/chapter_dialogue.gd")
 const AUDIO = preload("res://levels/story/chapter_audio.gd")
 const ART = preload("res://levels/story/chkalovsk_view.gd")
 const PURSUER = preload("res://levels/story/chkalovsk_pursuer.gd")
+const COURSE: GDScript = preload("res://levels/story/chkalovsk_course.gd")
 const RUSSO: Font = preload("res://assets/fonts/RussoOne-Regular.ttf")
 const CASSETTE_PATH: String = "res://music/Егор Летов Все Идет По Плану.mp3"
 const FLOOR_Y: float = 296.0
@@ -24,7 +25,7 @@ const ALLEY_ENTRANCE: int = 171
 const BRANCH_EXIT: int = 77
 const WALL_FAR_EXIT: int = 1450
 
-enum Place { ROOM, COURT, KOSMOS, GARAGES, CAFE, PRIVATE, VALYA, STOP, BUS, LETOV, DEAD_END }
+enum Place { ROOM, COURT, KOSMOS, GARAGES, CAFE, PRIVATE, VALYA, STOP, BUS, LETOV, DEAD_END, PASSAGE }
 enum Battle { LOGS, AXE, PIES, WON }
 
 const SIDE_TOKENS: Dictionary = {
@@ -33,12 +34,19 @@ const SIDE_TOKENS: Dictionary = {
 }
 const WIDTHS: Dictionary = {Place.ROOM: 640, Place.COURT: 1010, Place.KOSMOS: 920,
 	Place.GARAGES: 1320, Place.CAFE: 640, Place.PRIVATE: 1000, Place.VALYA: 900,
-	Place.STOP: 900, Place.BUS: 640, Place.LETOV: 1512, Place.DEAD_END: 640}
+	Place.STOP: 900, Place.BUS: 640, Place.LETOV: 1512, Place.DEAD_END: 640, Place.PASSAGE: COURSE.WIDTH}
 const LABELS: Dictionary = {Place.ROOM: "Белые ночи", Place.COURT: "Улица Петра Осминина",
 	Place.KOSMOS: "Космический проспект", Place.GARAGES: "Гаражные ряды",
 	Place.CAFE: "В любое время", Place.PRIVATE: "За синим забором", Place.VALYA: "Двор бабы Вали",
 	Place.STOP: STOP_NAME, Place.BUS: "Автобус № 73",
-	Place.LETOV: "1-я Индустриальная · стена Летова", Place.DEAD_END: "Гаражный тупик"}
+	Place.LETOV: "1-я Индустриальная · стена Летова", Place.DEAD_END: "Гаражный тупик", Place.PASSAGE: "Проходные дворы"}
+
+const COURSE_DESTINATIONS: Array[int] = [Place.KOSMOS, Place.GARAGES, Place.PRIVATE, Place.VALYA, Place.STOP]
+const COURSE_ARRIVALS: Array[float] = [87.0, 95.0, 86.0, 97.0, 88.0]
+var course_id: int = 0
+var course_tokens: int = 0
+var _course_collected: Dictionary = {}
+var _course: Node2D
 
 var place: Place = Place.ROOM
 var battle: Battle = Battle.LOGS
@@ -214,6 +222,7 @@ func _button(node_name: String, code: Key, callback: Callable, host: Node) -> Ga
 
 
 func _set_place(next: Place, x: float) -> void:
+	var previous: Place = place
 	place = next
 	_clock = 0
 	_shot.clear()
@@ -221,7 +230,16 @@ func _set_place(next: Place, x: float) -> void:
 		_obstacles.remove_child(child)
 		child.queue_free()
 	var width: float = float(WIDTHS[place])
-	_solid(Rect2(0, FLOOR_Y, width, 180))
+	if place == Place.PASSAGE:
+		_course = COURSE.new()
+		_course.set("route", course_id)
+		_course.set("hero", player)
+		_course.set("collected", _course_collected)
+		_course.connect("checkpoint_reached", _course_checkpoint)
+		_course.connect("token_collected", _course_token)
+		_obstacles.add_child(_course)
+	else:
+		_solid(Rect2(0, FLOOR_Y, width, 180))
 	_solid(Rect2(-24, -240, 24, 700))
 	_solid(Rect2(width, -240, 24, 700))
 	match place:
@@ -243,11 +261,33 @@ func _set_place(next: Place, x: float) -> void:
 	camera.reset_smoothing()
 	_frame_place()
 	_move_to(x)
+	if place == Place.PASSAGE or previous == Place.PASSAGE:
+		GameState.set_checkpoint(player.global_position)
+	if place == Place.PASSAGE and GameState.lives < GameState.MAX_LIVES:
+		GameState.reset_lives()
 	_spawn_side_tokens()
 	player.visible = place != Place.BUS
 	$TouchControls.visible = player.visible
 	_show_location()
 	_art.queue_redraw()
+
+
+## Войти в следующий платформенный переход сюжетного маршрута.
+func _start_course(index: int) -> void:
+	course_id = index
+	_travel(Place.PASSAGE, COURSE.ENTRY)
+
+
+func _course_checkpoint(at: Vector2) -> void:
+	GameState.set_checkpoint(at)
+	if GameState.lives < GameState.MAX_LIVES:
+		GameState.reset_lives()
+	Sfx.play(&"checkpoint")
+	_goal = "Чекпоинт · дальше к выходу →"
+
+
+func _course_token(_id: String) -> void:
+	course_tokens += 1
 
 
 func _frame_place() -> void:
@@ -412,6 +452,8 @@ func _show_location() -> void:
 		_goal_tween.kill()
 	_label.hide()
 	_heading.text = LABELS[place]
+	if place == Place.PASSAGE:
+		_heading.text = COURSE.TITLES[course_id]
 	match place:
 		Place.ROOM: _heading_info.text = "Чкаловский посёлок · утро"
 		Place.COURT: _heading_info.text = "Двор дома № 5 · ул. Петра Осминина"
@@ -449,6 +491,8 @@ func _show_goal() -> void:
 
 
 func _place_goal() -> String:
+	if place == Place.PASSAGE:
+		return COURSE.GOALS[course_id]
 	match place:
 		Place.ROOM: return "Возьми рюкзак"
 		Place.COURT: return "Добраться до Политеха"
@@ -471,6 +515,8 @@ func _offer(options: Array[Dictionary], x: float, radius: float, id: String, lab
 func _nearby() -> Array[Dictionary]:
 	var options: Array[Dictionary] = []
 	match place:
+		Place.PASSAGE:
+			_offer(options, COURSE.EXIT, 44, "course_exit", "Дальше по маршруту")
 		Place.ROOM:
 			_offer(options, 250, 48, "backpack", "Взять рюкзак") if not backpack else null
 			_offer(options, 345, 44, "ticket", "Осмотреть билет")
@@ -551,9 +597,9 @@ func interact() -> void:
 				_travel(Place.COURT, 94)
 			else:
 				_say([["Гена", "Рюкзак на стуле. Без него на пары не пойду."]])
-		"avenue": _travel(Place.KOSMOS, 87)
+		"avenue": _start_course(0)
 		"rocket": _say([["Гена", "Вот кому отсюда точно было куда лететь."]])
-		"garages": _travel(Place.GARAGES, 95)
+		"garages": _start_course(1)
 		"letov": _travel(Place.LETOV, 90)
 		"tupik": _travel(Place.DEAD_END, 95)
 		"back_to_avenue": _travel(Place.KOSMOS, WALL_ENTRANCE + 20)
@@ -580,7 +626,7 @@ func interact() -> void:
 			coffee_token = true
 			GameState.add_tokens(1)
 			Sfx.play(&"token")
-		"private": _travel(Place.PRIVATE, 86)
+		"private": _start_course(2)
 		"snow":
 			_refill()
 			if not _snow_lesson_seen:
@@ -588,14 +634,15 @@ func interact() -> void:
 				_goal = "Попади в ведро и жестянку"
 				_say(TEXT.SNOW)
 		"refill": _refill()
-		"valya": _travel(Place.VALYA, 97)
+		"valya": _start_course(3)
 		"take_log":
 			carrying_log = true
 			_goal = "Отнеси полено к поленнице"
 		"log": _return_log()
 		"pie": _eat_pie()
 		"reward": _reward()
-		"stop": _travel(Place.STOP, 88)
+		"stop": _start_course(4)
+		"course_exit": _travel(COURSE_DESTINATIONS[course_id] as Place, COURSE_ARRIVALS[course_id])
 		"board": _travel(Place.BUS, 293)
 
 

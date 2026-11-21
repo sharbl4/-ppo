@@ -56,6 +56,7 @@ func run() -> void:
 	test_buses()
 	await test_limit_and_pitch()
 	await test_pause_and_buttons()
+	await test_option_button()
 	test_every_button_has_sound()
 	test_volume_save()
 	await test_game_events()
@@ -191,6 +192,28 @@ func test_pause_and_buttons() -> void:
 	await process_frame
 	check(heard == [&"ui_press"] and sfx.ui_player.playing, "кнопка звучит сама, и на паузе тоже (%s)" % [heard])
 	button.queue_free()
+	paused = false
+	stop_all()
+	await process_frame
+
+
+func test_option_button() -> void:
+	var option: OptionButton = load("res://ui/components/sound_option_button.gd").new()
+	option.process_mode = Node.PROCESS_MODE_ALWAYS
+	option.add_item("Центральный")
+	option.add_item("Советский")
+	root.add_child(option)
+	await process_frame
+	paused = true
+	stop_all()
+	heard.clear()
+	option.pressed.emit()
+	check(heard == [&"ui_press"], "список локаций звучит при открытии на паузе")
+	stop_all()
+	heard.clear()
+	option.item_selected.emit(1)
+	check(heard == [&"ui_press"], "выбор локации звучит на паузе")
+	option.queue_free()
 	paused = false
 	stop_all()
 	await process_frame

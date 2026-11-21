@@ -1,11 +1,7 @@
 extends CanvasLayer
 
-## Сенсорные кнопки подстраиваются под настройки: размер (Settings.touch_scale),
-## непрозрачность (touch_opacity) и режим для левши (left_handed): стрелки справа,
-## прыжок слева. Меняются сразу, даже на паузе (сигнал settings_changed).
-## Зона касания TouchScreenButton масштабируется вместе с кнопкой.
+## Размещает стик и прыжок с учётом размера, прозрачности и режима для левши.
 
-## Отступ от края экрана
 const MARGIN: float = UiTokens.TOUCH_MARGIN
 ## Высота угла с кнопками
 const HEIGHT: float = UiTokens.TOUCH_HEIGHT
@@ -13,26 +9,32 @@ const HEIGHT: float = UiTokens.TOUCH_HEIGHT
 const JUMP_HIT_OVERHANG: float = 12.0
 var _story_actions: HFlowContainer
 
-# Стрелки «влево-вправо» и прыжок — каждый в своём углу
-@onready var arrows: Control = $LeftCorner
+# Стик и прыжок — каждый в своём углу
+@onready var stick: TouchStick = $LeftCorner
 @onready var jump: Control = $RightCorner
-# Ширина углов из сцены
-@onready var _arrows_width: float = arrows.offset_right - arrows.offset_left
-@onready var _jump_width: float = jump.offset_right - jump.offset_left
 
 
 func _ready() -> void:
 	Settings.changed.connect(_apply_settings)
-	visibility_changed.connect(_fit_story_actions)
+	visibility_changed.connect(_on_visibility_changed)
 	# Сразу и при повороте или смене окна: углы — с учётом выреза
 	SafeArea.watch(self, _apply_settings)
+
+
+func _on_visibility_changed() -> void:
+	if not visible:
+		stick.reset()
+	_fit_story_actions()
 
 
 func _apply_settings() -> void:
 	var left_handed: bool = Settings.left_handed
 	var insets: Vector4 = SafeArea.viewport_insets(get_viewport())
-	_place(arrows, _arrows_width, not left_handed, insets)
-	_place(jump, _jump_width, left_handed, insets)
+	if not is_equal_approx(stick.anchor_left, float(left_handed)) \
+			or not is_equal_approx(stick.scale.x, Settings.touch_scale):
+		stick.reset()
+	_place(stick, HEIGHT, not left_handed, insets)
+	_place(jump, UiTokens.TOUCH_JUMP_SIZE, left_handed, insets)
 	_fit_story_actions()
 
 
@@ -60,24 +62,23 @@ func _fit_story_actions() -> void:
 		for button: Control in _story_actions.get_children():
 			if button.visible:
 				row_width += button.get_combined_minimum_size().x + separation
-		var arrows_span: float = _arrows_width * Settings.touch_scale
-		var jump_span: float = (_jump_width + JUMP_HIT_OVERHANG) * Settings.touch_scale
-		var left_pad: float = jump_span if Settings.left_handed else arrows_span
-		var right_pad: float = arrows_span if Settings.left_handed else jump_span
+		var stick_span: float = HEIGHT * Settings.touch_scale
+		var jump_span: float = (UiTokens.TOUCH_JUMP_SIZE + JUMP_HIT_OVERHANG) * Settings.touch_scale
+		var left_pad: float = jump_span if Settings.left_handed else stick_span
+		var right_pad: float = stick_span if Settings.left_handed else jump_span
 		var gap: float = 8.0
 		if row_width <= view_width - left - right - left_pad - right_pad - gap * 2.0:
 			left += left_pad + gap
 			right += right_pad + gap
 		else:
-			bottom = insets.w + MARGIN + (HEIGHT + JUMP_HIT_OVERHANG) * Settings.touch_scale + gap
+			bottom = insets.w + MARGIN + HEIGHT * Settings.touch_scale + gap
 	_story_actions.offset_left = left
 	_story_actions.offset_right = -right
 	_story_actions.offset_bottom = -bottom
 	_story_actions.offset_top = -bottom - maxf(44.0, _story_actions.get_combined_minimum_size().y)
 
 
-## Поставить угол с кнопками в нижний левый или правый угол экрана
-func _place(corner: Control, width: float, on_left: bool, insets: Vector4) -> void:
+func _place(corner: Control, side_size: float, on_left: bool, insets: Vector4) -> void:
 	var side: float = 0.0 if on_left else 1.0
 	var edge_inset: float = insets.x if on_left else insets.z
 	corner.anchor_left = side
@@ -86,13 +87,13 @@ func _place(corner: Control, width: float, on_left: bool, insets: Vector4) -> vo
 	corner.anchor_bottom = 1.0
 	if on_left:
 		corner.offset_left = MARGIN + edge_inset
-		corner.offset_right = MARGIN + edge_inset + width
+		corner.offset_right = MARGIN + edge_inset + side_size
 	else:
-		corner.offset_left = -MARGIN - edge_inset - width
+		corner.offset_left = -MARGIN - edge_inset - side_size
 		corner.offset_right = -MARGIN - edge_inset
-	corner.offset_top = -MARGIN - insets.w - HEIGHT
+	corner.offset_top = -MARGIN - insets.w - side_size
 	corner.offset_bottom = -MARGIN - insets.w
 	# Растём от угла экрана, а не от середины
-	corner.pivot_offset = Vector2(0.0 if on_left else width, HEIGHT)
+	corner.pivot_offset = Vector2(0.0 if on_left else side_size, side_size)
 	corner.scale = Vector2.ONE * Settings.touch_scale
 	corner.modulate.a = Settings.touch_opacity

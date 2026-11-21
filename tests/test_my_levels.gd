@@ -72,7 +72,7 @@ func test_list() -> void:
 			"выбранный уровень показан справа")
 	check(screen.get_node("%Actions").get_child_count() == 6,
 			"есть игра, правка, переименование, копия, удаление и обмен кодом")
-	check(not (screen.get_node("%Actions").get_child(0) as GameButton).disabled,
+	check(not (screen.get_node("%Actions").get_child(0) as Button).disabled,
 			"действия доступны для выбранного уровня")
 
 

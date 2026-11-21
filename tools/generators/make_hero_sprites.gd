@@ -8,7 +8,7 @@ extends SceneTree
 ## чтобы появились .import.
 ## Если Антон нарисует кадры сам — просто положить его PNG поверх, генератор не запускать.
 ##
-## Скин — перекраска цветов студента (colors: цвет студента -> свой) плюс, по желанию,
+## Скин — перекраска цветов студента (colors: роль детали -> цвет) плюс, по желанию,
 ## другой головной убор (hat — вместо шапки) и что-то на шее (neck — поверх пуховика).
 ## Кадр 32×32, герой смотрит вправо, ноги на нижней строке (y = 31).
 ## Прямоугольник — [x, y, w, h, цвет]. Рисуются по порядку, следующий поверх.
@@ -20,33 +20,63 @@ const SIZE: int = 32
 const T = preload("res://ui/design/tokens.gd")
 
 # Палитра
-const OUTLINE: Color = T.NIGHT_GRAPHITE
-const POMPOM: Color = T.SNOW_SILVER
-const CAP: Color = T.IRTYSH_BLUE
-const CAP_SHADE: Color = T.BLUE_DARK
-const CAP_RIM: Color = Color("65a0b8")
-const HAIR: Color = T.GRAPHITE_LIGHT
-const SKIN: Color = T.GOLD_LIGHT
-const SKIN_SHADE: Color = T.GOLD_DARK
-const PACK: Color = T.GRAPHITE_LIGHT
-const PACK_POCKET: Color = T.GRAPHITE_DARK
-const JACKET: Color = T.FORTRESS_RED
-const JACKET_LIGHT: Color = Color("d96c6c")
-const JACKET_SHADE: Color = T.RED_DARK
-const JACKET_DARK: Color = T.RED_DARK
-const ZIPPER: Color = T.SNOW_SILVER
+const OUTLINE: StringName = &"outline"
+const POMPOM: StringName = &"pompom"
+const CAP: StringName = &"cap"
+const CAP_SHADE: StringName = &"cap_shade"
+const CAP_RIM: StringName = &"cap_rim"
+const HAIR: StringName = &"hair"
+const SKIN: StringName = &"skin"
+const SKIN_SHADE: StringName = &"skin_shade"
+const PACK: StringName = &"pack"
+const PACK_POCKET: StringName = &"pack_pocket"
+const JACKET: StringName = &"jacket"
+const JACKET_LIGHT: StringName = &"jacket_light"
+const JACKET_SHADE: StringName = &"jacket_shade"
+const JACKET_DARK: StringName = &"jacket_dark"
+const ZIPPER: StringName = &"zipper"
 # Рукава темнее куртки, чтобы рука читалась на её фоне
-const SLEEVE: Color = T.RED_DARK
-const FAR_SLEEVE: Color = Color("5a2026")
-const JEANS_BACK: Color = T.BLUE_DARK
-const JEANS_FRONT: Color = T.IRTYSH_BLUE
-const SHOE_BACK: Color = T.DISABLED
-const SHOE_FRONT: Color = T.SNOW_SILVER
-const SHOE_STRIPE: Color = T.IRTYSH_BLUE
-const SOLE: Color = T.GRAPHITE_LIGHT
-const WHITE: Color = T.SNOW_SILVER
-const SCARF: Color = T.FORTRESS_RED
-const SCARF_STRIPE: Color = T.SNOW_SILVER
+const SLEEVE: StringName = &"sleeve"
+const FAR_SLEEVE: StringName = &"far_sleeve"
+const JEANS_BACK: StringName = &"jeans_back"
+const JEANS_FRONT: StringName = &"jeans_front"
+const SHOE_BACK: StringName = &"shoe_back"
+const SHOE_FRONT: StringName = &"shoe_front"
+const SHOE_STRIPE: StringName = &"shoe_stripe"
+const SOLE: StringName = &"sole"
+const WHITE: StringName = &"white"
+const SCARF: StringName = &"scarf"
+const SCARF_STRIPE: StringName = &"scarf_stripe"
+
+# Базовые цвета деталей могут совпадать: роль остаётся отдельной.
+const PALETTE: Dictionary = {
+	OUTLINE: T.NIGHT_GRAPHITE,
+	POMPOM: T.SNOW_SILVER,
+	CAP: T.IRTYSH_BLUE,
+	CAP_SHADE: T.BLUE_DARK,
+	CAP_RIM: Color("65a0b8"),
+	HAIR: T.GRAPHITE_LIGHT,
+	SKIN: T.GOLD_LIGHT,
+	SKIN_SHADE: T.GOLD_DARK,
+	PACK: T.GRAPHITE_LIGHT,
+	PACK_POCKET: T.GRAPHITE_DARK,
+	JACKET: T.FORTRESS_RED,
+	JACKET_LIGHT: Color("d96c6c"),
+	JACKET_SHADE: T.RED_DARK,
+	JACKET_DARK: T.RED_DARK,
+	ZIPPER: T.SNOW_SILVER,
+	SLEEVE: T.RED_DARK,
+	FAR_SLEEVE: Color("5a2026"),
+	JEANS_BACK: T.BLUE_DARK,
+	JEANS_FRONT: T.IRTYSH_BLUE,
+	SHOE_BACK: T.DISABLED,
+	SHOE_FRONT: T.SNOW_SILVER,
+	SHOE_STRIPE: T.IRTYSH_BLUE,
+	SOLE: T.GRAPHITE_LIGHT,
+	WHITE: T.SNOW_SILVER,
+	SCARF: T.FORTRESS_RED,
+	SCARF_STRIPE: T.SNOW_SILVER,
+}
 
 # Шапка с помпоном (студент) и кепка с козырьком (вместо шапки)
 const BEANIE: Array = [
@@ -78,9 +108,9 @@ const SKINS: Dictionary = {
 	"student": {},
 	# Красный пуховик, графитовая шапка
 	"snegir": {"colors": {
-		JACKET: T.FORTRESS_RED, JACKET_LIGHT: JACKET_LIGHT, JACKET_SHADE: T.RED_DARK,
+		JACKET: T.FORTRESS_RED, JACKET_LIGHT: PALETTE[JACKET_LIGHT], JACKET_SHADE: T.RED_DARK,
 		JACKET_DARK: T.RED_DARK, ZIPPER: T.SNOW_SILVER, SLEEVE: T.RED_DARK,
-		FAR_SLEEVE: FAR_SLEEVE, CAP: T.NIGHT_GRAPHITE, CAP_SHADE: T.GRAPHITE_DARK,
+		FAR_SLEEVE: PALETTE[FAR_SLEEVE], CAP: T.NIGHT_GRAPHITE, CAP_SHADE: T.GRAPHITE_DARK,
 		CAP_RIM: T.GRAPHITE_LIGHT, POMPOM: T.GRAPHITE_LIGHT,
 	}},
 	# Графитовый пуховик, золотая шапка
@@ -312,50 +342,41 @@ func draw_hero(pose: Dictionary) -> Image:
 	draw_rects(img, pose.get("flutter", []), up)
 	draw_leg(img, back_leg, JEANS_BACK, SHOE_BACK, -1, false)
 	draw_leg(img, front_leg, JEANS_FRONT, SHOE_FRONT, 0, true)
-	recolor(img, skin.get("colors", {}))
 	return img
 
 
-## Перекраска скина: цвета студента -> свои (сравниваем как RGBA8)
-func recolor(img: Image, colors: Dictionary) -> void:
-	if colors.is_empty():
-		return
-	var by_code: Dictionary = {}
-	for from: Color in colors:
-		by_code[from.to_rgba32()] = colors[from]
-	for y in SIZE:
-		for x in SIZE:
-			var code: int = img.get_pixel(x, y).to_rgba32()
-			if by_code.has(code):
-				img.set_pixel(x, y, by_code[code])
+## Цвет выбирается по роли до рисования: одинаковые RGB не связывают разные детали.
+func detail_color(role: StringName) -> Color:
+	var colors: Dictionary = skin.get("colors", {})
+	return colors.get(role, PALETTE[role])
 
 
 func draw_rects(img: Image, rects: Array, shift: Vector2i) -> void:
 	for r: Array in rects:
-		img.fill_rect(Rect2i(r[0] + shift.x, r[1] + shift.y, r[2], r[3]), r[4])
+		img.fill_rect(Rect2i(r[0] + shift.x, r[1] + shift.y, r[2], r[3]), detail_color(r[4]))
 
 
 ## Рука: квадраты 3×3 вдоль ломаной, в конце кисть 2×2
-func draw_arm(img: Image, arm: Dictionary, color: Color, shift: Vector2i) -> void:
+func draw_arm(img: Image, arm: Dictionary, color: StringName, shift: Vector2i) -> void:
 	stamp_line(img, arm["points"], Vector2i(3, 3), color, shift)
 	var hand: Vector2i = arm["hand"] + shift
-	img.fill_rect(Rect2i(hand.x, hand.y, 2, 2), SKIN)
+	img.fill_rect(Rect2i(hand.x, hand.y, 2, 2), detail_color(SKIN))
 
 
 ## Нога: полоски 4×1 вдоль ломаной, под последней точкой — кроссовок 6×2 и подошва.
 ## shoe_dx — где пятка относительно щиколотки
-func draw_leg(img: Image, points: Array, color: Color, shoe: Color, shoe_dx: int, stripe: bool) -> void:
+func draw_leg(img: Image, points: Array, color: StringName, shoe: StringName, shoe_dx: int, stripe: bool) -> void:
 	stamp_line(img, points, Vector2i(4, 1), color, Vector2i.ZERO)
 	var ankle: Vector2i = points[points.size() - 1]
 	var x: int = ankle.x + shoe_dx
-	img.fill_rect(Rect2i(x, ankle.y + 1, 6, 2), shoe)
+	img.fill_rect(Rect2i(x, ankle.y + 1, 6, 2), detail_color(shoe))
 	if stripe:
-		img.fill_rect(Rect2i(x + 1, ankle.y + 1, 3, 1), SHOE_STRIPE)
-	img.fill_rect(Rect2i(x, ankle.y + 3, 6, 1), SOLE)
+		img.fill_rect(Rect2i(x + 1, ankle.y + 1, 3, 1), detail_color(SHOE_STRIPE))
+	img.fill_rect(Rect2i(x, ankle.y + 3, 6, 1), detail_color(SOLE))
 
 
 ## Штамп size в каждой точке ломаной, шаг — 1 пиксель
-func stamp_line(img: Image, points: Array, size: Vector2i, color: Color, shift: Vector2i) -> void:
+func stamp_line(img: Image, points: Array, size: Vector2i, color: StringName, shift: Vector2i) -> void:
 	for i in points.size() - 1:
 		var a: Vector2i = points[i]
 		var b: Vector2i = points[i + 1]
@@ -363,9 +384,9 @@ func stamp_line(img: Image, points: Array, size: Vector2i, color: Color, shift: 
 		for s in steps + 1:
 			var t: float = float(s) / maxf(steps, 1)
 			var p: Vector2i = Vector2i(roundi(lerpf(a.x, b.x, t)), roundi(lerpf(a.y, b.y, t))) + shift
-			img.fill_rect(Rect2i(p, size), color)
+			img.fill_rect(Rect2i(p, size), detail_color(color))
 	if points.size() == 1:
-		img.fill_rect(Rect2i(points[0] + shift, size), color)
+		img.fill_rect(Rect2i(points[0] + shift, size), detail_color(color))
 
 
 ## Лист: кадры в ряд слева направо

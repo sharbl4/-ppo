@@ -24,6 +24,7 @@ func run() -> void:
 	saves = root.get_node("SaveStore")
 	await play(2, true)
 	await play(0, false)
+	await menu_round_trip()
 	await ice_trap()
 	await street_trap_hits()
 	await fresh_start_after_completion()
@@ -327,6 +328,27 @@ func open_chapter() -> void:
 			break
 	level = current_scene
 	assert(level.has_method(&"interact"), "Скрипт главы не загрузился")
+
+
+func menu_round_trip() -> void:
+	check(current_scene != null and current_scene.scene_file_path == THREE,
+		"перед повторным входом в пройденную вторую главу открыта третья")
+	saves.save()
+	progress._completed_levels.clear()
+	saves.reload()
+	check(progress.is_level_completed(TWO), "завершение второй главы восстановлено с диска")
+	# После финиша прежняя сцена второй главы освобождена переходом в третью.
+	await open_chapter()
+	var overlay: CanvasLayer = level.get_node("PauseScreen")
+	await click(level.get_node("HUD/PauseButton"))
+	await settle(30)
+	await click(overlay.get_button("MenuButton"))
+	for i: int in 300:
+		await physics_frame
+		if current_scene != null and current_scene.scene_file_path == "res://ui/menus/main_menu.tscn" and not root.get_node("UiRouter").is_busy():
+			break
+	check(current_scene != null and current_scene.scene_file_path == "res://ui/menus/main_menu.tscn",
+		"из повторно открытой второй главы можно выйти в главное меню")
 
 
 func fresh_start_after_completion() -> void:
