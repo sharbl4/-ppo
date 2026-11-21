@@ -63,6 +63,7 @@ const DUST_SCENE: PackedScene = preload("res://objects/effects/dust.tscn")
 ## Длина шага на бегу, пикселей (одно подпрыгивание)
 @export var run_step_length: float = 16.0
 var footstep_pitch: float = 1.0
+var footstep_sound: StringName = &"step"
 ## Наклон вперёд на бегу, градусов (при обычной скорости бега)
 @export var run_tilt_degrees: float = 3.0
 ## Наклон вперёд в полёте, градусов (при обычной скорости бега). 0 — без наклона
@@ -371,7 +372,7 @@ func _animate(delta: float, fall_speed: float) -> void:
 		var step_before: int = floori(_run_phase / PI)
 		_run_phase += absf(velocity.x) * delta / run_step_length * PI
 		if floori(_run_phase / PI) > step_before:
-			Sfx.play(&"step", footstep_pitch)
+			Sfx.play(footstep_sound, footstep_pitch)
 		pose.bob = absf(sin(_run_phase)) * run_bob_height
 	else:
 		pose.play(&"idle")

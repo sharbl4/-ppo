@@ -141,6 +141,11 @@ func tap_point(point: Vector2, down: bool, index: int) -> void:
 
 func click(button: Control) -> void:
 	var point: Vector2 = button.get_global_rect().get_center()
+	if touch_mode:
+		for down: bool in [true, false]:
+			device_touch(point, down)
+			await frames(1)
+		return
 	for down: bool in [true, false]:
 		var event := InputEventMouseButton.new()
 		event.button_index = MOUSE_BUTTON_LEFT
@@ -149,6 +154,15 @@ func click(button: Control) -> void:
 		event.pressed = down
 		root.push_input(event, true)
 		await frames(1)
+
+
+func device_touch(point: Vector2, down: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = 0
+	event.position = root.get_final_transform() * point
+	event.pressed = down
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
 
 
 func motion(level: Node, code: Key, down: bool) -> void:
@@ -199,13 +213,15 @@ func act(expected: String) -> void:
 	await frames(6)
 
 
-func talk() -> void:
+func talk(decline: bool = false) -> void:
 	for line_index: int in 12:
 		await frames(6)
 		if not is_instance_valid(chapter) or chapter._dialogue == null:
 			break
 		if chapter._foreground.cctv and chapter._dialogue._index == 0:
 			await shot("07b-cctv")
+		if decline and chapter._dialogue._dismiss.visible:
+			await shot("02b-editor-dialog")
 		var speaker: String = chapter._dialogue._speaker.text
 		if speaker in [TEACHER, "Антон", "Август"]:
 			var kind: String = {TEACHER: "kazakov", "Антон": "anton", "Август": "august"}[speaker]
@@ -214,7 +230,9 @@ func talk() -> void:
 				"портрет соответствует реплике: " + speaker)
 			if chapter._dialogue._line.text in ["Зачётку сюда. Начнём с производной.", "Пройди до двери.", "Вот. А у меня дома был."]:
 				await shot("cast-" + kind)
-		if touch_mode:
+		if decline and chapter._dialogue._dismiss.visible:
+			await click(chapter._dialogue._dismiss)
+		elif touch_mode:
 			await click(chapter._dialogue._next)
 		else:
 			key(KEY_ENTER, true)
@@ -293,6 +311,16 @@ func lab(do_playtest: bool) -> void:
 	await act("Г‑415Г")
 	await walk(chapter, chapter.LAB_PC)
 	await shot("02-lab")
+	if not do_playtest:
+		await act("монитору")
+		chapter._dialogue.close()
+		await frames(7)
+		check(chapter._dialogue == null and chapter.player.is_physics_processing() and not runtime.campus_active,
+			"досрочное закрытие диалога не блокирует управление")
+		await act("монитору")
+		await talk(true)
+		check(chapter._dialogue == null and not chapter._lab_seen and not runtime.campus_active,
+			"«Не сейчас» оставляет Гену в классе, к диалогу можно вернуться")
 	await act("монитору")
 	await talk()
 	if not await wait_scene(puzzle.EDITOR):
@@ -304,9 +332,9 @@ func lab(do_playtest: bool) -> void:
 	if do_playtest:
 		for cell: Vector2i in puzzle.MISSING:
 			var point: Vector2 = canvas.get_global_transform_with_canvas() * canvas.world_to_screen((Vector2(cell) + Vector2.ONE * 0.5) * 16.0)
-			tap_point(point, true, 4)
+			device_touch(point, true)
 			await frames(1)
-			tap_point(point, false, 4)
+			device_touch(point, false)
 			await frames(1)
 		check(puzzle.repaired(runtime.session.data), "реальные события касания закрашивают клетки")
 		await click(screen.get_node("%DockBar").get_child(0))
@@ -323,12 +351,23 @@ func lab(do_playtest: bool) -> void:
 	await talk()
 	check(chapter.place == chapter.Place.LAB and chapter.exam_passed == do_playtest and not runtime.campus_active,
 		"выход из редактора возвращает в класс и сохраняет зачёт: %s" % do_playtest)
+	if do_playtest:
+		await act("монитору")
+		await talk()
+		if not await wait_scene(puzzle.EDITOR):
+			return
+		check(not puzzle.repaired(runtime.session.data), "после зачёта редактор снова открывает упражнение")
+		await click(current_scene.get_node("%DockBar").get_child(1))
+		if not await wait_scene(catalog.CHAPTER_THREE):
+			return
+		chapter = current_scene
 	await walk(chapter, 65)
 	await act("коридор")
 
 
 func route(with_lab: bool, lose_first: bool) -> void:
 	if with_lab:
+		router.instant = false
 		await lab(false)
 	await exam(lose_first)
 	if with_lab:
@@ -366,9 +405,13 @@ func route(with_lab: bool, lose_first: bool) -> void:
 	check(not chapter.complete, "внутри тамбура ещё не финиш")
 	await act("двери")
 	await walk(chapter, chapter.PORCH_FINISH - 15)
-	await talk()
 	await shot("10-porch")
 	check(chapter.complete and chapter.place == chapter.Place.PORCH, "финиш только снаружи")
+	await talk()
+	if await wait_scene(catalog.CHAPTER_FOUR):
+		var following: Node = current_scene
+		check(following.place == following.Place.PORCH and following.player.facing == -1.0,
+			"обычное продолжение «Белых ночей» начинается на крыльце")
 
 
 func shot(name: String) -> void:

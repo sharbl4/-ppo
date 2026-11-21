@@ -12,6 +12,7 @@ const GLASS_DUSK: Color = Color("536a85")
 
 var dynamic: bool = false
 var cctv: bool = false
+var animate_porch: bool = false
 var _record_time: float = 0.0
 var _porch_phase: float = 0.0
 
@@ -28,7 +29,7 @@ func _process(delta: float) -> void:
 		_record_time = 0.0
 		queue_redraw()
 
-	if not dynamic and chapter.place == chapter.Place.PORCH:
+	if animate_porch:
 		var phase: float = ambient_time(chapter.clock)
 		if phase != _porch_phase:
 			_porch_phase = phase
