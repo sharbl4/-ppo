@@ -5,14 +5,18 @@ signal finished
 const RUSSO: Font = preload("res://assets/fonts/RussoOne-Regular.ttf")
 const MAX_PANEL_WIDTH: float = 640.0
 
+var completed: bool = false
 var _lines: Array
 var _index: int = 0
 var _speaker: Label
 var _line: Label
 var _next: GameButton
+var _dismiss: GameButton
 var _margin: MarginContainer
 var _portrait: TextureRect
 var _portraits: Dictionary
+var _final_caption: String
+var _dismiss_caption: String
 
 
 func _init() -> void:
@@ -65,11 +69,21 @@ func _init() -> void:
 	_next.size_flags_vertical = Control.SIZE_SHRINK_END
 	_next.pressed.connect(advance)
 	row.add_child(_next)
+	_dismiss = GameButton.new()
+	_dismiss.variant = GameButton.Variant.SECONDARY
+	_dismiss.size_preset = GameButton.Size.SMALL
+	_dismiss.size_flags_vertical = Control.SIZE_SHRINK_END
+	_dismiss.pressed.connect(close.bind(false))
+	_dismiss.hide()
+	row.add_child(_dismiss)
 
 
-func play(host: Node, lines: Array, portraits: Dictionary = {}) -> void:
+func play(host: Node, lines: Array, portraits: Dictionary = {}, final_caption: String = "Готово",
+		dismiss_caption: String = "") -> void:
 	_lines = lines
 	_portraits = portraits
+	_final_caption = final_caption
+	_dismiss_caption = dismiss_caption
 	_show_line()
 	open(host)
 	SafeArea.watch(self, _fit)
@@ -111,6 +125,7 @@ func advance() -> void:
 		return
 	_index += 1
 	if _index >= _lines.size():
+		completed = true
 		close(false)
 		finished.emit()
 	else:
@@ -122,10 +137,16 @@ func _show_line() -> void:
 	_portrait.texture = _portraits.get(_speaker.text)
 	_portrait.visible = _portrait.texture != null
 	_line.text = _lines[_index][1]
-	_next.text = "Готово" if _index == _lines.size() - 1 else "Дальше"
+	var last_line: bool = _index == _lines.size() - 1
+	_next.text = _final_caption if last_line else "Дальше"
+	_dismiss.text = _dismiss_caption
+	_dismiss.visible = last_line and not _dismiss_caption.is_empty()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if is_open and event.is_action_pressed(&"ui_cancel") and top(get_tree()) == self:
-		GameState.pause_game()
 		get_viewport().set_input_as_handled()
+		if not _dismiss_caption.is_empty():
+			close()
+		else:
+			GameState.pause_game()
