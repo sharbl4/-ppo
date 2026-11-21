@@ -389,7 +389,7 @@ func _action() -> String:
 				return ["Стереть", "Свести пределы", "Вставить точку"][exam.phase]
 		Place.LAB:
 			if _near(60, 48): return "В коридор"
-			if _near(LAB_PC, 48): return "Поговорить" if Progress.campus_editor_completed else "К монитору"
+			if _near(LAB_PC, 48): return "К монитору"
 		Place.LOBBY:
 			if not manual_check and _near(GUARD_X, 50): return "Показать пропуск"
 			if gates_cleared == GATES.size() and not side_open and _near(SIDE_GATE, 38): return "Боковая калитка"
@@ -533,13 +533,17 @@ func _talk_to_guard() -> void:
 
 func _visit_computer() -> void:
 	if Progress.campus_editor_completed:
-		_say([["Август", "Пол на месте. Даже пингвин проверял."]])
-		return
-	if not _lab_seen:
+		if not await _say([["Август", "Пол на месте. Хочешь попробовать ещё раз?"]],
+				"В редактор", "Не сейчас"):
+			return
+		_draft = null
+	elif not _lab_seen:
+		if not await _say([["Антон", "Пройди до двери."], ["Гена", "Тут пола нет."],
+				["Август", "Вот. А у меня дома был."],
+				["Антон", "В редакторе заполни семь выделенных клеток, а потом нажми «Плейтест»."]],
+				"В редактор", "Не сейчас"):
+			return
 		_lab_seen = true
-		await _say([["Антон", "Пройди до двери."], ["Гена", "Тут пола нет."],
-			["Август", "Вот. А у меня дома был."],
-			["Антон", "Закрась семь клеток землёй, запусти плейтест с начала. Назад — если спешишь."]])
 	GameState.chapter_handoff = {"path": Levels.CHAPTER_THREE, "place": Place.LAB,
 		"position": player.position, "facing": player.facing, "pass": campus_pass, "exam_passed": exam_passed,
 		"queue_seen": _queue_seen, "lab_seen": _lab_seen, "elapsed": GameState.level_time,
@@ -559,13 +563,15 @@ func _freeze(active: bool) -> void:
 	_buttons.visible = not active
 
 
-func _say(lines: Array) -> void:
+func _say(lines: Array, final_caption: String = "Готово", dismiss_caption: String = "") -> bool:
 	_freeze(true)
 	_dialogue = TALK.new()
-	_dialogue.play(_layer, lines, CAST.PORTRAITS)
-	await _dialogue.finished
+	_dialogue.play(_layer, lines, CAST.PORTRAITS, final_caption, dismiss_caption)
+	await _dialogue.closed
+	var completed: bool = _dialogue.completed
 	_dialogue = null
 	_freeze(false)
+	return completed
 
 
 func _open_phone() -> void:
