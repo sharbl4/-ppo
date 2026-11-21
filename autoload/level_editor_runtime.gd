@@ -163,8 +163,9 @@ func finish_playtest() -> void:
 	is_playtest = false
 	playtest_finished.emit(verified)
 	if campus_active and verified:
-		Progress.complete_campus_editor()
-		GameState.chapter_handoff["editor_reward"] = true
+		if not Progress.campus_editor_completed:
+			Progress.complete_campus_editor()
+			GameState.chapter_handoff["editor_reward"] = true
 		leave_campus()
 		return
 	if campus_active:
