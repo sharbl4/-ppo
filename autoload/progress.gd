@@ -33,6 +33,8 @@ var _held_tokens: int = 0
 ## Рекорды уровней: путь сцены уровня -> {"time": секунды, "score": очки}
 var records: Dictionary = {}
 var _completed_levels: Dictionary = {}
+## Сюжетные предметы хранятся по уникальному id, повтор главы не дублирует билет.
+var story_items: Dictionary = {}
 ## Покупки в магазине: id товара из ShopCatalog -> true (бесплатные сюда не пишутся)
 var purchases: Dictionary = {}
 ## Надетый скин (id из ShopCatalog)
@@ -98,6 +100,14 @@ func mark_level_completed(level_path: String) -> void:
 ## В старых сохранениях прохождение отмечено только рекордом.
 func is_level_completed(level_path: String) -> bool:
 	return _completed_levels.has(level_path) or records.has(level_path)
+
+
+func grant_story_item(id: String, item: Dictionary) -> bool:
+	if story_items.has(id):
+		return false
+	story_items[id] = item.duplicate(true)
+	SaveStore.save()
+	return true
 
 
 func complete_campus_editor() -> void:
@@ -169,6 +179,7 @@ func reset_hints() -> void:
 ## подсказки. Настройки остаются
 func reset() -> void:
 	records = {}
+	story_items = {}
 	_completed_levels = {}
 	_held_tokens = 0
 	wallet_tokens = 0
@@ -183,6 +194,7 @@ func reset() -> void:
 
 ## Читаем прогресс из файла. Чего нет или что испорчено — пусто
 func _on_save_loaded() -> void:
+	story_items = SaveStore.get_dictionary("story_items").duplicate(true)
 	campus_editor_completed = SaveStore.data.get("campus_editor_completed", false) == true
 	editor_access = campus_editor_completed or SaveStore.data.get("editor_access", false) == true
 	wallet_tokens = maxi(0, _read_count(SaveStore.data.get(WALLET_KEY, 0)) - _held_tokens)
@@ -197,6 +209,7 @@ func _on_save_loaded() -> void:
 
 
 func _on_save_saving() -> void:
+	SaveStore.data["story_items"] = story_items
 	SaveStore.data["editor_access"] = editor_access
 	SaveStore.data["campus_editor_completed"] = campus_editor_completed
 	SaveStore.data[WALLET_KEY] = wallet_tokens + _held_tokens
