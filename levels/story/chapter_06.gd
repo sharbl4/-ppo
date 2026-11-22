@@ -120,7 +120,7 @@ func _build_ui() -> void:
 	_act = _button("", KEY_E, interact)
 	_bank = _button("В борт", KEY_Q, func() -> void: duel.shoot(true))
 	_retry = _button("Повтор", KEY_R, func() -> void: duel.retry("Повтор текущей шайбы"))
-	$TouchControls.bind_story_actions(_buttons)
+	$TouchControls.bind_story_actions(_buttons, _act, [_bank, _retry])
 	SafeArea.watch(self, _fit_labels)
 
 
@@ -246,7 +246,7 @@ func _physics_process(delta: float) -> void:
 				if puck_flew:
 					puck_flight = minf(1, puck_flight + delta * 1.4)
 			Place.ICE:
-				var lane_down := Input.is_action_pressed("jump")
+				var lane_down: bool = Input.is_action_pressed(&"jump") or Input.is_action_pressed(&"touch_jump")
 				var axis_x: float = Input.get_axis("move_left", "move_right")
 				var axis_y: float = Input.get_axis("ui_up", "ui_down")
 				duel.step(delta, axis_x, lane_down and not _lane_pressed, axis_y)

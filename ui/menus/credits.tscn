@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://ui/menus/credits.gd" id="1_screen"]
 [ext_resource type="Theme" path="res://ui/theme/game_theme.tres" id="2_theme"]
@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://ui/components/screen_header.tscn" id="4_header"]
 [ext_resource type="Script" path="res://ui/components/card.gd" id="5_card"]
 [ext_resource type="Script" path="res://ui/components/safe_area_margin.gd" id="safe_area_margin"]
+[ext_resource type="Texture2D" path="res://assets/ui/branding/shertwg-wordmark.tres" id="6_team"]
 
 [node name="Credits" type="Control"]
 layout_mode = 3
@@ -49,11 +50,15 @@ script = ExtResource("5_card")
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="Team" type="Label" parent="Margin/Layout/Center/Card/Lines"]
+[node name="Team" type="TextureRect" parent="Margin/Layout/Center/Card/Lines"]
+texture_filter = 2
+custom_minimum_size = Vector2(192, 38)
 layout_mode = 2
-theme_type_variation = &"LabelTitle"
-text = "Команда shertwg"
-horizontal_alignment = 1
+size_flags_horizontal = 4
+mouse_filter = 2
+texture = ExtResource("6_team")
+expand_mode = 1
+stretch_mode = 5
 
 [node name="People" type="HBoxContainer" parent="Margin/Layout/Center/Card/Lines"]
 unique_name_in_owner = true

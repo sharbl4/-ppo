@@ -1,8 +1,8 @@
 class_name TouchButtonFace
 extends Node2D
 
-## Рисует кнопку прыжка поверх TouchScreenButton и повторяет её в подсказках.
-const SIZE: float = UiTokens.TOUCH_JUMP_SIZE
+## Рисует A/B на HUD и стик в подсказках.
+const SIZE: float = UiTokens.TOUCH_ACTION_SIZE
 
 ## Нажата сейчас
 var pressed: bool = false
@@ -14,7 +14,6 @@ var _tween: Tween
 func _ready() -> void:
 	_button = get_parent() as TouchScreenButton
 	_button.self_modulate.a = 0.0
-	position = Vector2.ONE * SIZE / 2.0
 	modulate.a = UiTokens.TOUCH_IDLE_ALPHA
 	_button.pressed.connect(_set_pressed.bind(true))
 	_button.released.connect(_set_pressed.bind(false))
@@ -24,22 +23,26 @@ func _ready() -> void:
 static func draw_face(canvas: CanvasItem, center: Vector2, side: float, action: StringName,
 		is_pressed: bool) -> void:
 	var radius: float = side * 0.46
-	if action == &"move_left" or action == &"move_right":
-		var direction: float = -1.0 if action == &"move_left" else 1.0
-		TouchStick.draw_stick(canvas, center, radius, Vector2(direction * radius * 0.5, 0), is_pressed)
+	var direction: Vector2 = Vector2.ZERO
+	match action:
+		&"move_left": direction = Vector2.LEFT
+		&"move_right": direction = Vector2.RIGHT
+		&"jump": direction = Vector2.UP
+		&"crouch": direction = Vector2.DOWN
+	if direction != Vector2.ZERO:
+		TouchStick.draw_stick(canvas, center, radius, direction * radius * 0.46, is_pressed)
 		return
 	var face: Color = UiTokens.PRIMARY if is_pressed else UiTokens.BLUE_DARK
 	canvas.draw_circle(center + Vector2(0, side * 0.035), radius, UiTokens.INK, true, -1.0, true)
 	canvas.draw_circle(center, radius, face, true, -1.0, true)
 	canvas.draw_arc(center, radius - side * 0.045, 0.0, TAU, 40, UiTokens.BLUE_LIGHT,
 		maxf(1.0, side * 0.028), true)
-	var width: float = maxf(1.0, side * 0.065)
-	var tip: Vector2 = center - Vector2(0, side * 0.16)
-	var foot: Vector2 = center + Vector2(0, side * 0.18)
-	canvas.draw_line(tip, foot, UiTokens.WHITE, width, true)
-	canvas.draw_polyline(PackedVector2Array([
-		center - Vector2(side * 0.15, side * 0.015), tip,
-		center + Vector2(side * 0.15, -side * 0.015)]), UiTokens.WHITE, width, true)
+	var letter: String = "A" if action == &"action_a" else "B"
+	var font: Font = ThemeDB.fallback_font
+	var font_size: int = roundi(side * 0.52)
+	var width: float = font.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	canvas.draw_string(font, center + Vector2(-width * 0.5, side * 0.18), letter,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, UiTokens.WHITE)
 
 
 func _set_pressed(down: bool) -> void:

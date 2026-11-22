@@ -165,7 +165,7 @@ func _build_ui() -> void:
 	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_curtain.hide()
 	_layer.add_child(_curtain)
-	$TouchControls.bind_story_actions(_buttons)
+	$TouchControls.bind_story_actions(_buttons, _act, [_throw, _alt])
 	SafeArea.watch(_layer, _fit)
 
 
@@ -273,7 +273,7 @@ func _set_place(next: Place, spawn: float, carry_walk: bool = false) -> void:
 			player.facing = -1.0
 			player.hide()
 			player.set_physics_process(false)
-			$TouchControls.hide()
+			$TouchControls.set_movement_visible(false)
 			goal = "Глава 2 · Двойник"
 		Place.REFINERY: goal = "У остановки что-то шуршит"
 		Place.COURT:
@@ -649,7 +649,7 @@ func _ride_tick(delta: float) -> void:
 			if ride_age >= STAND_TIME and not player.visible:
 				player.show()
 				player.set_physics_process(true)
-				$TouchControls.show()
+				$TouchControls.set_movement_visible(true)
 			if not bus_braking and ride_age >= 0.9 and ride_age < 2.7:
 				bus_braking = true
 				_sound(&"bell")

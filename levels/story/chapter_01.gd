@@ -177,7 +177,7 @@ func _build_controls() -> void:
 	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_curtain.hide()
 	_screen.add_child(_curtain)
-	$TouchControls.bind_story_actions(buttons)
+	$TouchControls.bind_story_actions(buttons, _command, [_throw])
 	SafeArea.watch(_screen, _safe_area)
 
 
@@ -267,7 +267,7 @@ func _set_place(next: Place, x: float) -> void:
 		GameState.reset_lives()
 	_spawn_side_tokens()
 	player.visible = place != Place.BUS
-	$TouchControls.visible = player.visible
+	$TouchControls.set_movement_visible(player.visible)
 	_show_location()
 	_art.queue_redraw()
 

@@ -276,12 +276,12 @@ func test_icons() -> void:
 	panel.touch_icons = true
 	zone("HintJump").update_hint()
 	await frames(2)
-	check(right_icons.get_child_count() == 1 and left_icons.get_child_count() == 0
-			and right_icons.get_child(0).action == &"jump", "телефон: кнопка прыжка справа, как на экране")
+	check(left_icons.get_child_count() == 1 and right_icons.get_child_count() == 0
+			and left_icons.get_child(0).action == &"jump", "телефон: прыжок на стике слева")
 	settings.set_value("left_handed", true)
 	await frames(2)
-	check(left_icons.get_child_count() == 1 and right_icons.get_child_count() == 0,
-			"левша: кнопка прыжка слева, как на экране")
+	check(right_icons.get_child_count() == 1 and left_icons.get_child_count() == 0,
+			"левша: прыжок на стике справа")
 	await teleport(NO_ZONE)
 	await stand_in("HintRun")
 	check(right_icons.get_child_count() == 2 and left_icons.get_child_count() == 0,
@@ -292,8 +292,8 @@ func test_icons() -> void:
 			"обычно: стрелки слева")
 	await teleport(NO_ZONE)
 	await stand_in("HintGlide")
-	check(right_icons.get_child_count() == 1 and right_icons.get_child(0).pressed,
-			"«держи прыжок» — кнопка нарисована зажатой")
+	check(left_icons.get_child_count() == 1 and left_icons.get_child(0).pressed,
+			"«держи прыжок» — стик нарисован отклонённым")
 	panel.touch_icons = false
 	await teleport(NO_ZONE)
 

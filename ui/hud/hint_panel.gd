@@ -5,8 +5,7 @@ extends Control
 ## (objects/hints/hint_zone.gd), находят по группе hint_panel.
 ## Одна подсказка за раз: новая зона заменяет старую; спрятала подсказку
 ## текущая зона — плашку может сразу занять другая, в которой стоит герой.
-## Значок кнопки: на телефоне — маленькая копия сенсорной кнопки с той стороны
-## текста, где кнопка на экране (у левши прыжок слева), на ПК — клавиши из InputMap.
+## На телефоне значки действий стика стоят с его стороны, на ПК — клавиши из InputMap.
 ## Вид — тёмная пилюля PanelToast со светлым текстом, клавиши — белые колпачки.
 ## Появляется и пропадает за DURATION_NORMAL («Меньше анимаций» — быстрее).
 
@@ -142,10 +141,7 @@ func _add_button(action: StringName, hold: bool) -> void:
 		var button: Control = BUTTON_ICON.new()
 		button.action = action
 		button.pressed = hold
-		# Значок — с той же стороны, где кнопка на экране
-		var jump_on_left: bool = Settings.left_handed
-		var on_left: bool = jump_on_left if action == &"jump" else not jump_on_left
-		(left_icons if on_left else right_icons).add_child(button)
+		(left_icons if not Settings.left_handed else right_icons).add_child(button)
 	else:
 		# На ПК клавиша справа от текста: «Прыгай через яму [Пробел]»
 		right_icons.add_child(_make_key(_key_name(action)))

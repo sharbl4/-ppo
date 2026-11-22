@@ -12,6 +12,15 @@ const BRONZE: Color = Color("9e754a")
 const ORANGE: Color = Color("c58456")
 const VIOLET: Color = Color("713a80")
 const CHARCOAL: Color = Color("2c3c48")
+const PASSENGER_PALETTES: Array[Array] = [
+	[Color("5c6978"), Color("3c464e"), Color("8da7a0")],
+	[Color("825650"), Color("565464"), Color("ba9266")],
+	[Color("506b61"), Color("394950"), Color("98a099")],
+	[Color("77624b"), Color("756d62"), Color("874e50")],
+	[Color("585978"), Color("3b3d49"), Color("827a9b")],
+	[Color("3f6370"), Color("424f60"), Color("ae8c72")],
+	[Color("746757"), Color("856256"), Color("6b8381")],
+]
 const CHECKPOINT_DUSK: Color = Color("536a85")
 const GATE_COLORS: Array[Color] = [Color("e78e83"), Color("f3c784"), Color("9edac4")]
 const MIRA_ASPHALT := Color("596a74")
@@ -221,6 +230,9 @@ func _saloon() -> void:
 	var ride: int = chapter.ride
 	var phantom: bool = ride == chapter.Ride.PHANTOM
 	var arrived: bool = ride == chapter.Ride.ARRIVED
+	var crowd_time: float = ambient_time(chapter.clock)
+	var crowd_sway: float = 0.0 if arrived else 1.6
+	var brake_lean: float = -2.0 if chapter.bus_braking and not UiMotion.reduced() else 0.0
 	var age: float = chapter.ride_age
 	var bump: float = roundf(sin(chapter.clock * 37) * chapter.scene_bump * 0.45)
 	if phantom:
@@ -247,6 +259,9 @@ func _saloon() -> void:
 		_reflection(300, 197 + bump, ride == chapter.Ride.SEAT or (ride == chapter.Ride.HOLD and age < 1.0))
 	for x: int in [120, 205, 300, 392, 472]:
 		_paz_seat(x, 8.0 if x == 300 else 0.0)
+	for i: int in 4:
+		var seat: Vector2 = [Vector2(117, 289), Vector2(202, 290), Vector2(385, 287), Vector2(465, 290)][i]
+		_bus_passenger(seat, i, sin(crowd_time * 2.0 + i) * crowd_sway + brake_lean, true)
 	_paz_door(chapter.bus_door)
 	for x: int in [43, 213, 310, 382, 551]:
 		_paz_rail(x)
@@ -264,13 +279,63 @@ func _saloon() -> void:
 		_seated_hero(chapter.BUS_SEAT, F, chapter.player.facing,
 			age / chapter.STAND_TIME if ride == chapter.Ride.HOLD else 0.0)
 	for i: int in 3:
-		var px: float = chapter.RIDER_SHELTERS[i] + sin(chapter.clock * 2 + i) * (0.5 if arrived else 1.6)
+		var feet: Vector2 = [Vector2(65, 300), Vector2(235, 303), Vector2(358, 299)][i]
+		var rail: float = [43.0, 213.0, 382.0][i]
+		_bus_passenger(feet, i + 4, sin(crowd_time * 2.0 + i + 0.7) * crowd_sway + brake_lean, false, rail)
+	for i: int in 3:
+		var px: float = chapter.RIDER_SHELTERS[i]
 		if ride == chapter.Ride.EVADE and i == chapter.hidden_count:
 			draw_arc(Vector2(px, 291), 19, PI, TAU, 12, GOLD, 2)
 		var passenger: int = (i + chapter.hidden_count) % 3
-		_person(px, 290, [Color("656278"), Color("7a4d59"), Color("776345")][passenger], INK)
+		_bus_passenger(Vector2(px, 295 + i % 2), [4, 1, 3][passenger],
+			sin(crowd_time * 2.0 + i + 1.4) * crowd_sway + brake_lean, false)
 	if ride >= chapter.Ride.APPROACH and ride < chapter.Ride.ARRIVED:
 		_draw_controller()
+
+
+func _bus_passenger(at: Vector2, style: int, sway: float, seated: bool, rail: float = 0.0) -> void:
+	var clothes: Array = PASSENGER_PALETTES[style]
+	var coat: Color = clothes[0]
+	var hat: Color = clothes[1]
+	var scarf: Color = clothes[2]
+	var skin: Color = Color("ce9e85").lerp(Color("a87965"), (style % 4) / 4.0)
+	var x: float = at.x + roundf(sway)
+	var hip: float = at.y - (23.0 if seated else 20.0)
+	var shoulder: float = hip - (20.0 if seated else 23.0) - style % 3 * 2
+	var facing: float = -1.0 if seated or style % 2 == 0 else 1.0
+	var step: float = -12.0 if seated else 0.0
+	for leg: int in [-1, 1]:
+		var boot := Vector2(at.x + step + leg * 4, at.y - 2)
+		var knee := Vector2(x + step + leg * 3, lerpf(hip, at.y, 0.45))
+		var trousers: Color = CHARCOAL if leg == -1 else INK
+		line([Vector2(x + leg * 4, hip - 2), knee, boot], trousers, 5)
+		box(boot.x - 4 + facing, boot.y, 8, 2, INK.darkened(0.2))
+	var half_width: float = 8.0 + style % 3
+	polygon([Vector2(x - half_width + 2, shoulder), Vector2(x + half_width - 2, shoulder),
+		Vector2(x + half_width, hip), Vector2(x - half_width, hip)], coat)
+	box(x - 1, shoulder + 2, 1, hip - shoulder - 4, coat.darkened(0.25))
+	box(x - 7, shoulder - 10, 13, 10, skin)
+	box(x + facing * 6 - 1, shoulder - 6, 3, 3, skin)
+	box(x + facing * 4, shoulder - 6, 1, 1, INK)
+	box(x - 7, shoulder - 14, 14, 6, hat)
+	if style % 3 == 0:
+		box(x - 4, shoulder - 16, 8, 2, hat.lightened(0.18))
+	elif style % 3 == 1:
+		box(x - 4 + facing * 5, shoulder - 8, 9, 2, hat.darkened(0.2))
+	box(x - 7, shoulder - 1, 14, 3, scarf)
+	box(x + facing * 4 - 1, shoulder + 1, 3, 6, scarf)
+	if rail != 0.0:
+		var grip := Vector2(rail, shoulder - 2)
+		var side: float = signf(rail - x)
+		line([Vector2(x + side * 5, shoulder + 4), Vector2(x + side * 13, shoulder + 9), grip], coat, 5)
+		box(grip.x - 3, grip.y - 2, 6, 5, skin.darkened(0.2))
+	else:
+		var hand := Vector2(x + facing * (11.0 if seated else 8.0), hip - 2)
+		line([Vector2(x - facing * 5, shoulder + 4), Vector2(x - facing * 3, hip - 4), hand],
+			coat.lightened(0.15), 5)
+		box(hand.x - 2, hand.y - 2, 4, 4, skin)
+		if style % 2 == 1:
+			box(hand.x - 6, hand.y + 2, 12, 8 if seated else 13, scarf.darkened(0.25))
 
 
 func _draw_controller() -> void:

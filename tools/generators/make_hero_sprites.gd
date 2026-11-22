@@ -190,6 +190,7 @@ func make_skin(skin_name: String) -> void:
 	var anims: Array = [
 		{"name": "idle", "frames": idle_frames()},
 		{"name": "run", "frames": run_frames()},
+		{"name": "crouch", "frames": crouch_frames()},
 		{"name": "jump", "frames": jump_frames()},
 		{"name": "fall", "frames": fall_frames()},
 		{"name": "glide", "frames": glide_frames()},
@@ -230,6 +231,17 @@ func run_frames() -> Array:
 
 func run_frame(front: Array, back: Array, arm: Dictionary) -> Image:
 	return draw_hero({"front_leg": front, "back_leg": back, "arm": arm})
+
+
+func crouch_frames() -> Array:
+	return [
+		draw_hero({"up": Vector2i(-1, 5), "arm": ARM_FORWARD,
+			"front_leg": [Vector2i(15, 26), Vector2i(21, 26), Vector2i(17, 28)],
+			"back_leg": [Vector2i(10, 26), Vector2i(14, 27), Vector2i(11, 28)]}),
+		draw_hero({"up": Vector2i(0, 5), "arm": ARM_MID,
+			"front_leg": [Vector2i(16, 26), Vector2i(19, 27), Vector2i(13, 28)],
+			"back_leg": [Vector2i(11, 26), Vector2i(18, 26), Vector2i(17, 28)]}),
+	]
 
 
 func jump_frames() -> Array:

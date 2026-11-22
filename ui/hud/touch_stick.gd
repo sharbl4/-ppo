@@ -1,17 +1,22 @@
 class_name TouchStick
 extends Control
 
-## Закрепляет стик за одним пальцем и передаёт горизонтальное усилие в InputMap.
+## Закрепляет стик за одним пальцем. Вверх — прыжок, вниз — приседание.
 
 const CENTER: Vector2 = Vector2.ONE * UiTokens.TOUCH_HEIGHT / 2.0
 const TRAVEL: float = UiTokens.TOUCH_STICK_TRAVEL
 const DEAD_ZONE: float = UiTokens.TOUCH_STICK_DEAD_ZONE
 const LEFT: StringName = &"move_left"
 const RIGHT: StringName = &"move_right"
+const JUMP: StringName = &"touch_jump"
+const CROUCH: StringName = &"crouch"
+const VERTICAL_PRESS: float = 12.0
+const VERTICAL_RELEASE: float = 7.0
 
 var _finger: int = -1
 var _offset: Vector2 = Vector2.ZERO
 var _action: StringName = &""
+var _vertical_action: StringName = &""
 
 
 func _input(event: InputEvent) -> void:
@@ -41,7 +46,9 @@ func _local_offset(point: Vector2) -> Vector2:
 
 func _update_stick(offset: Vector2) -> void:
 	_offset = offset.limit_length(TRAVEL)
-	var strength: float = clampf((absf(_offset.x) - DEAD_ZONE) / (TRAVEL - DEAD_ZONE), 0.0, 1.0)
+	# Диагональ даёт полный разбег, иначе прыжок со стика был бы короче клавиатурного.
+	var horizontal: float = minf(absf(offset.x), TRAVEL)
+	var strength: float = clampf((horizontal - DEAD_ZONE) / (TRAVEL * 0.70 - DEAD_ZONE), 0.0, 1.0)
 	var direction: StringName = &""
 	if strength > 0.0:
 		direction = LEFT if _offset.x < 0.0 else RIGHT
@@ -51,6 +58,18 @@ func _update_stick(offset: Vector2) -> void:
 		_action = direction
 	if not _action.is_empty():
 		Input.action_press(_action, strength)
+	var vertical: StringName = JUMP if offset.y < 0.0 else CROUCH
+	var threshold: float = VERTICAL_RELEASE if vertical == _vertical_action else VERTICAL_PRESS
+	# Удержание не срывается из-за дрожания около порога. Почти боковой жест — бег.
+	var slope: float = 0.36 if vertical == _vertical_action else 0.52
+	if absf(_offset.y) < threshold or absf(offset.y) < horizontal * slope:
+		vertical = &""
+	if vertical != _vertical_action:
+		if not _vertical_action.is_empty():
+			Input.action_release(_vertical_action)
+		_vertical_action = vertical
+		if not _vertical_action.is_empty():
+			Input.action_press(_vertical_action)
 	queue_redraw()
 
 
@@ -80,10 +99,12 @@ static func draw_stick(canvas: CanvasItem, center: Vector2, radius: float,
 	canvas.draw_arc(center, radius - 1.5, 0.0, TAU, 48, UiTokens.BORDER, 1.5, true)
 	canvas.draw_arc(center, radius * 0.77, 0.0, TAU, 40, UiTokens.BLUE_DARK, 1.0, true)
 	for direction: float in [-1.0, 1.0]:
-		var tip: Vector2 = center + Vector2(direction * radius * 0.82, 0)
-		var inset: Vector2 = Vector2(-direction * radius * 0.12, radius * 0.10)
-		canvas.draw_polyline(PackedVector2Array([tip + Vector2(inset.x, -inset.y), tip,
-			tip + inset]), UiTokens.SURFACE, maxf(radius * 0.045, 1.0), true)
+		for axis: Vector2 in [Vector2.RIGHT, Vector2.DOWN]:
+			var tip: Vector2 = center + axis * direction * radius * 0.82
+			var tail: Vector2 = tip - axis * direction * radius * 0.14
+			var wing: Vector2 = axis.orthogonal() * radius * 0.11
+			canvas.draw_polyline(PackedVector2Array([tail - wing, tip, tail + wing]),
+				UiTokens.SURFACE, maxf(radius * 0.045, 1.0), true)
 	var knob: Vector2 = center + offset
 	canvas.draw_circle(knob + Vector2(0, 2), radius * 0.40, UiTokens.INK, true, -1.0, true)
 	canvas.draw_circle(knob, radius * 0.40, UiTokens.BLUE_LIGHT if active else UiTokens.SURFACE,

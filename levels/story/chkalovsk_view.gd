@@ -50,7 +50,7 @@ func _draw() -> void:
 	_winter(w, stage, sky_time)
 	_sky_flock(w, sky_time, stage, chapter.camera.get_screen_center_position().x, 79.0)
 	match stage:
-		chapter.Place.COURT: _court(t)
+		chapter.Place.COURT: _court(t, sky_time)
 		chapter.Place.KOSMOS: _kosmos()
 		chapter.Place.GARAGES: _garages(t)
 		chapter.Place.PRIVATE: _private(t, sky_time)
@@ -58,14 +58,11 @@ func _draw() -> void:
 		chapter.Place.STOP: _bus_stop()
 		chapter.Place.LETOV: _letov(w)
 		chapter.Place.DEAD_END: _dead_end()
-	if stage == chapter.Place.COURT:
-		_winter_walker(112, 302, 268, t, 0.12, Color("6e666f"))
-		_winter_walker(620, 832, 269, t, 0.40, Color("546369"))
-	elif stage == chapter.Place.KOSMOS:
+	if stage == chapter.Place.KOSMOS:
 		_street_car(fposmod(t * 43.0 + 180, w + 136) - 68.0, 260, Color("667b88"), 1)
-		_winter_walker(479, 688, 258, t, 0.61, Color("746354"))
+		_winter_walker(479, 688, 258, sky_time, 0.61, Color("746354"))
 	elif stage == chapter.Place.STOP:
-		_winter_walker(174, 367, 272, t, 0.3, Color("5f6873"))
+		_winter_walker(174, 367, 272, sky_time, 0.3, Color("5f6873"))
 	if not chapter._shot.is_empty():
 		var shot: Vector2 = chapter.snowball_position()
 		draw_circle(shot, 5, SHADE)
@@ -181,6 +178,7 @@ func _winter(w: int, stage: int, sky_time: float) -> void:
 	_winter_clouds(w, sky_time)
 	band(142, 222, Color("afc4d1"))
 	band(222, 262, ICE)
+	var industrial_backdrop: bool = stage >= 3 and not (stage == chapter.Place.PASSAGE and chapter.course_id in [0, 4])
 	for i: int in range(24):
 		var x: int = i * 68
 		var h: int = 31 + (i * 73) % 53
@@ -188,7 +186,7 @@ func _winter(w: int, stage: int, sky_time: float) -> void:
 			h = 15 + (i * 31) % 32
 		box(x + 7, 218 - h, 48 + (i * 19) % 39, h, _palette[i % 3])
 		box(x + 7, 218 - h, 48 + (i * 19) % 39, 2, SNOW.darkened(0.14))
-		if stage >= 3 and i % 5 == 2:
+		if industrial_backdrop and i % 5 == 2:
 			box(x + 21, 103, 7, 112, Color("7d8d99"))
 			box(x + 21, 121, 7, 9, Color("997f80"))
 	band(262, 279, SNOW)
@@ -281,12 +279,14 @@ func _drift(x: float, y: float, w: float, h: float) -> void:
 		Vector2(x + w * 0.75, y - h), Vector2(x + w - 4, y - 3)], PALE)
 
 
-func _court(t: float) -> void:
+func _court(t: float, sky_time: float) -> void:
 	sprite(BLOCK, 22, 277, 1.04)
 	sprite(LONG_BLOCK, 500, 274, 0.74)
 	_tree(161, 278, 121)
 	_tree(424, 281, 109)
 	_tree(922, 280, 116)
+	_winter_walker(112, 302, 279, sky_time, 0.12, Color("6e666f"))
+	_winter_walker(526, 642, 279, sky_time, 0.40, Color("546369"))
 	_car()
 	_drift(464, F, 74, 18)
 	_drift(627, F, 135, 30)
@@ -381,13 +381,46 @@ func _person(x: float, y: float, coat: Color, hat: Color, step: float = 0, pose:
 
 
 func _winter_walker(left: float, right: float, base: float, t: float, offset: float, coat: Color) -> void:
-	var cycle: float = fposmod(t * 19.0 / (right - left) + offset * 2.0, 2.0)
-	var x: float = roundf(lerpf(left, right, pingpong(cycle, 1.0)))
-	var face: float = 1.0 if cycle < 1.0 else -1.0
-	draw_set_transform(Vector2(x, base), 0.0, Vector2(0.63 * face, 0.63))
-	box(-9, -1, 18, 2, Color(0.27, 0.34, 0.36, 0.30))
-	_person(0, 0, coat, INK, roundf(sin(t * 12.0 + offset * TAU) * 3))
-	box(6, -12, 6, 9, Color("a49576").lerp(coat, offset))
+	const SCALE: float = 0.63
+	const STRIDE: float = 22.0
+	const TURN: float = 8.0
+	var length: float = right - left
+	var distance: float = fposmod(t * 25.0 + length * offset * 2.0, length * 2.0)
+	var along: float = pingpong(distance, length)
+	var edge: float = minf(along, length - along)
+	var turn: float = clampf(edge / TURN, 0.0, 1.0)
+	# Замедление у разворота без скачка скорости при выходе на прямую.
+	var eased: float = edge * turn * (2.0 - turn)
+	var x: float = left + (eased if along < length * 0.5 else length - eased)
+	var facing: float = 1.0 if distance < length else -1.0
+	var traveled: float = x - left if facing > 0.0 else length * 2.0 - (x - left)
+	var phase: float = fposmod(traveled / (STRIDE * SCALE), 1.0)
+	var stride: float = smoothstep(0.0, 4.0, eased) if not UiMotion.reduced() else 0.0
+	var bob: float = roundf(absf(cos(phase * TAU)) * stride * 2.0)
+	draw_set_transform(Vector2(roundf(x), base), 0.0, Vector2(SCALE * facing, SCALE))
+	box(-10, -1, 21, 2, Color(0.27, 0.34, 0.36, 0.30))
+	for leg: int in 2:
+		var step: float = fposmod(phase + 0.5 * (1 - leg), 1.0)
+		var swing: float = maxf(0.0, step * 2.0 - 1.0)
+		var foot_x: float = (5.5 - STRIDE * step + STRIDE * swing) * stride + (leg * 2 - 1) * 2
+		var foot_y: float = -2.0 - sin(swing * PI) * 5.0 * stride
+		var trousers: Color = INK if leg == 0 else GLASS
+		line([Vector2(leg * 2 - 1, -15 - bob), Vector2(foot_x * 0.55 + 2, (foot_y - 15 - bob) * 0.5),
+			Vector2(foot_x, foot_y)], trousers, 5)
+		box(foot_x - 2, foot_y, 7, 2, trousers.darkened(0.24))
+	var arm: float = roundf(cos(phase * TAU) * 5.0 * stride)
+	line([Vector2(2, -30 - bob), Vector2(arm + 3, -17 - bob)], coat.darkened(0.24), 4)
+	box(-8, -34 - bob, 15, 19, coat)
+	box(4, -33 - bob, 3, 17, coat.lightened(0.16))
+	box(-6, -43 - bob, 12, 10, Color("ce9e85"))
+	box(6, -39 - bob, 2, 3, Color("ce9e85"))
+	box(3, -40 - bob, 2, 1, INK)
+	box(-7, -46 - bob, 14, 6, INK)
+	box(-7, -35 - bob, 14, 3, coat.lightened(0.23))
+	var hand: Vector2 = Vector2(-arm - 3, -17 - bob)
+	line([Vector2(-4, -31 - bob), Vector2(hand.x - 1, hand.y - 5), hand], coat.lightened(0.08), 5)
+	box(hand.x - 1, hand.y, 3, 3, INK)
+	box(hand.x - 3, hand.y + 3, 8, 9, Color("a49576").lerp(coat, offset))
 	draw_set_transform(Vector2.ZERO)
 
 
