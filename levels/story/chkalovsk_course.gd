@@ -408,14 +408,14 @@ func _house_roof(index: int) -> float:
 	return 151.0 + (index % 3) * 9.0
 
 
-
 func _draw_surroundings() -> void:
+	if route == 0 or route == 4:
+		_draw_apartment_row()
+		_draw_overhead_line()
+		return
 	for index: int in 6:
 		var x: float = index * SCENERY_SPACING + 16.0
-		if route == 0 or route == 4:
-			draw_texture_rect(ART.BLOCK if index % 2 == 0 else ART.LONG_BLOCK,
-				Rect2(x,72,270,174),false,Color(0.85,0.9,0.94,0.78))
-		elif route == 1:
+		if route == 1:
 			# Гаражи и строительные леса продолжают район за кинотеатром.
 			draw_rect(Rect2(x,143,286,120),ART.WALL)
 			draw_rect(Rect2(x - 6,138,298,7),ART.SNOW)
@@ -458,12 +458,43 @@ func _draw_surroundings() -> void:
 			draw_rect(Rect2(x,244,320,34),ART.BLUE)
 			for plank: int in 20:
 				draw_line(Vector2(x + plank * 16,244),Vector2(x + plank * 16,278),ART.GLASS,1)
-		if index % 2 == 0:
-			var pole: float = x + 290
-			draw_line(Vector2(pole,118),Vector2(pole,270),ART.GLASS,4)
-			draw_line(Vector2(pole,120),Vector2(pole + 28,120),ART.GLASS,3)
-			draw_rect(Rect2(pole + 21,120,10,4),ART.GOLD)
-			draw_line(Vector2(pole - 320,124),Vector2(pole,124),ART.INK,1)
+	_draw_overhead_line()
+
+
+func _draw_apartment_row() -> void:
+	# Длинные пятиэтажки Осминина. Масштаб единый по обеим осям.
+	for index: int in 5:
+		var facade: Texture2D = ART.BLOCK if index % 2 == 0 else ART.LONG_BLOCK
+		var size: Vector2 = facade.get_size() * [0.76, 0.66, 0.77, 0.65, 0.76][index]
+		var x: float = [-86.0, 277.0, 739.0, 1117.0, 1573.0][index]
+		var base: float = [252.0, 245.0, 250.0, 245.0, 254.0][index]
+		draw_texture_rect(facade, Rect2(Vector2(x, base - size.y), size), false, Color(0.89, 0.92, 0.94))
+
+
+func _draw_overhead_line() -> void:
+	const FIRST_POLE: float = -14.0
+	const WIRE_Y: float = 124.0
+	const SPANS: int = 7
+	const STEPS: int = 12
+	# Все пролёты входят в одну ломаную, а её края выходят за границы камеры.
+	var wire := PackedVector2Array()
+	for span: int in range(-1, SPANS):
+		var left: float = FIRST_POLE + span * SCENERY_SPACING
+		for step: int in STEPS:
+			var u: float = float(step) / STEPS
+			wire.append(Vector2(left + u * SCENERY_SPACING, WIRE_Y + roundf(32.0 * u * (1.0 - u))))
+	wire.append(Vector2(FIRST_POLE + SPANS * SCENERY_SPACING, WIRE_Y))
+	draw_polyline(wire, ART.INK, 1)
+	for index: int in SPANS:
+		var x: float = FIRST_POLE + index * SCENERY_SPACING
+		var lamp: bool = index % 2 == 1
+		var top: float = 118.0 if lamp else WIRE_Y - 4.0
+		var metal: Color = ART.GLASS if lamp else Color("6c7d83")
+		draw_rect(Rect2(x - 2, top, 4, 270 - top), metal)
+		draw_rect(Rect2(x - 3, WIRE_Y - 2, 6, 4), ART.GLASS)
+		if lamp:
+			draw_rect(Rect2(x, 118, 28, 3), ART.GLASS)
+			draw_rect(Rect2(x + 21, 120, 10, 4), ART.GOLD)
 
 
 func _draw_courtyard_details() -> void:

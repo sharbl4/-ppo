@@ -156,8 +156,8 @@ func _build_ui() -> void:
 	_buttons.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_layer.add_child(_buttons)
 	_act = _button("Действие", KEY_E, interact)
-	_button("Телефон", KEY_Q, _open_phone)
-	$TouchControls.bind_story_actions(_buttons)
+	var phone: GameButton = _button("Телефон", KEY_Q, _open_phone)
+	$TouchControls.bind_story_actions(_buttons, _act, [phone])
 	SafeArea.watch(self, _fit_labels)
 
 

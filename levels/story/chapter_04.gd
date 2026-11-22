@@ -159,7 +159,7 @@ func _build_ui() -> void:
 	_layer.add_child(_buttons)
 	_act = _button("Действие", KEY_E, interact)
 	_flyer_button = _button("Взять листовку", KEY_F, take_flyer)
-	$TouchControls.bind_story_actions(_buttons)
+	$TouchControls.bind_story_actions(_buttons, _act, [_flyer_button])
 	SafeArea.watch(self, _fit_labels)
 
 

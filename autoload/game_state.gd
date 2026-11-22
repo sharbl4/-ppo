@@ -33,7 +33,7 @@ const DEFAULT_GAME_SPEED: float = 1.2
 ## Сколько миллисекунд вибрировать при потере жизни
 const VIBRATION_MS: int = 200
 ## Действия движения: на паузе их надо отпустить, иначе движение залипнет
-const MOVE_ACTIONS: Array[StringName] = [&"move_left", &"move_right", &"jump"]
+const MOVE_ACTIONS: Array[StringName] = [&"move_left", &"move_right", &"jump", &"touch_jump", &"crouch"]
 
 ## Можно ставить паузу, пока игрок управляет героем, даже без таймера.
 var _playable_without_timer: bool = false

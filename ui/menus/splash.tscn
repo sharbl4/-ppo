@@ -1,9 +1,10 @@
-[gd_scene load_steps=5 format=3 uid="uid://b3fijs3ddmf4c"]
+[gd_scene load_steps=6 format=3 uid="uid://b3fijs3ddmf4c"]
 
 [ext_resource type="Script" uid="uid://dqcie0qrixk74" path="res://ui/menus/splash.gd" id="1_splash"]
 [ext_resource type="Theme" uid="uid://b64ofdvn1c28g" path="res://ui/theme/game_theme.tres" id="2_theme"]
 [ext_resource type="PackedScene" path="res://ui/components/menu_background.tscn" id="3_background"]
 [ext_resource type="Texture2D" uid="uid://dthiwytuvl2pu" path="res://assets/ui/branding/omsk-logo.svg" id="4_logo"]
+[ext_resource type="Texture2D" path="res://assets/ui/branding/shertwg-wordmark.tres" id="5_team"]
 
 [node name="Splash" type="Control"]
 layout_mode = 3
@@ -30,11 +31,15 @@ mouse_filter = 2
 [node name="Lines" type="VBoxContainer" parent="Center"]
 layout_mode = 2
 
-[node name="Logo" type="Label" parent="Center/Lines"]
+[node name="Logo" type="TextureRect" parent="Center/Lines"]
+texture_filter = 2
+custom_minimum_size = Vector2(236, 46)
 layout_mode = 2
-theme_type_variation = &"LabelLogo"
-text = "shertwg"
-horizontal_alignment = 1
+size_flags_horizontal = 4
+mouse_filter = 2
+texture = ExtResource("5_team")
+expand_mode = 1
+stretch_mode = 5
 
 [node name="Presents" type="Label" parent="Center/Lines"]
 layout_mode = 2

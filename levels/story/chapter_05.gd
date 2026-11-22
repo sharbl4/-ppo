@@ -190,7 +190,7 @@ func _build_ui() -> void:
 	_act.shortcut.events = [key]
 	_act.pressed.connect(interact)
 	_buttons.add_child(_act)
-	$TouchControls.bind_story_actions(_buttons)
+	$TouchControls.bind_story_actions(_buttons, _act)
 	SafeArea.watch(self, _fit_labels)
 
 

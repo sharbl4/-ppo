@@ -1,22 +1,23 @@
 extends CanvasLayer
 
-## Размещает стик и прыжок с учётом размера, прозрачности и режима для левши.
+## Размещает стик и A/B с учётом размера, прозрачности и режима для левши.
 
 const MARGIN: float = UiTokens.TOUCH_MARGIN
-## Высота угла с кнопками
+## Ширина и высота стика
 const HEIGHT: float = UiTokens.TOUCH_HEIGHT
-## Дополнительный отступ под увеличенную область касания прыжка из сцены.
-const JUMP_HIT_OVERHANG: float = 12.0
 var _story_actions: HFlowContainer
+var _primary: GameButton
+var _secondary: Array = []
 
-# Стик и прыжок — каждый в своём углу
 @onready var stick: TouchStick = $LeftCorner
-@onready var jump: Control = $RightCorner
+@onready var actions: Control = $RightCorner
 
 
 func _ready() -> void:
 	Settings.changed.connect(_apply_settings)
 	visibility_changed.connect(_on_visibility_changed)
+	$RightCorner/ActionA.pressed.connect(_activate.bind(true))
+	$RightCorner/ActionB.pressed.connect(_activate.bind(false))
 	# Сразу и при повороте или смене окна: углы — с учётом выреза
 	SafeArea.watch(self, _apply_settings)
 
@@ -27,25 +28,40 @@ func _on_visibility_changed() -> void:
 	_fit_story_actions()
 
 
+func set_movement_visible(value: bool) -> void:
+	stick.visible = value
+	_fit_story_actions()
+
+
 func _apply_settings() -> void:
 	var left_handed: bool = Settings.left_handed
 	var insets: Vector4 = SafeArea.viewport_insets(get_viewport())
 	if not is_equal_approx(stick.anchor_left, float(left_handed)) \
 			or not is_equal_approx(stick.scale.x, Settings.touch_scale):
 		stick.reset()
-	_place(stick, HEIGHT, not left_handed, insets)
-	_place(jump, UiTokens.TOUCH_JUMP_SIZE, left_handed, insets)
+	_place(stick, Vector2.ONE * HEIGHT, not left_handed, insets)
+	_place(actions, UiTokens.TOUCH_ACTIONS_SIZE, left_handed, insets)
 	_fit_story_actions()
 
 
-func bind_story_actions(buttons: HFlowContainer) -> void:
+func bind_story_actions(buttons: HFlowContainer, primary: GameButton, secondary: Array = []) -> void:
 	_story_actions = buttons
+	_primary = primary
+	_secondary = secondary
 	buttons.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	buttons.minimum_size_changed.connect(_fit_story_actions)
 	for button: Control in buttons.get_children():
 		button.visibility_changed.connect(_fit_story_actions)
 		button.minimum_size_changed.connect(_fit_story_actions)
 	_fit_story_actions()
+
+
+func _activate(primary: bool) -> void:
+	var candidates: Array = [_primary] if primary else _secondary
+	for button: GameButton in candidates:
+		if is_instance_valid(button) and button.is_visible_in_tree() and not button.disabled:
+			button.pressed.emit()
+			return
 
 
 func _fit_story_actions() -> void:
@@ -62,23 +78,23 @@ func _fit_story_actions() -> void:
 		for button: Control in _story_actions.get_children():
 			if button.visible:
 				row_width += button.get_combined_minimum_size().x + separation
-		var stick_span: float = HEIGHT * Settings.touch_scale
-		var jump_span: float = (UiTokens.TOUCH_JUMP_SIZE + JUMP_HIT_OVERHANG) * Settings.touch_scale
-		var left_pad: float = jump_span if Settings.left_handed else stick_span
-		var right_pad: float = stick_span if Settings.left_handed else jump_span
+		var stick_span: float = HEIGHT * Settings.touch_scale if stick.visible else 0.0
+		var actions_span: float = UiTokens.TOUCH_ACTIONS_SIZE.x * Settings.touch_scale
+		var left_pad: float = actions_span if Settings.left_handed else stick_span
+		var right_pad: float = stick_span if Settings.left_handed else actions_span
 		var gap: float = 8.0
 		if row_width <= view_width - left - right - left_pad - right_pad - gap * 2.0:
 			left += left_pad + gap
 			right += right_pad + gap
 		else:
-			bottom = insets.w + MARGIN + HEIGHT * Settings.touch_scale + gap
+			bottom = insets.w + MARGIN + maxf(stick_span, UiTokens.TOUCH_ACTIONS_SIZE.y * Settings.touch_scale) + gap
 	_story_actions.offset_left = left
 	_story_actions.offset_right = -right
 	_story_actions.offset_bottom = -bottom
 	_story_actions.offset_top = -bottom - maxf(44.0, _story_actions.get_combined_minimum_size().y)
 
 
-func _place(corner: Control, side_size: float, on_left: bool, insets: Vector4) -> void:
+func _place(corner: Control, corner_size: Vector2, on_left: bool, insets: Vector4) -> void:
 	var side: float = 0.0 if on_left else 1.0
 	var edge_inset: float = insets.x if on_left else insets.z
 	corner.anchor_left = side
@@ -87,13 +103,13 @@ func _place(corner: Control, side_size: float, on_left: bool, insets: Vector4) -
 	corner.anchor_bottom = 1.0
 	if on_left:
 		corner.offset_left = MARGIN + edge_inset
-		corner.offset_right = MARGIN + edge_inset + side_size
+		corner.offset_right = MARGIN + edge_inset + corner_size.x
 	else:
-		corner.offset_left = -MARGIN - edge_inset - side_size
+		corner.offset_left = -MARGIN - edge_inset - corner_size.x
 		corner.offset_right = -MARGIN - edge_inset
-	corner.offset_top = -MARGIN - insets.w - side_size
+	corner.offset_top = -MARGIN - insets.w - corner_size.y
 	corner.offset_bottom = -MARGIN - insets.w
 	# Растём от угла экрана, а не от середины
-	corner.pivot_offset = Vector2(0.0 if on_left else side_size, side_size)
+	corner.pivot_offset = Vector2(0.0 if on_left else corner_size.x, corner_size.y)
 	corner.scale = Vector2.ONE * Settings.touch_scale
 	corner.modulate.a = Settings.touch_opacity

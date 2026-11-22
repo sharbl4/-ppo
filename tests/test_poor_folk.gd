@@ -165,26 +165,21 @@ func device_touch(point: Vector2, down: bool) -> void:
 	Input.flush_buffered_events()
 
 
-func motion(level: Node, code: Key, down: bool) -> void:
-	if not touch_mode:
-		key(code, down)
-		return
-	var controls: Node = level.get_node("TouchControls")
-	if code == KEY_SPACE:
-		var jump: Node2D = controls.get_node("RightCorner/JumpButton")
-		tap_point(jump.get_global_transform_with_canvas() * Vector2(28, 28), down, 2)
-		return
-	var stick: Control = controls.get_node("LeftCorner")
-	var offset: Vector2 = Vector2(-25 if code == KEY_A else 25, 0)
+func move_stick(level: Node, offset: Vector2, down: bool) -> void:
+	var stick: Control = level.get_node("TouchControls/LeftCorner")
 	var point: Vector2 = stick.get_global_transform_with_canvas() * (stick.size / 2.0 + offset)
 	tap_point(point, down, 1)
 
 
 func walk(level: Node, target: float, jump: bool = false, until_place: int = -1) -> void:
 	var direction: Key = KEY_D if target > level.player.position.x else KEY_A
-	if jump:
-		motion(level, KEY_SPACE, true)
-	motion(level, direction, true)
+	var offset := Vector2(25 if direction == KEY_D else -25, -25 if jump else 0)
+	if touch_mode:
+		move_stick(level, offset, true)
+	else:
+		if jump:
+			key(KEY_SPACE, true)
+		key(direction, true)
 	for frame: int in 360:
 		await physics_frame
 		if not is_instance_valid(level) or (until_place >= 0 and level.place == until_place):
@@ -192,10 +187,23 @@ func walk(level: Node, target: float, jump: bool = false, until_place: int = -1)
 		if until_place < 0 and (level.player.position.x >= target if direction == KEY_D else level.player.position.x <= target):
 			break
 	if is_instance_valid(level):
-		motion(level, direction, false)
+		if touch_mode:
+			var stick: Control = level.get_node("TouchControls/LeftCorner")
+			if jump:
+				var drag := InputEventScreenDrag.new()
+				drag.index = 1
+				drag.position = stick.get_global_transform_with_canvas() * (stick.size / 2.0 + Vector2(0, -25))
+				root.push_input(drag, true)
+			else:
+				move_stick(level, offset, false)
+		else:
+			key(direction, false)
 		if jump:
 			await frames(34)
-			motion(level, KEY_SPACE, false)
+			if touch_mode:
+				move_stick(level, Vector2(0, -25), false)
+			else:
+				key(KEY_SPACE, false)
 		await frames(3)
 	if jump:
 		print("  прыжок %s → %s, опора=%s" % [target, level.player.position, level.player.is_on_floor()])
@@ -205,7 +213,14 @@ func act(expected: String) -> void:
 	await frames(3)
 	check(chapter._act.visible and expected in chapter._act.text, "действие «%s» · %s %s" % [expected, chapter._act.text, chapter.player.position])
 	if touch_mode:
-		await click(chapter._act)
+		var action: Node2D = chapter.get_node("TouchControls/RightCorner/ActionA")
+		if action.is_visible_in_tree():
+			var point: Vector2 = action.get_global_transform_with_canvas().origin
+			tap_point(point, true, 2)
+			await frames(1)
+			tap_point(point, false, 2)
+		else:
+			await click(chapter._act)
 	else:
 		key(KEY_E, true)
 		await frames(1)

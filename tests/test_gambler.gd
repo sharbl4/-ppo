@@ -238,11 +238,11 @@ func skate(target: float) -> void:
 func lane(index: int) -> void:
 	if chapter.duel.lane != index:
 		if touch:
-			var button: Node2D = chapter.get_node("TouchControls/RightCorner/JumpButton")
-			var center: Vector2 = button.get_global_transform_with_canvas() * Vector2(28, 28)
-			root.push_input(touch_event(center, true, 2), true)
+			var stick: Control = chapter.get_node("TouchControls/LeftCorner")
+			var point: Vector2 = stick.get_global_transform_with_canvas() * (stick.size / 2.0 + Vector2(0, -25))
+			root.push_input(touch_event(point, true, 2), true)
 			await frames(2)
-			root.push_input(touch_event(center, false, 2), true)
+			root.push_input(touch_event(point, false, 2), true)
 		else:
 			key(KEY_SPACE, true)
 			await frames(2)

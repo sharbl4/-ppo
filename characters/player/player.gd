@@ -7,6 +7,8 @@ const RUN_HINT_SECONDS: float = 0.5
 const FLOOR_NORMAL_Y: float = -0.7
 ## Наклон в полёте растёт со скоростью бега, но не больше, чем при такой её доле
 const MAX_AIR_TILT_RUN: float = 1.5
+const CROUCH_HEIGHT: float = 0.62
+const CROUCH_SPEED: float = 0.45
 ## Конец бонуса «Омская птица»: крылья мигают с этим периодом, секунд
 ## (видны первую половину), а с «меньше вспышек» тускнеют до этой прозрачности
 const WINGS_BLINK_PERIOD: float = 0.2
@@ -97,6 +99,11 @@ var gliding: bool = false
 var coyote_timer: float = 0.0
 # Куда смотрит герой: 1 — вправо, -1 — влево (Body.scale.x)
 var facing: float = 1.0
+var crouching: bool = false
+var _standing_shape: RectangleShape2D
+var _crouching_shape: RectangleShape2D
+var _standing_center: Vector2
+var _head_clearance: PhysicsShapeQueryParameters2D
 
 # Неуязвим после удара врага или возврата после ямы
 var _invulnerable: bool = false
@@ -121,6 +128,7 @@ var _turn_dust_timer: float = 0.0
 
 @onready var body: Node2D = $Body
 @onready var pose: Pose = $Body/Pose
+@onready var _collision: CollisionShape2D = $CollisionShape2D
 
 @onready var wings: Node2D = $Body/Pose/Wings
 @onready var _left_wing: Node2D = $Body/Pose/Wings/LeftWing
@@ -131,6 +139,15 @@ func _ready() -> void:
 	HitStop.reset()
 	start_position = global_position
 	pose.use_sheets(ShopCatalog.skin_dir(Progress.equipped_skin))
+	_standing_shape = _collision.shape
+	_standing_center = _collision.position
+	_crouching_shape = _standing_shape.duplicate()
+	_crouching_shape.size.y *= CROUCH_HEIGHT
+	var headroom := RectangleShape2D.new()
+	headroom.size = Vector2(_standing_shape.size.x - 0.1, _standing_shape.size.y - _crouching_shape.size.y - 0.1)
+	_head_clearance = PhysicsShapeQueryParameters2D.new()
+	_head_clearance.shape = headroom
+	_head_clearance.exclude = [get_rid()]
 	# По группе героя находят враги (например, сорока)
 	add_to_group("player")
 
@@ -179,14 +196,17 @@ func _physics_process(delta: float) -> void:
 		if _invulnerable_timer <= 0.0:
 			_end_invulnerability()
 
+	_update_crouch()
 	# Падаем, пока не стоим на земле
 	if not is_on_floor():
 		velocity.y += gravity * delta
 
+	var stick_jump_held: bool = Input.is_action_pressed(&"touch_jump")
+	var jump_held: bool = stick_jump_held or Input.is_action_pressed(&"jump")
 	# С птицей: падаем медленно, пока зажат прыжок. Подъём не трогаем
 	gliding = false
 	if GameState.has_bonus(&"glide") and not is_on_floor() and velocity.y > 0.0 \
-			and Input.is_action_pressed("jump"):
+			and jump_held:
 		velocity.y = minf(velocity.y, glide_fall_speed)
 		gliding = true
 
@@ -194,11 +214,11 @@ func _physics_process(delta: float) -> void:
 	if is_on_floor():
 		coyote_timer = coyote_time
 		_jump_rising = false
-	# Прыжок только по нажатию, удержание не прыгает снова.
-	# Нажатие ждёт jump_buffer_time секунд: нажал чуть раньше приземления — прыгнет
-	if Input.is_action_just_pressed("jump"):
+	# Нажатие запоминается на короткое время. Удержание стика повторяет прыжок с земли.
+	if Input.is_action_just_pressed(&"jump") or Input.is_action_just_pressed(&"touch_jump"):
 		_jump_buffer_timer = jump_buffer_time
-	if _jump_buffer_timer > 0.0 and coyote_timer > 0.0:
+	var jump_requested: bool = _jump_buffer_timer > 0.0 or (stick_jump_held and is_on_floor())
+	if jump_requested and coyote_timer > 0.0 and not crouching:
 		velocity.y = jump_velocity
 		_jump_buffer_timer = 0.0
 		coyote_timer = 0.0
@@ -217,7 +237,7 @@ func _physics_process(delta: float) -> void:
 			# Долетел до вершины с зажатой кнопкой — длинный прыжок
 			_jump_rising = false
 			Progress.mark_done(&"long_jump")
-		elif not Input.is_action_pressed("jump"):
+		elif not jump_held:
 			velocity.y *= jump_cut_multiplier
 			_jump_rising = false
 			Progress.mark_done(&"short_jump")
@@ -229,12 +249,34 @@ func _physics_process(delta: float) -> void:
 		# -1 влево, 1 вправо, 0 стоим
 		var direction: float = Input.get_axis("move_left", "move_right")
 		velocity.x = direction * get_run_speed()
+		if crouching:
+			velocity.x *= CROUCH_SPEED
 
 	# Скорость падения до касания земли — для силы приземления
 	var fall_speed: float = velocity.y
 	move_and_slide()
 	_note_hint_actions(delta)
 	_animate(delta, fall_speed)
+
+
+func _update_crouch() -> void:
+	if Input.is_action_pressed(&"crouch") and knockback_timer <= 0.0 and (is_on_floor() or crouching):
+		_set_crouching(true)
+	elif crouching:
+		# Проверяем только место для головы: пол и опора под ногами вне запроса.
+		var center: Vector2 = _standing_center - Vector2(0, _crouching_shape.size.y * 0.5)
+		_head_clearance.transform = global_transform.translated_local(center)
+		_head_clearance.collision_mask = collision_mask
+		if get_world_2d().direct_space_state.intersect_shape(_head_clearance, 1).is_empty():
+			_set_crouching(false)
+
+
+func _set_crouching(value: bool) -> void:
+	if crouching == value:
+		return
+	crouching = value
+	_collision.shape = _crouching_shape if crouching else _standing_shape
+	_collision.position = _standing_center + Vector2(0, (_standing_shape.size.y - _collision.shape.size.y) * 0.5)
 
 
 ## Скорость бега с учётом множителя бега и бонуса «Кофе»
@@ -294,7 +336,7 @@ func start_invulnerability() -> void:
 func bounce() -> void:
 	_jump_rising = false
 	pose.squash(jump_stretch)
-	if Input.is_action_pressed("jump"):
+	if Input.is_action_pressed(&"jump") or Input.is_action_pressed(&"touch_jump"):
 		velocity.y = stomp_bounce_high
 	else:
 		velocity.y = stomp_bounce
@@ -357,6 +399,8 @@ func _animate(delta: float, fall_speed: float) -> void:
 	if knockback_timer > 0.0:
 		pose.play(&"hurt")
 		tilt_degrees = -hurt_tilt_degrees
+	elif crouching:
+		pose.play(&"crouch", run_amount * 2.0)
 	elif not on_floor:
 		if gliding:
 			pose.play(&"glide")
@@ -405,8 +449,7 @@ func _end_invulnerability() -> void:
 
 ## Нижний край героя (по форме коллизии)
 func _bottom_y() -> float:
-	var shape: RectangleShape2D = $CollisionShape2D.shape
-	return global_position.y + shape.size.y / 2.0
+	return _collision.to_global(Vector2(0, _collision.shape.size.y * 0.5)).y
 
 
 ## Вернуть героя к последней кофейне (или на старт) и дать неуязвимость,
@@ -421,5 +464,6 @@ func _respawn() -> void:
 	coyote_timer = 0.0
 	_jump_buffer_timer = 0.0
 	_jump_rising = false
+	_set_crouching(false)
 	pose.reset()
 	start_invulnerability()
