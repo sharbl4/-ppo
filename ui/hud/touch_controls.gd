@@ -8,6 +8,7 @@ const HEIGHT: float = UiTokens.TOUCH_HEIGHT
 var _story_actions: HFlowContainer
 var _primary: GameButton
 var _secondary: Array = []
+var _touch_scale: float = 1.0
 
 @onready var stick: TouchStick = $LeftCorner
 @onready var actions: Control = $RightCorner
@@ -36,11 +37,14 @@ func set_movement_visible(value: bool) -> void:
 func _apply_settings() -> void:
 	var left_handed: bool = Settings.left_handed
 	var insets: Vector4 = SafeArea.viewport_insets(get_viewport())
-	if not is_equal_approx(stick.anchor_left, float(left_handed)) \
-			or not is_equal_approx(stick.scale.x, Settings.touch_scale):
-		stick.reset()
+	var available: float = get_viewport().get_visible_rect().size.x - insets.x - insets.z
+	var controls_width: float = HEIGHT + UiTokens.TOUCH_ACTIONS_SIZE.x
+	_touch_scale = minf(Settings.touch_scale, maxf(0.0, available - MARGIN * 3.0) / controls_width)
+	var previous: Transform2D = stick.get_global_transform_with_canvas()
 	_place(stick, Vector2.ONE * HEIGHT, not left_handed, insets)
 	_place(actions, UiTokens.TOUCH_ACTIONS_SIZE, left_handed, insets)
+	if not previous.is_equal_approx(stick.get_global_transform_with_canvas()):
+		stick.reset()
 	_fit_story_actions()
 
 
@@ -57,6 +61,8 @@ func bind_story_actions(buttons: HFlowContainer, primary: GameButton, secondary:
 
 
 func _activate(primary: bool) -> void:
+	if get_tree().paused:
+		return
 	var candidates: Array = [_primary] if primary else _secondary
 	for button: GameButton in candidates:
 		if is_instance_valid(button) and button.is_visible_in_tree() and not button.disabled:
@@ -78,8 +84,8 @@ func _fit_story_actions() -> void:
 		for button: Control in _story_actions.get_children():
 			if button.visible:
 				row_width += button.get_combined_minimum_size().x + separation
-		var stick_span: float = HEIGHT * Settings.touch_scale if stick.visible else 0.0
-		var actions_span: float = UiTokens.TOUCH_ACTIONS_SIZE.x * Settings.touch_scale
+		var stick_span: float = HEIGHT * _touch_scale if stick.visible else 0.0
+		var actions_span: float = UiTokens.TOUCH_ACTIONS_SIZE.x * _touch_scale
 		var left_pad: float = actions_span if Settings.left_handed else stick_span
 		var right_pad: float = stick_span if Settings.left_handed else actions_span
 		var gap: float = 8.0
@@ -87,7 +93,7 @@ func _fit_story_actions() -> void:
 			left += left_pad + gap
 			right += right_pad + gap
 		else:
-			bottom = insets.w + MARGIN + maxf(stick_span, UiTokens.TOUCH_ACTIONS_SIZE.y * Settings.touch_scale) + gap
+			bottom = insets.w + MARGIN + maxf(stick_span, UiTokens.TOUCH_ACTIONS_SIZE.y * _touch_scale) + gap
 	_story_actions.offset_left = left
 	_story_actions.offset_right = -right
 	_story_actions.offset_bottom = -bottom
@@ -111,5 +117,5 @@ func _place(corner: Control, corner_size: Vector2, on_left: bool, insets: Vector
 	corner.offset_bottom = -MARGIN - insets.w
 	# Растём от угла экрана, а не от середины
 	corner.pivot_offset = Vector2(0.0 if on_left else corner_size.x, corner_size.y)
-	corner.scale = Vector2.ONE * Settings.touch_scale
+	corner.scale = Vector2.ONE * maxf(_touch_scale, 0.001)
 	corner.modulate.a = Settings.touch_opacity

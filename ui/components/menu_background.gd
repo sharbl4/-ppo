@@ -37,6 +37,10 @@ const SEED: int = 55
 var _far: Array[Rect2] = []
 var _near: Array[Rect2] = []
 var _sky: GradientTexture2D
+var _cloud_layer: Node2D
+var _far_layer: Node2D
+var _near_layer: Node2D
+var _ground_layer: Node2D
 
 
 func _init() -> void:
@@ -54,9 +58,34 @@ func _init() -> void:
 	_sky.fill_to = Vector2(0.5, 1.0)
 
 
+func _ready() -> void:
+	_cloud_layer = _make_layer(_draw_clouds)
+	_far_layer = _make_layer(_draw_city.bind(_far, UiTokens.with_alpha(UiTokens.PRIMARY, UiTokens.BACKGROUND_FAR_ALPHA)))
+	_near_layer = _make_layer(_draw_city.bind(_near, UiTokens.with_alpha(UiTokens.PRIMARY_DARK, UiTokens.BACKGROUND_NEAR_ALPHA)))
+	_ground_layer = _make_layer(_draw_ground)
+	resized.connect(_resize_layers)
+
+
+func _make_layer(paint: Callable) -> Node2D:
+	var layer: Node2D = Node2D.new()
+	add_child(layer, false, Node.INTERNAL_MODE_BACK)
+	layer.draw.connect(paint.bind(layer))
+	return layer
+
+
+func _resize_layers() -> void:
+	queue_redraw()
+	for layer: Node2D in [_cloud_layer, _far_layer, _near_layer, _ground_layer]:
+		layer.queue_redraw()
+
+
 func _process(_delta: float) -> void:
-	if not Engine.is_editor_hint() and moving and not UiMotion.reduced():
-		queue_redraw()
+	if not is_visible_in_tree():
+		return
+	var time: float = elapsed()
+	_cloud_layer.position.x = -fmod(time * UiTokens.BACKGROUND_SPEED_CLOUDS, CLOUD_TILE)
+	_far_layer.position.x = -fmod(time * UiTokens.BACKGROUND_SPEED_FAR, TILE)
+	_near_layer.position.x = -fmod(time * UiTokens.BACKGROUND_SPEED_NEAR, TILE)
 
 
 ## Сколько секунд фон уже плывёт (общее для всех экранов; стоит — 0)
@@ -67,17 +96,14 @@ func elapsed() -> float:
 
 
 func _draw() -> void:
-	var time: float = elapsed()
 	draw_texture_rect(_sky, Rect2(Vector2.ZERO, size), false)
 	draw_circle(size * SUN_POSITION, SUN_RADIUS, UiTokens.with_alpha(UiTokens.GOLD, SUN_ALPHA), true, -1.0, true)
-	_draw_clouds(time * UiTokens.BACKGROUND_SPEED_CLOUDS)
+
+
+func _draw_ground(layer: Node2D) -> void:
 	var ground_y: float = size.y - UiTokens.BACKGROUND_GROUND
-	_draw_city(_far, time * UiTokens.BACKGROUND_SPEED_FAR, ground_y,
-			UiTokens.with_alpha(UiTokens.PRIMARY, UiTokens.BACKGROUND_FAR_ALPHA))
-	_draw_city(_near, time * UiTokens.BACKGROUND_SPEED_NEAR, ground_y,
-			UiTokens.with_alpha(UiTokens.PRIMARY_DARK, UiTokens.BACKGROUND_NEAR_ALPHA))
-	draw_rect(Rect2(0.0, ground_y, size.x, UiTokens.BACKGROUND_GROUND), UiTokens.PRIMARY)
-	draw_rect(Rect2(0.0, ground_y, size.x, UiTokens.OUTLINE), UiTokens.PRIMARY_DARK)
+	layer.draw_rect(Rect2(0.0, ground_y, size.x, UiTokens.BACKGROUND_GROUND), UiTokens.PRIMARY)
+	layer.draw_rect(Rect2(0.0, ground_y, size.x, UiTokens.OUTLINE), UiTokens.PRIMARY_DARK)
 
 
 ## Дома куска: x и ширина в пикселях куска, высота — доля экрана (в y)
@@ -91,23 +117,24 @@ func _make_buildings(random: RandomNumberGenerator, count: int, heights: Vector2
 	return result
 
 
-## Город, сдвинутый влево на offset, куски повторяются на всю ширину
-func _draw_city(buildings: Array[Rect2], offset: float, ground_y: float, color: Color) -> void:
-	var shift: float = -fmod(offset, TILE)
-	while shift < size.x:
+## Запас в один кусок заполняет правый край при движении слоя.
+func _draw_city(layer: Node2D, buildings: Array[Rect2], color: Color) -> void:
+	var ground_y: float = size.y - UiTokens.BACKGROUND_GROUND
+	var shift: float = 0.0
+	while shift < size.x + TILE:
 		for building: Rect2 in buildings:
 			var height: float = building.size.y * size.y
-			draw_rect(Rect2(shift + building.position.x, ground_y - height, building.size.x, height), color)
+			layer.draw_rect(Rect2(shift + building.position.x, ground_y - height, building.size.x, height), color)
 		shift += TILE
 
 
-func _draw_clouds(offset: float) -> void:
-	var shift: float = -fmod(offset, CLOUD_TILE)
-	while shift < size.x:
+func _draw_clouds(layer: Node2D) -> void:
+	var shift: float = 0.0
+	while shift < size.x + CLOUD_TILE:
 		for cloud: Vector3 in CLOUDS:
 			var center: Vector2 = Vector2(shift + cloud.x, cloud.y * size.y)
 			var radius: float = cloud.z
 			for part: Vector3 in CLOUD_PARTS:
-				draw_circle(center + Vector2(part.x, part.y) * radius, radius * part.z, UiTokens.WHITE,
+				layer.draw_circle(center + Vector2(part.x, part.y) * radius, radius * part.z, UiTokens.WHITE,
 						true, -1.0, true)
 		shift += CLOUD_TILE

@@ -32,8 +32,10 @@ func run() -> void:
 	test_no_cutout()
 	test_landscape_notch()
 	test_wide_viewport()
+	test_viewport_transform()
 	test_invalid_rect()
 	test_desktop_fullscreen()
+	test_wayland_output()
 	await test_watch_resize()
 	await test_watch_rotation()
 	await test_margin()
@@ -81,6 +83,15 @@ func test_wide_viewport() -> void:
 			== Vector4(24, 0, 0, 0), "ровно 24 px не становится 25 из-за дроби")
 
 
+func test_viewport_transform() -> void:
+	print("Преобразование viewport с полосами по краям окна")
+	var client := Rect2i(100, 50, 1440, 720)
+	var transform := Transform2D(0.0, Vector2(2, 2), 0.0, Vector2(80, 0))
+	check(safe_area.insets_for_rect(Rect2i(200, 50, 1320, 720), client,
+			Vector2(640, 360), Rect2i(), transform) == Vector4(10, 0, 0, 0),
+			"вырез обрезает только 20 физических пикселей самого viewport")
+
+
 func test_invalid_rect() -> void:
 	print("Испорченные данные дисплея")
 	check(insets(Rect2i(2000, 2000, 0, 0), Rect2i(0, 0, 100, 100), Vector2(640, 360)) == Vector4.ZERO,
@@ -97,6 +108,13 @@ func test_desktop_fullscreen() -> void:
 			"совпадает с рабочей областью — выреза нет, отступов нет")
 	check(insets(work_area, Rect2i(0, 0, 1920, 1200), Vector2(640, 400)) == Vector4(0, 0, 0, 20),
 			"без этой проверки панель задач дала бы 20 px снизу")
+
+
+func test_wayland_output() -> void:
+	print("Wayland: портретный output и альбомное окно")
+	var output := Rect2i(0, 0, 720, 1440)
+	check(insets(output, Rect2i(0, 0, 1440, 720), Vector2(720, 360), output) == Vector4.ZERO,
+			"fallback Wayland не создаёт ложный правый отступ в 360 px")
 
 
 func test_watch_resize() -> void:

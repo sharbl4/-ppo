@@ -1,6 +1,6 @@
 # Сборка RPM для Авроры
 
-GitVerse собирает `ru.shertwg.escapefromomsk` версии `0.1.6` для ARMv7 (armv7hl). Запустите
+GitVerse собирает `ru.shertwg.escapefromomsk` версии `0.1.7` для ARMv7 (armv7hl). Запустите
 `Aurora OS ARMv7 RPM` вручную в CI/CD или отправьте ветку `aurora-armv7` в GitVerse.
 При успешной сборке в запуске появится артефакт `aurora-armv7-rpm`.
 

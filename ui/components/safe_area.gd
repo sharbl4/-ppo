@@ -30,37 +30,43 @@ static func viewport_insets(viewport: Viewport) -> Vector4:
 		return simulated
 	if viewport == null or DisplayServer.get_name() == "headless":
 		return Vector4.ZERO
-	var window_size: Vector2i = DisplayServer.window_get_size()
-	var window_rect: Rect2i = Rect2i(DisplayServer.window_get_position(), window_size)
-	# На телефоне безопасной области верим всегда; на остальных — только если она
-	# не совпадает с рабочей областью (иначе это панель задач, а не вырез)
-	var usable_rect: Rect2i = Rect2i() if OS.has_feature("mobile") else DisplayServer.screen_get_usable_rect()
+	var window: Window = viewport as Window
+	if window == null:
+		return Vector4.ZERO
+	var window_rect: Rect2i = Rect2i(window.position, window.size)
+	# Шаблон Авроры помечен mobile, но Wayland возвращает размер output
+	# вместо safe area. Output и окно могут иметь разную ориентацию или масштаб.
+	var has_native_safe_area: bool = OS.has_feature("mobile") and DisplayServer.get_name() != "Wayland"
+	var usable_rect: Rect2i = Rect2i() if has_native_safe_area \
+			else DisplayServer.screen_get_usable_rect(window.current_screen)
+	var to_window: Transform2D = window.get_final_transform() * window.global_canvas_transform.affine_inverse()
 	return insets_for_rect(DisplayServer.get_display_safe_area(), window_rect,
-			viewport.get_visible_rect().size, usable_rect)
+			window.get_visible_rect().size, usable_rect, to_window)
 
 
 ## Отступы по прямоугольникам (вынесено, чтобы проверять вырезы без устройства).
 ## usable_rect — рабочая область экрана: совпадает с safe_rect — выреза нет (ПК), нули
 static func insets_for_rect(safe_rect: Rect2i, window_rect: Rect2i, logical_size: Vector2,
-		usable_rect: Rect2i = Rect2i()) -> Vector4:
+		usable_rect: Rect2i = Rect2i(), to_window: Transform2D = Transform2D.IDENTITY) -> Vector4:
 	if safe_rect == usable_rect:
 		return Vector4.ZERO
 	if window_rect.size.x <= 0 or window_rect.size.y <= 0 \
 			or logical_size.x <= 0.0 or logical_size.y <= 0.0:
 		return Vector4.ZERO
-	var left: int = maxi(window_rect.position.x, safe_rect.position.x)
-	var top: int = maxi(window_rect.position.y, safe_rect.position.y)
-	var right: int = mini(window_rect.end.x, safe_rect.end.x)
-	var bottom: int = mini(window_rect.end.y, safe_rect.end.y)
-	if right <= left or bottom <= top:
+	var safe: Rect2 = Rect2(safe_rect.intersection(window_rect))
+	if not safe.has_area():
 		return Vector4.ZERO
-	var scale_x: float = logical_size.x / float(window_rect.size.x)
-	var scale_y: float = logical_size.y / float(window_rect.size.y)
+	safe.position -= Vector2(window_rect.position)
+	var viewport_rect := Rect2(Vector2.ZERO, logical_size)
+	var scale_to_window := Vector2(window_rect.size) / logical_size
+	if to_window == Transform2D.IDENTITY:
+		to_window = Transform2D(0.0, scale_to_window, 0.0, Vector2.ZERO)
+	safe = viewport_rect.intersection(to_window.affine_inverse() * safe)
+	if not safe.has_area():
+		return Vector4.ZERO
 	return Vector4(
-			_round_up((left - window_rect.position.x) * scale_x),
-			_round_up((top - window_rect.position.y) * scale_y),
-			_round_up((window_rect.end.x - right) * scale_x),
-			_round_up((window_rect.end.y - bottom) * scale_y))
+			_round_up(safe.position.x), _round_up(safe.position.y),
+			_round_up(logical_size.x - safe.end.x), _round_up(logical_size.y - safe.end.y))
 
 
 ## Звать callback (без аргументов) сразу и всякий раз, когда отступы могут поменяться.
