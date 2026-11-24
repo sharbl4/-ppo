@@ -222,8 +222,6 @@ const COIN_FLY_TIME: float = 0.5
 const FLASH_BRIGHTNESS: float = 1.6
 
 # ---------- Игра: оверлеи и HUD ----------
-## Пауза: снимок кадра под шторкой уменьшаем во столько раз — растянутый обратно, он размыт
-const PAUSE_BLUR_DOWNSCALE: int = 12
 ## Конфетти (рекорд, финал): сколько бумажек, их размер, px, сила тяжести, px/с², и сколько живут, с
 const CONFETTI_COUNT: int = 70
 const CONFETTI_SIZE: Vector2 = Vector2(6, 3)

@@ -1,10 +1,8 @@
 extends CanvasLayer
 
-## Пауза поверх уровня — шторка сверху (Sheet) над размытым кадром игры:
+## Пауза поверх уровня — шторка сверху (Sheet) над затемнённым кадром игры:
 ## «Продолжить», ниже в ряд «Заново», «Настройки», «В меню». Закрыть шторку (смахнуть
 ## вверх, крестик, касание по затемнению, Escape, «назад» телефона) — тоже «Продолжить».
-## Размытие дешёвое: при открытии один снимок кадра, уменьшенный в PAUSE_BLUR_DOWNSCALE
-## раз и растянутый обратно (без шейдера на каждый кадр).
 ## Настройки — шторка поверх паузы (SettingsSheet); пока она открыта, Escape и «назад»
 ## закрывают её, а не паузу.
 ## Работает всегда (process_mode = Always): ловит Escape и уход приложения в фон
@@ -24,10 +22,7 @@ var settings: SettingsSheet = null
 # Шторка паузы, пока пауза открыта (или null)
 var _sheet: Sheet = null
 var _buttons: Dictionary[String, GameButton] = {}
-var _blur_tween: Tween
-
 @onready var _root: Control = $Root
-@onready var _blur: TextureRect = $Root/Blur
 
 
 func _ready() -> void:
@@ -92,7 +87,6 @@ func get_button(button_name: String) -> GameButton:
 
 func _on_game_paused() -> void:
 	MenuScreen.apply_focus_frame(_root)
-	_show_blur()
 	_sheet = _make_sheet()
 	_sheet.closed.connect(_on_sheet_closed)
 	_sheet.open(_root)
@@ -104,7 +98,6 @@ func _on_game_resumed() -> void:
 		var sheet: Sheet = _sheet
 		_sheet = null
 		sheet.close(false)
-	_hide_blur()
 
 
 ## Шторку закрыли сами (смахнули, крестик, Escape) — продолжаем
@@ -122,8 +115,9 @@ func _make_sheet() -> Sheet:
 			GameButton.Variant.PRIMARY)
 	resume.size_preset = GameButton.Size.LARGE
 	resume.pressed.connect(GameState.resume_game)
-	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override(&"separation", UiTokens.SPACE_2)
+	var row: HFlowContainer = HFlowContainer.new()
+	row.add_theme_constant_override(&"h_separation", UiTokens.SPACE_2)
+	row.add_theme_constant_override(&"v_separation", UiTokens.SPACE_1)
 	sheet.body.add_child(row)
 	var restart_text: String = "С начала" if GameState.current_level_path in [Levels.CHAPTER_ONE, Levels.CHAPTER_TWO, Levels.CHAPTER_THREE] else "Заново"
 	_add_button(row, "RestartButton", restart_text, &"rotate-ccw",
@@ -147,35 +141,6 @@ func _add_button(parent: Control, button_name: String, text: String, icon: Strin
 	parent.add_child(button)
 	_buttons[button_name] = button
 	return button
-
-
-## Размытый кадр игры под шторкой: снимок, уменьшенный и растянутый обратно.
-## Без снимка (нет экрана — тесты без окна) — только затемнение шторки
-func _show_blur() -> void:
-	var image: Image = null
-	if DisplayServer.get_name() != "headless":
-		image = get_viewport().get_texture().get_image()
-	if image == null or image.is_empty():
-		return
-	var scale_down: int = UiTokens.PAUSE_BLUR_DOWNSCALE
-	image.resize(maxi(int(image.get_width() / float(scale_down)), 1),
-			maxi(int(image.get_height() / float(scale_down)), 1),
-			Image.INTERPOLATE_BILINEAR)
-	_blur.texture = ImageTexture.create_from_image(image)
-	_blur.visible = true
-	_blur.modulate.a = 0.0
-	_blur_tween = UiMotion.restart(self, _blur_tween)
-	UiMotion.ease_property(_blur_tween, _blur, ^"modulate:a", 1.0,
-			UiMotion.fade_time(UiTokens.DURATION_NORMAL), UiTokens.EASE_APPEAR)
-
-
-func _hide_blur() -> void:
-	if not _blur.visible:
-		return
-	_blur_tween = UiMotion.restart(self, _blur_tween)
-	UiMotion.ease_property(_blur_tween, _blur, ^"modulate:a", 0.0,
-			UiMotion.fade_time(UiTokens.DURATION_SMOOTH), UiTokens.EASE_LEAVE)
-	_blur_tween.tween_callback(_blur.hide)
 
 
 func _on_menu_pressed() -> void:

@@ -39,6 +39,7 @@ func _ready() -> void:
 	_round_row.add_theme_constant_override(&"separation", UiTokens.SPACE_5)
 	for content: Control in [_play_pulse, _round_row]:
 		content.minimum_size_changed.connect(_sync_button_slot.bind(content))
+		content.get_parent_control().get_parent_control().resized.connect(_sync_button_slot.bind(content))
 		_sync_button_slot(content)
 	_play_button.pressed.connect(GameState.go_to_scene.bind(LEVEL_SELECT))
 	_shop_button.pressed.connect(GameState.go_to_scene.bind(SHOP))
@@ -94,7 +95,17 @@ func _appear() -> void:
 
 ## VBox раскладывает слоты, а содержимое внутри них может двигаться независимо.
 func _sync_button_slot(content: Control) -> void:
-	content.get_parent_control().custom_minimum_size = content.get_combined_minimum_size()
+	var fit: Control = content.get_parent_control()
+	var slot: Control = fit.get_parent_control()
+	var minimum: Vector2 = content.get_combined_minimum_size()
+	var pulse: float = UiTokens.PULSE_SCALE if content == _play_pulse else UiTokens.ROW_PULSE_SCALE
+	var width: float = maxf(slot.size.x, minimum.x * pulse)
+	var factor: float = minf(1.0, slot.size.x / maxf(minimum.x * pulse, 1.0))
+	slot.custom_minimum_size.y = minimum.y
+	fit.size = Vector2(width, minimum.y)
+	fit.scale = Vector2.ONE * factor
+	fit.position = Vector2((slot.size.x - width * factor) / 2.0, (slot.size.y - minimum.y * factor) / 2.0)
+	UiMotion.center_pivot(content)
 
 
 ## Вызывается роутером после того, как заголовок заставки приехал на место логотипа.
@@ -111,7 +122,7 @@ func begin_splash_menu_entrance() -> void:
 
 
 func _slide_buttons(tween: Tween, content: Control, shift: float, delay: float) -> void:
-	content.position.y = shift
+	content.position.y = shift / maxf(content.get_parent_control().scale.y, 0.001)
 	content.show()
 	UiMotion.ease_property(tween, content, ^"position:y", 0.0, UiTokens.DURATION_TRANSITION,
 			UiTokens.EASE_APPEAR).set_delay(delay)

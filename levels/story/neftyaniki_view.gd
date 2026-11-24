@@ -84,7 +84,7 @@ func refresh_background() -> void:
 
 
 func _uses_static_background(stage: int) -> bool:
-	return (stage == chapter.Place.TERMINAL or stage == chapter.Place.CAMPUS
+	return (stage == chapter.Place.BUS or stage == chapter.Place.TERMINAL or stage == chapter.Place.CAMPUS
 		or stage == chapter.Place.COURT or _is_omgtu_interior(stage))
 
 
@@ -105,14 +105,13 @@ func _draw() -> void:
 			draw_texture_rect(_background_viewport.get_texture(), Rect2(_background_bounds), false)
 		else:
 			_draw_static_background(stage, width)
-		if not indoors:
+		if not indoors and stage != chapter.Place.BUS:
 			_winter_clouds(width, sky_time, 3.0)
 		match stage:
+			chapter.Place.BUS: _saloon()
 			chapter.Place.TERMINAL: _terminal_motion(width)
 			chapter.Place.CAMPUS: _campus_motion(width)
 			chapter.Place.COURT: _campus_court_motion()
-	elif stage == chapter.Place.BUS:
-		_saloon()
 	else:
 		_street(width, sky_time)
 		match stage:
@@ -141,6 +140,7 @@ func _draw() -> void:
 
 func _draw_static_background(stage: int, width: int) -> void:
 	match stage:
+		chapter.Place.BUS: _paz_shell()
 		chapter.Place.COURT: _campus_court()
 		chapter.Place.CAMPUS, chapter.Place.TERMINAL:
 			_street(width)
@@ -237,7 +237,6 @@ func _saloon() -> void:
 	var bump: float = roundf(sin(chapter.clock * 37) * chapter.scene_bump * 0.45)
 	if phantom:
 		bump += roundf(sin(smoothstep(chapter.BUS_BRAKE_AT, chapter.BUS_STOP_AT, age) * PI) * 2.0)
-	_paz_shell()
 	var glimpse: float = smoothstep(0.56, 0.94, age) * (1.0 - smoothstep(1.65, 2.22, age)) if phantom else 0.0
 	var university: float = (1.0 - smoothstep(0.10, 0.72, age)) if phantom else float(ride == chapter.Ride.REQUEST)
 	var refinery: float = smoothstep(1.90, 2.75, age) if phantom else float(arrived)

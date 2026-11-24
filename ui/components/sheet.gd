@@ -50,6 +50,7 @@ var _grip: VBoxContainer
 var _scroll: ScrollContainer
 var _body_inset: MarginContainer
 var _title_label: Label
+var _safe_insets: Vector4
 # На сколько px шторка сейчас сдвинута за свой край экрана (0 — открыта)
 var _drop: float = 0.0:
 	set(value):
@@ -115,7 +116,8 @@ func _init() -> void:
 	bottom_bar.minimum_size_changed.connect(_layout)
 
 	_scroll = ScrollContainer.new()
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# Содержимое прокручивается при крайней тесноте и не расширяет панель за safe area.
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.follow_focus = true
 	_scroll.get_v_scroll_bar().custom_minimum_size.x = UiTokens.SPACE_2
@@ -144,8 +146,7 @@ func focus_target() -> Control:
 
 ## Высота шторки: по содержимому, но не выше max_share экрана (fixed_height — ровно max_share)
 func sheet_height() -> float:
-	var insets: Vector4 = SafeArea.viewport_insets(get_viewport())
-	var safe_height: float = maxf(size.y - insets.y - insets.w, 0.0)
+	var safe_height: float = maxf(size.y - _safe_insets.y - _safe_insets.w, 0.0)
 	if fixed_height:
 		return safe_height * max_share
 	var wanted: float = _panel.get_combined_minimum_size().y + _body_inset.get_combined_minimum_size().y
@@ -199,26 +200,25 @@ func _animate_out(parallel: Tween) -> void:
 func _layout() -> void:
 	if _panel == null:
 		return
-	var insets: Vector4 = SafeArea.viewport_insets(get_viewport())
-	var safe_width: float = maxf(size.x - insets.x - insets.z, 0.0)
+	_safe_insets = SafeArea.viewport_insets(get_viewport())
+	var safe_width: float = maxf(size.x - _safe_insets.x - _safe_insets.z, 0.0)
 	_panel.size = Vector2(minf(UiTokens.SHEET_WIDTH, safe_width), sheet_height())
 	_place()
 
 
 ## Насколько сдвинуть шторку, чтобы она целиком ушла за край (вместе с отступом выреза)
 func _hidden_drop() -> float:
-	var insets: Vector4 = SafeArea.viewport_insets(get_viewport())
-	return sheet_height() + (insets.y if edge == Edge.TOP else insets.w)
+	return sheet_height() + (_safe_insets.y if edge == Edge.TOP else _safe_insets.w)
 
 
 ## Шторка у своего края по центру, сдвинута за край на _drop
 func _place() -> void:
 	if _panel == null:
 		return
-	var insets: Vector4 = SafeArea.viewport_insets(get_viewport())
+	var insets: Vector4 = _safe_insets
 	var y: float = insets.y - _drop if edge == Edge.TOP \
 			else size.y - insets.w - _panel.size.y + _drop
-	_panel.position = Vector2(insets.x + (size.x - insets.x - insets.z - _panel.size.x) / 2.0, y)
+	_panel.position = Vector2(insets.x + maxf(size.x - insets.x - insets.z - _panel.size.x, 0.0) / 2.0, y)
 
 
 func _kill_drag_tween() -> void:

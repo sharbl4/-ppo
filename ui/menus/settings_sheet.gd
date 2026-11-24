@@ -37,7 +37,12 @@ func _init() -> void:
 	# Вкладки — над прокруткой: длинная страница листается, а они остаются на месте
 	tabs = (load("res://ui/components/segmented_tabs.tscn") as PackedScene).instantiate()
 	tabs.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	top_bar.add_child(tabs)
+	var tab_scroll: ScrollContainer = ScrollContainer.new()
+	tab_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tab_scroll.follow_focus = true
+	tab_scroll.get_h_scroll_bar().custom_minimum_size.y = UiTokens.SPACE_2
+	top_bar.add_child(tab_scroll)
+	tab_scroll.add_child(tabs)
 	_pages = Control.new()
 	_pages.name = "Pages"
 	body.add_child(_pages)
