@@ -19,6 +19,21 @@ New-Item -ItemType Directory -Force build/android | Out-Null
 
 APK предназначен для Android. Для нативной установки на ОС Аврора требуется [подписанный RPM](https://developer.auroraos.ru/doc/software_development/guidelines/rpm_requirements).
 
+## ОС Аврора: подписанный RPM для ARM64
+
+Пресет `AuroraOS ARM64` предназначен для устройств `aarch64`. Имя пакета — `ru.shertwg.escapefromomsk`, версия соответствует Android-пресету. Для `armv7hl` нужен соответствующий шаблон и отдельная сборка.
+
+1. Откройте проект в [Godot 4.4.1 для Авроры](https://github.com/savegame/godot/releases/tag/4.4.1-auroraos-4). В настройках редактора в разделе `Export → AuroraOS` задайте путь к Aurora SDK **MB2** и к ARM64-шаблону того же релиза, что и редактор. Прямой экспорт из Godot использует `sfdk engine exec` и цели `sb2`, поэтому ему нужен запущенный Build Engine с целью `aarch64`.
+2. В пресете `AuroraOS ARM64` укажите сертификат и ключ в разделе `Sign`. Для тестовой установки подходят публичные файлы `regular_cert.pem` и `regular_key.pem` из [документации Авроры](https://developer.auroraos.ru/doc/sdk/app_development/packaging/package_signing). Пути к локальным ключам и пароли не включайте в коммит.
+3. Экспортируйте релиз в `build/aurora/` внутри рабочего каталога Aurora SDK. На Авроре 5 для установки с публичной подписью Regular включите режим разработчика.
+
+Проверка в сборочном окружении Авроры. Подставьте имя полученного файла и корневой сертификат доверия:
+
+```sh
+rpm-validator -p regular "$rpm"
+rpmsign-external verify --root-cert "$root_cert" "$rpm"
+```
+
 ## Linux/X11
 
 Пресет лежит в `export_presets.cfg` и называется `Linux/X11`.

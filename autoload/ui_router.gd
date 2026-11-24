@@ -4,7 +4,7 @@ extends Node
 ## restart_level) — там же сбрасывается состояние уровня; MenuScreen.go_back() идёт
 ## на previous().
 ##
-## Два вида перехода:
+## Виды перехода:
 ## - экран меню → экран меню: снимок старого экрана поверх нового уезжает на SCREEN_SHIFT
 ##   ширины и гаснет («Назад» — в обратную сторону). Без окна (headless) снимка нет —
 ##   тогда новый экран сам въезжает и проявляется. Ввод не блокируется: новый экран
@@ -13,6 +13,7 @@ extends Node
 ##   на ней название уровня, под ней меняется сцена, потом поднимается (CURTAIN_REVEAL).
 ##   Пока шторка видна, дерево на паузе: старая сцена замирает, новая оживает, когда
 ##   шторка поднялась (таймер уровня не идёт вслепую). Касания ловит шторка.
+## - между главами в одной локации — смена сцены без анимации.
 ## Переход прерываемый: новый go() сразу доводит текущий до конца или подменяет цель,
 ## если шторка ещё опускается. «Меньше анимаций» — без сдвигов, только быстрое
 ## проявление. instant — вообще без анимации (для тестов).
@@ -23,7 +24,7 @@ extends Node
 ## Переход закончился: экран path на месте, шторки и снимка нет
 signal transition_finished(path: String)
 
-enum Kind { SCREEN, CURTAIN }
+enum Kind { SCREEN, CURTAIN, SEAMLESS }
 
 const MAIN_MENU: String = "res://ui/menus/main_menu.tscn"
 ## Всё, что лежит здесь, — уровни: переход к ним и от них — шторкой
@@ -76,11 +77,11 @@ func _ready() -> void:
 	_build_curtain()
 
 
-## Перейти на сцену path. back — это «назад» (анимация в обратную сторону)
-func go(path: String, back: bool = false) -> void:
+## Перейти на сцену path. back разворачивает анимацию, seamless отключает её.
+func go(path: String, back: bool = false, seamless: bool = false) -> void:
 	var known: bool = _stack.has(path)
 	_update_stack(path)
-	_start(path, _kind_for(path), back or known)
+	_start(path, Kind.SEAMLESS if seamless else _kind_for(path), back or known)
 
 
 ## Перейти в главное меню, сохранив фон и заголовок заставки между сценами.
@@ -242,7 +243,7 @@ func _swap(path: String, kind: Kind, backward: bool, generation: int) -> void:
 			return
 	if _splash_handoff_active and path == MAIN_MENU and not instant:
 		_animate_splash_handoff(path, generation)
-	elif instant:
+	elif instant or kind == Kind.SEAMLESS:
 		if _splash_handoff_active:
 			_clear_splash_handoff()
 			var scene: Node = get_tree().current_scene

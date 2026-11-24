@@ -1,6 +1,7 @@
 extends SceneTree
 
 const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
+const OBSTACLE_DRIVER = preload("res://tests/support/story_obstacle_driver.gd")
 const SELECT: String = "res://ui/menus/level_select.tscn"
 
 var catalog: GDScript
@@ -43,6 +44,10 @@ func run() -> void:
 	if await select_chapter(index):
 		check(chapter.place == chapter.Place.PORCH and not chapter.ticket_inside, "повтор с карточки начинается на крыльце")
 		await route(true)
+		if chapter.scene_file_path == catalog.CHAPTER_FIVE:
+			await walk(chapter.HALL_DOOR, "сенсорное управление ведёт Гену к входу после стыка")
+			await use_action("Войти в вокзал", chapter._act)
+			check(chapter.place == chapter.Place.HALL, "касание открывает дверь вокзала")
 	user_dir.cleanup()
 	print("Итого провалов: ", failures)
 	quit(int(failures > 0))
@@ -137,11 +142,32 @@ func press(button: Control, code: Key) -> void:
 
 func move_until(code: Key, condition: Callable, description: String, max_frames: int = 410) -> bool:
 	motion(code, true)
-	var reached: bool = await wait_for(condition, max_frames)
+	var reached: bool = false
+	for frame: int in max_frames:
+		if condition.call():
+			reached = true
+			break
+		if OBSTACLE_DRIVER.blocked(chapter.player):
+			obstacle_jump(code, true)
+			await frames(9)
+			obstacle_jump(code, false)
+		await physics_frame
 	motion(code, false)
 	await frames(2)
 	check(reached, description)
 	return reached
+
+
+func obstacle_jump(code: Key, held: bool) -> void:
+	if not touch:
+		key(KEY_SPACE, held)
+		return
+	var stick: Control = chapter.get_node("TouchControls/LeftCorner")
+	var offset := Vector2(-25 if code == KEY_A else 25, -25 if held else 0)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 1
+	drag.position = stick.get_global_transform_with_canvas() * (stick.size / 2.0 + offset)
+	root.push_input(drag, true)
 
 
 func walk(x: float, description: String) -> bool:
@@ -302,12 +328,44 @@ func route(with_loops: bool) -> void:
 	check(chapter.draft_saved and chapter.draft_text == "Я уезжаю", "сообщение осталось черновиком")
 	check(await wait_for(func() -> bool: return chapter.place == chapter.Place.STATION), "вторая поездка закончилась на площади")
 	if not with_loops: await shot("07a-station")
+	await station_handoff()
+
+
+func station_handoff() -> void:
+	var previous_instant: bool = router.instant
+	router.instant = false
 	await say(1)
-	await wait_for(func() -> bool: return chapter.complete, 120)
-	check(chapter.complete and chapter.reaching_ticket and chapter.place == chapter.Place.STATION,
-		"финал на площади: Гена тянется за билетом")
+	check(await wait_for(func() -> bool: return chapter.reach_progress >= 0.8, 90),
+		"Гена тянется за билетом на площади")
+	var position_before: Vector2 = chapter.player.position
+	var camera_before: Vector2 = chapter.camera.get_screen_center_position()
+	var facing_before: float = chapter.player.facing
+	var clock_before: float = chapter.clock
+	var ambience: AudioStream = chapter._ambient.stream
+	await shot("00-white-nights")
+	var covered := false
+	for i: int in 120:
+		covered = covered or router.get_curtain().visible or paused
+		if is_instance_valid(current_scene) and current_scene.scene_file_path == catalog.CHAPTER_FIVE and not router.is_busy():
+			break
+		await physics_frame
+	router.instant = previous_instant
+	var arrived: bool = is_instance_valid(current_scene) and current_scene.scene_file_path == catalog.CHAPTER_FIVE
+	check(arrived and not covered, "глава 5 продолжилась автоматически, без паузы и шторки")
+	if not arrived:
+		return
+	chapter = current_scene
+	check(chapter.place == chapter.Place.STATION and chapter.player.position.distance_to(position_before) < 1
+		and chapter.camera.get_screen_center_position().distance_to(camera_before) < 1
+		and chapter.player.facing == facing_before and chapter.reaching_ticket and chapter.reach_progress == 1,
+		"стык сохраняет положение, ракурс и жест Гены")
+	check(chapter.clock >= clock_before and chapter._ambient.stream == ambience and chapter._ambient.playing,
+		"снег, прохожие и звук площади продолжаются")
+	check(chapter._hud._margin.modulate.a == 1.0, "HUD остаётся видимым при смене главы")
+	check(state.chapter_handoff.is_empty() and chapter.player.is_physics_processing()
+		and chapter.get_node("TouchControls").visible, "управление доступно сразу после перехода")
 	check(cues.has(&"snow_step") and cues.has(&"station_announcement"), "запущены локальные звуки снега и объявления")
-	if not with_loops: await shot("07b-station-final")
+	await shot("01-station")
 
 
 func wait_open() -> void:

@@ -315,6 +315,7 @@ func _porch(width: int) -> void:
 		_window(x, 86, 70, 61, true)
 	for x: int in range(118, width + 1, 28):
 		box(x, 32, 1, 33, Color("a29990"))
+	_placard("ОМСКИЙ ГОСУДАРСТВЕННЫЙ ТЕХНИЧЕСКИЙ УНИВЕРСИТЕТ", 178, 62, 480, 8)
 	box(115, 156, width - 114, 22, Color("a9a092"))
 	box(107, 178, width - 105, 113, Color("393f47"))
 	box(109, 178, width - 109, 15, Color("766e67"))
@@ -338,8 +339,10 @@ func _porch(width: int) -> void:
 	line([Vector2(470, 285), Vector2(381, 306), Vector2(346, 306)], Color("929898"), 3)
 	for x: int in [364, 396, 426, 455]:
 		box(x, 291, 2, 20, Color("798287"))
-	box(185, 324, 102, 13, Color("797672"))
-	box(189, 320, 94, 6, Color("d0cecc"))
-	for x: int in range(191, 280, 13):
-		box(x, 316, 2, 5, Color("777369"))
+	for x: int in [173, 480]:
+		box(x, 325, 127, 13, Color("797672"))
+		box(x + 3, 321, 121, 6, Color("d0cecc"))
+		for stone: int in range(x + 4, x + 123, 13):
+			box(stone, 328, 1, 10, Color("97928a"))
+			box(stone + 3, 316, 2, 5, Color("646758"))
 	_placard("← К ПРОСПЕКТУ МИРА", 317, 263, 139, 8)

@@ -7,7 +7,7 @@ static func clip(kind: StringName) -> AudioStreamWAV:
 	var notes: Array[int] = [40, 40, 43, 46, 45, 43, 40, 38]
 	if kind == &"keys" or kind == &"pigeon":
 		duration = 0.78
-	elif kind in [&"bell", &"brake", &"doors", &"magpie", &"tin"]:
+	elif kind in [&"bell", &"brake", &"doors", &"magpie", &"tin", &"whistle"]:
 		duration = 0.63
 	elif looped:
 		duration = 2.0
@@ -28,6 +28,8 @@ static func clip(kind: StringName) -> AudioStreamWAV:
 				var base: float = 100.0 if kind == &"hum" else (66.0 if kind == &"fan" else 38.0)
 				sample = sin(TAU * base * t) * 0.17 + sin(TAU * base * 2 * t) * 0.04
 				sample += noise * (0.2 if kind == &"hum" else 0.65)
+			&"whistle":
+				sample = sin(TAU * (2460 * t + 490 * t * t)) * maxf(0, sin(TAU * 3.2 * t)) * 0.49
 			&"murmur":
 				var pulse: float = pow(maxf(0.0, sin(TAU * t * 3.3) * sin(TAU * t * 0.81)), 1.5)
 				var voice: float = TAU * (109.0 * t + sin(t * 10.0) * 0.10)

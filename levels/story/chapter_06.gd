@@ -1,5 +1,7 @@
 extends "res://levels/template/level.gd"
 
+const OBSTACLES = preload("res://levels/story/story_obstacles.gd")
+const PREVIOUS = preload("res://levels/story/chapter_05.gd")
 const ART = preload("res://levels/story/gambler_art.gd")
 const TALK = preload("res://levels/story/chapter_dialogue.gd")
 const DUEL = preload("res://levels/story/hockey_duel.gd")
@@ -11,9 +13,20 @@ const SELECT := "res://ui/menus/level_select.tscn"
 const FLOOR := 296.0
 const FEET := 12.2
 # Keep the exact chapter-5 foyer and its viewpoint as the entrance.
-const ARENA_FRONT := 972.0
-const ARENA_DOOR := 1072.0
+const ARENA_FRONT := PREVIOUS.ARENA_FRONT
+const ARENA_DOOR := PREVIOUS.ARENA_DOOR
+const ARENA_ENTRANCE := PREVIOUS.ARENA_ENTRANCE
 enum Place { FOYER, STANDS, ICE, EXIT, FLIGHT, METRO, PASSAGE, PLATFORM, TRAIN, BUS }
+
+const ROUTE_OBSTACLES: Dictionary = {
+	Place.FOYER: [OBSTACLES.Kind.MAINTENANCE, 326, 401],
+	Place.STANDS: [OBSTACLES.Kind.MAINTENANCE, 153, 226, 324, 400, 478, 556, 637, 714],
+	Place.EXIT: [OBSTACLES.Kind.SNOW, 965],
+	Place.METRO: [OBSTACLES.Kind.SNOW, 279, 393, 538, 622, 748],
+	Place.PASSAGE: [OBSTACLES.Kind.MAINTENANCE, 128, 197, 266, 335, 404, 460, 547, 619, 690, 761, 838],
+	Place.PLATFORM: [OBSTACLES.Kind.MAINTENANCE, 124, 194, 263, 342, 402, 540, 590],
+}
+
 const WIDTHS: Array[int] = [640, 980, 640, 1320, 2200, 960, 960, 640, 640, 640]
 const TITLES: Array[String] = ["G-Drive Арена · зрительский вход", "G-Drive Арена · разминка «Авангарда»",
 	"Три шайбы", "G-Drive Арена · площадь", "Левый берег → Иртыш → библиотека Пушкина",
@@ -30,6 +43,7 @@ var place: Place = Place.FOYER
 var clock := 0.0
 var complete := false
 var captain_seen := false
+var coach_spoken := false
 var puck_flew := false
 var puck_picked := false
 var puck_flight := 0.0
@@ -55,6 +69,7 @@ var _status: Label
 var _act: GameButton
 var _bank: GameButton
 var _retry: GameButton
+var _drop: GameButton
 var _buttons: HFlowContainer
 var _dialogue: TALK
 var _voice: AudioStreamPlayer
@@ -99,6 +114,19 @@ func _ready() -> void:
 	duel.sound.connect(_sound)
 	_build_ui()
 	var payload := GameState.take_chapter_handoff(Levels.CHAPTER_SIX)
+	if payload.get("arena_exit", false):
+		ticket_received = true
+		_set_place(Place.STANDS, 860, -1)
+		return
+	if payload.has("ice_phase"):
+		score = int(payload["ice_score"])
+		_set_place(Place.ICE, 175)
+		duel.reset(int(payload["ice_phase"]), bool(payload["ice_training"]))
+		coach_spoken = true
+		captain_seen = true
+		puck_flew = true
+		puck_picked = true
+		return
 	var entrance: Vector2 = payload.get("position", Vector2(320, FLOOR - FEET))
 	_set_place(Place.FOYER, entrance.x, float(payload.get("facing", 1.0)))
 	get_viewport().size_changed.connect(_redraw)
@@ -118,9 +146,10 @@ func _build_ui() -> void:
 	_buttons.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_layer.add_child(_buttons)
 	_act = _button("", KEY_E, interact)
-	_bank = _button("В борт", KEY_Q, func() -> void: duel.shoot(true))
+	_bank = _button("Прицел", KEY_Q, duel.change_aim)
 	_retry = _button("Повтор", KEY_R, func() -> void: duel.retry("Повтор текущей шайбы"))
-	$TouchControls.bind_story_actions(_buttons, _act, [_bank, _retry])
+	_drop = _button("Отпустить", KEY_X, duel.release)
+	$TouchControls.bind_story_actions(_buttons, _act, [_bank, _retry, _drop])
 	SafeArea.watch(self, _fit_labels)
 
 
@@ -194,8 +223,10 @@ func _set_place(next: Place, spawn: float, facing: float = 1.0) -> void:
 		_solid(Rect2(0, FLOOR, width, 180))
 	_solid(Rect2(-24, -100, 24, 750))
 	_solid(Rect2(width, -100, 24, 750))
+	OBSTACLES.add_to(_geometry, ROUTE_OBSTACLES.get(place, []), floor_y)
 	player.position = Vector2(spawn, floor_y(spawn) - FEET)
 	player.velocity = Vector2.ZERO
+	player.knockback_timer = 0
 	player.facing = facing
 	player.body.scale.x = facing
 	player.fall_limit_y = 640
@@ -231,16 +262,30 @@ func _redraw() -> void:
 	_actors.queue_redraw()
 
 
+func restart_checkpoint() -> Dictionary:
+	if ticket_received and place in [Place.ICE, Place.STANDS, Place.FOYER, Place.EXIT]:
+		return {"arena_exit": true}
+	if place != Place.ICE:
+		return {}
+	return {"ice_phase": clampi(score + 1, 1, 3), "ice_score": score, "ice_training": duel.practice}
+
+
 func _physics_process(delta: float) -> void:
+	if UiRouter.is_busy():
+		return
 	clock += delta
 	_cue_time = maxf(0, _cue_time - delta)
 	if not _busy and not complete:
 		match place:
 			Place.STANDS:
-				if player.position.x > 285 and not captain_seen:
+				if player.position.x > 655 and not coach_spoken:
+					coach_spoken = true
+					_coach_dialogue()
+				if player.position.x > 727 and not captain_seen:
 					captain_seen = true
-					_say([["Гена", "На планшетке… тот самый сгиб. Билет Двойника."]], "Спуститься к борту")
-				if player.position.x > 750 and not puck_flew:
+					_cue = "№ 44. Под зажимом планшетки — тот самый сгиб."
+					_cue_time = 5.0
+				if not ticket_received and player.position.x > 750 and not puck_flew:
 					puck_flew = true
 					puck_flight = 0
 				if puck_flew:
@@ -260,7 +305,7 @@ func _physics_process(delta: float) -> void:
 				if not bird_offered and player.position.x < ARENA_DOOR - 70:
 					_bird_offer()
 			Place.METRO:
-				if player.position.x > STAIR_END + 10:
+				if not returned and player.position.x > STAIR_END + 10:
 					_set_place(Place.PASSAGE, 78)
 			Place.PASSAGE:
 				if player.position.x > 900:
@@ -280,7 +325,7 @@ func _action() -> String:
 			if puck_flew and puck_flight >= 1 and not puck_picked and absf(x - 805) < 48: return "Подобрать шайбу"
 			if puck_picked and absf(x - 860) < 62: return "Спросить про билет"
 		Place.ICE:
-			if duel.practice and duel.trial_slid and duel.trial_picked and duel.trial_shot: return "Начать поединок"
+			if duel.practice and duel.trial_slid and duel.trial_braked and duel.trial_picked and duel.trial_shot: return "Начать поединок"
 			if duel.can_pick(): return "Подобрать шайбу"
 			if duel.held: return "Бросок"
 		Place.EXIT:
@@ -315,7 +360,7 @@ func interact() -> void:
 
 func _freeze(active: bool) -> void:
 	_busy = active
-	for action: StringName in GameState.MOVE_ACTIONS:
+	for action: StringName in GameState.MOVE_ACTIONS + [&"ui_up", &"ui_down"]:
 		Input.action_release(action)
 	player.velocity = Vector2.ZERO
 	player.set_physics_process(not active and not complete and place != Place.ICE)
@@ -333,17 +378,33 @@ func _say(lines: Array, caption: String = "Готово") -> void:
 
 
 func _sound(kind: StringName) -> void:
-	var cue: StringName = &"tin" if kind in [&"shot", &"board"] else &"reader"
+	var cue := kind
+	if kind in [&"shot", &"board"]:
+		cue = &"tin"
+	elif kind == &"pickup":
+		cue = &"reader"
 	if not _cache.has(cue):
 		_cache[cue] = AUDIO.clip(cue)
 	_voice.stream = _cache[cue]
 	_voice.play()
 
 
-func _challenge() -> void:
+func _coach_dialogue() -> void:
+	_sound(&"whistle")
 	await _say([
-		["Гена", "Шайба ваша. А билет на планшетке можно посмотреть?"],
-		["Дамир", "Этот? Я его на удачу взял. Выходи на лёд. Три забьёшь — забирай."],
+		["Ги Буше", "Quick passes! Keep moving!\nБыстрые передачи! Не стойте на месте!"],
+		["Гена", "Извините, а где Дамир Шарипзянов?"],
+		["Ги Буше", "Sorry, I don’t speak Russian.\nИзвините, я не говорю по-русски."],
+		["Ги Буше", "Next group! To the net!\nСледующее звено! К воротам!"],
+	], "Найти № 44")
+	_sound(&"whistle")
+
+
+func _challenge() -> void:
+	_sound(&"whistle")
+	await _say([
+		["Гена", "Дамир, шайба ваша. А билет на планшетке можно посмотреть?"],
+		["Дамир", "На удачу взял. Выходи на лёд. Три забьёшь — забирай."],
 		["Гена", "У меня поезд."], ["Дамир", "Тогда я первый бросаю."],
 	], "На лёд")
 	_set_place(Place.ICE, 175)
@@ -351,6 +412,10 @@ func _challenge() -> void:
 
 
 func _failure(reason: String) -> void:
+	for action: StringName in GameState.MOVE_ACTIONS + [&"ui_up", &"ui_down"]:
+		Input.action_release(action)
+	_lane_pressed = false
+	$TouchControls.stick.reset()
 	_cue = reason
 	_cue_time = 4
 
@@ -358,6 +423,7 @@ func _failure(reason: String) -> void:
 func _goal(phase: int) -> void:
 	if duel.practice:
 		duel.active = true
+		duel.owner = "loose"
 		duel.puck = Vector2(225, 278)
 		duel.puck_velocity = Vector2.ZERO
 		_cue = "Получилось. Теперь можно начать поединок"
@@ -529,7 +595,7 @@ func _refresh_ui() -> void:
 		Place.STANDS: hint = "← Через трибуну к выходу" if ticket_received else ("Шайба у борта →" if puck_flew else "Спустись по проходу к борту →")
 		Place.ICE:
 			if duel.practice:
-				hint = "Разминка: скольжение ← → / ↑ ↓ · E — подбор и бросок"
+				hint = "Разминка · разгон, торможение, подбор и бросок · Q — прицел"
 			else:
 				hint = ["", "1 / 3 · Уйди с линии броска Дамира и забей в открытые ворота",
 					"2 / 3 · Ворота и Дамир двигаются — выбери открытый угол",
@@ -544,9 +610,11 @@ func _refresh_ui() -> void:
 	_hint.text = hint
 	_status.text = _cue if _cue_time > 0 else ("Билет Двойника · Санкт-Петербург · 07 / 36" if ticket_received else "")
 	if place == Place.ICE and duel.practice:
-		_status.text = "Скольжение %s · подбор %s · бросок %s" % ["+" if duel.trial_slid else "…",
+		_status.text = "Разгон %s · торможение %s · подбор %s · бросок %s" % ["+" if duel.trial_slid else "…",
+			"+" if duel.trial_braked else "…",
 			"+" if duel.trial_picked else "…", "+" if duel.trial_shot else "…"]
 	_act.text = _action()
 	_act.visible = not _busy and not _act.text.is_empty()
 	_bank.visible = not _busy and place == Place.ICE and duel.held
+	_drop.visible = _bank.visible
 	_retry.visible = not _busy and place == Place.ICE

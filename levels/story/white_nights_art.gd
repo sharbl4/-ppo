@@ -349,8 +349,13 @@ func _theatre_corner(width: int) -> void:
 	_cold_spruce(781, 233, 83)
 	_cold_spruce(923, 235, 95)
 	_avenue_lamp(166, 279, 99)
-	_avenue_lamp(616, 276, 108)
-	_avenue_lamp(888, 276, 104)
+	for x: int in [616, 888]:
+		_avenue_lamp(x, 276, 104)
+		box(x - 3, 255, 6, 21, STREET_INK)
+		for side: int in [-1, 1]:
+			var top := Vector2(x, 182)
+			draw_arc(top + Vector2(side * 5, 4), 5, 0, TAU, 11, STREET_INK, 1.5)
+			line([top, top + Vector2(side * 9, -4), top + Vector2(side * 15, -4)], STREET_INK, 1.5)
 	_signboard(846, 236, "НА ТАРСКУЮ  ↰", 113)
 
 

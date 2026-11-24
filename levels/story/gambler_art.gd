@@ -9,6 +9,7 @@ const AVANGARD_RED := Color("c82432")
 const AVANGARD_DARK := Color("1c1e24")
 const GLASS_TINT := Color(0.72, 0.88, 0.95, 0.22)
 const GLASS_FRAME := Color("7a94a6")
+const PUSHKIN_LIBRARY: Texture2D = preload("res://assets/sprites/central/pushkin.svg")
 
 
 func _draw() -> void:
@@ -34,44 +35,48 @@ func _draw() -> void:
 func _live() -> void:
 	match chapter.place:
 		chapter.Place.STANDS:
-			_damir(Vector2(860, 283), false)
-			_clipboard(Vector2(874, 252), 1.0)
-			if chapter.puck_flew and not chapter.puck_picked:
-				var t: float = chapter.puck_flight
-				var pos := Vector2(874, 273).lerp(Vector2(805, 290), t)
-				pos.y -= sin(t * PI) * 60.0
-				_puck(pos)
 			if not chapter.ticket_received:
-				for i: int in 3:
-					var pos := Vector2(734 + fposmod(chapter.clock * 29.0 + i * 84.0, 206.0), 282.0)
-					_damir(pos, true)
+				_warmup(false)
+			if chapter.puck_flew and not chapter.puck_picked:
+				var pos := Vector2(874, 275).lerp(Vector2(805, 291), chapter.puck_flight)
+				_puck(pos)
 		chapter.Place.ICE:
 			var game: RefCounted = chapter.duel
-			var dy: float = 18.0 if game.phase == 1 and game.released else 0.0
-			_damir(game.damir - Vector2(0.0, dy), false)
+			_warmup(true)
 			_goal_net(game.goal_y)
+			_damir(game.damir, false, 44, 0.85, chapter.clock, game.damir_stick_angle)
 			_puck(game.puck)
-
-			# Фаза 1: Линия прицела и дуга замаха Дамира
 			if game.phase == 1 and not game.practice and not game.released:
-				# Линия траектории будущего щелчка
-				var warning := Color(0.9, 0.22, 0.24, 0.45)
-				line([Vector2(game.LEFT, game.shot_lane), Vector2(game.damir.x - 12.0, game.shot_lane)], warning, 2)
-				# Дуга таймера замаха над головой Дамира
-				var arc_frac: float = minf(1.0, game.windup / 1.8)
-				draw_arc(game.damir - Vector2(0.0, 32.0), 18.0, -PI, -PI + TAU * 0.5 * arc_frac, 24, ACCENT_GOLD, 3.0)
-				_glow_at(game.damir.x - 14.0, game.shot_lane, 14.0)
-
-			# Фаза 2: Упреждающий маркер движения створа
+				var direction: Vector2 = game.shot_direction
+				var start: Vector2 = game.puck
+				var end := start + direction * 385
+				var warning := Color(0.9, 0.17, 0.22, 0.57)
+				if game.bank_attack and direction.y > 0.001:
+					var board: Vector2 = start + direction * ((game.BOTTOM - game.RADIUS - start.y) / direction.y)
+					end = board + Vector2(direction.x, -direction.y) * 240
+					line([start, board, end], warning, 2)
+				else:
+					line([start, end], warning, 2)
+				var arc_frac: float = minf(1.0, game.windup / game.WINDUP_TIME)
+				draw_arc(game.damir - Vector2(0, 35), 18, -PI, -PI + PI * arc_frac, 24, ACCENT_GOLD, 3)
 			if game.phase == 2:
-				line([Vector2(game.GOAL_LINE + 14.0, game.goal_y), Vector2(game.GOAL_LINE + 14.0, game.next_goal_y)], Color("397ca3"), 2)
-				polygon([Vector2(game.GOAL_LINE + 10.0, game.next_goal_y), Vector2(game.GOAL_LINE + 18.0, game.next_goal_y - 4.0), Vector2(game.GOAL_LINE + 18.0, game.next_goal_y + 4.0)], Color("397ca3"))
-
-			# Линия клюшки Гены при удержании шайбы
+				var x: float = game.GOAL_LINE + 28
+				line([Vector2(x, game.goal_y), Vector2(x, game.next_goal_y)], Color("397ca3"), 2)
+				draw_circle(Vector2(x, game.next_goal_y), 3, Color("397ca3"))
 			if game.held:
-				line([game.skater + Vector2(2.0, -10.0), game.puck], Color("544237"), 3)
-				# Легкий ориентир направления броска
-				line([game.puck, game.puck + game.aim_direction * 18.0], Color(1.0, 1.0, 1.0, 0.35), 1.5)
+				line([game.skater + Vector2(2, -10), game.puck], Color("544237"), 3)
+				var start: Vector2 = game.puck
+				var direction: Vector2 = game.aim_direction
+				var end := start + direction * 104
+				if absf(direction.y) > 0.01:
+					var board_y: float = game.TOP + game.RADIUS if direction.y < 0 else game.BOTTOM - game.RADIUS
+					var distance := (board_y - start.y) / direction.y
+					if distance < 104:
+						var rebound := start + direction * distance
+						line([start, rebound], Color("216f8d"), 2)
+						start = rebound
+						end = start + Vector2(direction.x, -direction.y) * (104 - distance)
+				line([start, end], Color("216f8d"), 2)
 
 		chapter.Place.EXIT:
 			if chapter.bird_visible:
@@ -166,7 +171,11 @@ func _stands() -> void:
 	_sectors(980, 245)
 
 	# Ледовая поверхность за бортом
-	box(610, 242, 370, 54, Color("d2e7f0"))
+	polygon([Vector2(346, 255), Vector2(450, 210), Vector2(980, 208),
+		Vector2(980, 294), Vector2(362, 294)], Color("d2e7f0"))
+	line([Vector2(448, 210), Vector2(980, 210)], AVANGARD_RED, 3)
+	line([Vector2(549, 212), Vector2(527, 288)], Color("477ea8"), 2)
+	line([Vector2(779, 212), Vector2(785, 290)], AVANGARD_RED, 2)
 	line([Vector2(610, 264), Vector2(975, 264)], Color("5c84a8"), 2)
 
 	# Спуск по лестнице к борту
@@ -191,11 +200,13 @@ func _stands() -> void:
 	box(725, 274, 255, 3, AVANGARD_RED)
 	box(725, 293, 255, 3, GOLD)
 	# Калитка выхода на лёд
-	box(778, 275, 54, 21, Color("484b55"))
-	box(782, 282, 6, 2, SILVER)
+	box(778, 274, 54, 22, Color("b8cfd8"))
+	line([Vector2(832, 275), Vector2(852, 282), Vector2(852, 296)], SILVER, 2)
 
 	# Защитное стекло над бортом
 	for x: int in range(724, 980, 42):
+		if x == 808:
+			continue
 		box(x, 230, 40, 44, GLASS_TINT)
 		line([Vector2(x, 230), Vector2(x, 274)], GLASS_FRAME, 1.5)
 		line([Vector2(x + 3, 232), Vector2(x + 18, 272)], Color(1, 1, 1, 0.12), 1.5)
@@ -269,7 +280,7 @@ func _rink() -> void:
 
 func _goal_net(y: float) -> void:
 	# Хоккейные ворота КХЛ
-	var net_x: float = 580.0
+	var net_x: float = 579.0
 	var net_w: float = 26.0
 	var net_h: float = 32.0
 	# Сетка
@@ -280,11 +291,11 @@ func _goal_net(y: float) -> void:
 		line([Vector2(net_x + 1, y + dy), Vector2(net_x + net_w - 1, y + dy)], Color("ffffff"), 0.8)
 
 	# Каркас ворот (красные металлические трубы)
-	line([Vector2(net_x, y - 17), Vector2(net_x + net_w, y - 17), Vector2(net_x + net_w, y + 17), Vector2(net_x, y + 17)], AVANGARD_RED, 2.8)
+	line([Vector2(net_x, y - 16), Vector2(net_x + net_w, y - 16), Vector2(net_x + net_w, y + 16), Vector2(net_x, y + 16)], AVANGARD_RED, 2.8)
 	# Вертикальные стойки
-	draw_circle(Vector2(net_x, y - 17), 2.2, Color("ffffff"))
-	draw_circle(Vector2(net_x, y + 17), 2.2, Color("ffffff"))
-	line([Vector2(net_x, y - 17), Vector2(net_x, y + 17)], Color("7a1a22"), 1.0)
+	draw_circle(Vector2(net_x, y - 16), 2.2, Color("ffffff"))
+	draw_circle(Vector2(net_x, y + 16), 2.2, Color("ffffff"))
+	line([Vector2(net_x, y - 16), Vector2(net_x, y + 16)], Color("7a1a22"), 1.0)
 
 
 func _puck(pos: Vector2) -> void:
@@ -294,21 +305,20 @@ func _puck(pos: Vector2) -> void:
 	box(pos.x - 2, pos.y - 2, 4, 1.5, Color("8d97a5"))
 
 
-func _damir(pos: Vector2, small: bool) -> void:
+func _damir(pos: Vector2, small: bool, number: int, facing: float, age: float, stick_angle: float = 0.0) -> void:
 	# Дамир Шарипзянов в домашней форме «Авангарда» (номер 44, литера C)
-	var scale_factor: float = 0.56 if small else 0.72
-	draw_set_transform(pos, 0, Vector2.ONE * scale_factor)
+	var scale_factor: float = 0.42 if small else 0.90
+	draw_set_transform(pos, facing * 0.08, Vector2.ONE * scale_factor)
 
-	var windup: float = 0.0
-	if chapter.place == chapter.Place.ICE and not chapter.duel.released:
-		windup = minf(chapter.duel.windup / 1.8, 1.0)
+	var windup := clampf(-stick_angle / 1.3, 0, 1)
+	var stride := sin(age * 8.0) * 4.0 if not is_zero_approx(facing) else 0.0
 
 	# Тень на льду
 	_ellipse(Vector2(0, 1), Vector2(16, 4), Color(0.15, 0.22, 0.28, 0.30))
 
 	# Коньки с белыми стаканами и стальными лезвиями
-	box(-9, -8, 6, 8, AVANGARD_DARK)
-	box(3, -8, 6, 8, AVANGARD_DARK)
+	box(-9 + stride, -8, 6, 8, AVANGARD_DARK)
+	box(3 - stride, -8, 6, 8, AVANGARD_DARK)
 	line([Vector2(-12, 1), Vector2(-1, 1)], SILVER, 2.0)
 	line([Vector2(3, 1), Vector2(14, 1)], SILVER, 2.0)
 	box(-10, -2, 8, 2, Color("ffffff"))
@@ -331,12 +341,20 @@ func _damir(pos: Vector2, small: bool) -> void:
 	box(-12, -30, 24, 2, Color("ffffff"))
 
 	# Номер 44 и капитанская нашивка «C»
-	text_at("44", Vector2(-8, -31), 9, Color("ffffff"))
-	text_at("C", Vector2(5, -36), 6, Color("ffffff"))
+	text_at(str(number), Vector2(-10, -29), 14, Color("ffffff"))
+	if number == 44:
+		text_at("C", Vector2(5, -40), 6, Color("ffffff"))
 
 	# Руки и краги (перчатки)
 	box(-15, -40, 5, 14, AVANGARD_RED)
-	box(10, -39, 5, 14, AVANGARD_RED)
+	box(10, -39, 6, 14, AVANGARD_RED)
+	text_at(str(number), Vector2(-16, -32), 5, Color.WHITE)
+	text_at(str(number), Vector2(10, -32), 5, Color.WHITE)
+	if number == 54:
+		box(-13, -21, 9, 19, Color("ece9db"))
+		box(5, -21, 9, 19, Color("ece9db"))
+		box(-20, -26, 9, 11, Color("ece9db"))
+		box(11, -29, 8, 13, Color("ece9db"))
 	box(-16, -28, 6, 6, AVANGARD_DARK)
 	box(10, -27, 6, 6, AVANGARD_DARK)
 
@@ -354,6 +372,64 @@ func _damir(pos: Vector2, small: bool) -> void:
 	line([Vector2(stick_x, stick_y), Vector2(stick_x - 10.0, stick_y + (4.0 if windup < 0.2 else -6.0))], Color("ffffff"), 3.0)
 
 	draw_set_transform(Vector2.ZERO)
+
+
+func _warmup(duel_zone: bool) -> void:
+	const PASSERS := [77, 55, 92, 83, 17]
+	const SKATERS := [44, 84, 9, 22, 90]
+	var t: float = chapter.clock
+	var players: Array[Vector2] = []
+	var origin := Vector2(56, 179) if duel_zone else Vector2(444, 227)
+	var width := 228.0 if duel_zone else 475.0
+	var height := 9.0 if duel_zone else 12.0
+	var play := fposmod(t, 6.8)
+	var shot := clampf((play - 5.35) / 0.8, 0, 1)
+	var goalie := origin + Vector2(width, 0)
+	goalie.y -= sin(shot * PI) * height
+	if not duel_zone:
+		var back := origin + Vector2(width + 21, 0)
+		var frame: Array[Vector2] = [back + Vector2(-11, -23), back + Vector2(17, -18), back + Vector2(17, 9),
+			back + Vector2(-11, 12), back + Vector2(-11, -23)]
+		polygon(frame.slice(0, 4), Color(0.79, 0.84, 0.86, 0.65))
+		line(frame, AVANGARD_RED, 2.0)
+		for dx: int in range(-8, 17, 4):
+			line([back + Vector2(dx, -19), back + Vector2(dx, 9)], SILVER)
+	_damir(goalie, duel_zone, 54, 0.0, 0.0, -sin(shot * PI) * 0.9)
+	for i: int in 5:
+		var angle := t * 0.66 + i * TAU / 5.0
+		var center := width * (0.09 + i * 0.165)
+		var pos := origin + Vector2(center + cos(angle) * width * 0.078, sin(angle) * height)
+		players.append(pos + Vector2(0, 1.0))
+		_damir(pos, duel_zone, PASSERS[i], -sin(angle), t + i * 0.7)
+	for i: int in 5:
+		if i == 0 and duel_zone:
+			continue
+		var angle := -t * 0.55 + i * TAU / 5.0
+		var center := width * (0.30 + i * 0.102)
+		var pos := origin + Vector2(center + cos(angle) * width * 0.053, 45.0 + sin(angle) * 6)
+		if duel_zone:
+			var clear := smoothstep(0, 1.5, t)
+			pos = pos.lerp(Vector2(347 + i * 26, 186), clear)
+		elif i == 0:
+			var captain := smoothstep(0, 1, clampf((chapter.player.position.x - 565) / 162, 0, 1))
+			pos = pos.lerp(Vector2(860, 282), captain)
+			if captain > 0.92:
+				_clipboard(Vector2(874, 251), 1.0)
+		_damir(pos, duel_zone, SKATERS[i], sin(angle), t + i * 0.7)
+	var passing := play / 1.07
+	var passer := mini(4, floori(passing))
+	var warm_puck := players[passer].lerp(players[(passer + 1) % 5], smoothstep(0.12, 0.86, fposmod(passing, 1.0)))
+	if play >= 5.35:
+		warm_puck = players[4].lerp(goalie, shot)
+		if play > 6.15:
+			warm_puck = goalie.lerp(goalie - Vector2(width * 0.25, -height), (play - 6.15) / 0.65)
+	_puck(warm_puck)
+	if not duel_zone:
+		for x: int in [724, 766, 850, 892, 934, 976]:
+			line([Vector2(x, 230), Vector2(x, 275)], Color(0.48, 0.61, 0.68, 0.65), 1)
+		var coach_phase := sin(t * 2.4) * 0.5 + 0.5
+		_coat_walker(746, 289, Color("30333d"), 0)
+		line([Vector2(746, 260), Vector2(760 + coach_phase * 13, 251)], Color("181c25"), 4)
 
 
 func _clipboard(pos: Vector2, zoom: float) -> void:
@@ -636,15 +712,7 @@ func _flight() -> void:
 		box(x, 304, 2, 2, GOLD)
 	text_at("МОСТ ИМ. 60-ЛЕТИЯ ПОБЕДЫ", Vector2(930, 332), 9, Color("e4e7eb"))
 
-	# Библиотека Пушкина на правом берегу
-	box(1530, 180, 220, 75, Color("b2a394"))
-	for x: int in range(1542, 1735, 22):
-		box(x, 188, 11, 52, Color("5a5864"))
-		box(x + 12, 186, 6, 62, Color("cbb99e"))
-		# Ниши со скульптурами на фасаде библиотеки
-		box(x + 14, 206, 3, 24, Color("655b57"))
-		draw_circle(Vector2(x + 15.5, 203), 2.5, Color("655b57"))
-	box(1526, 176, 228, 6, Color("dcd0bb"))
+	draw_texture_rect(PUSHKIN_LIBRARY, Rect2(1506, 154, 264, 109), false, Color("b7acb0"))
 	text_at("БИБЛИОТЕКА ИМ. ПУШКИНА", Vector2(1545, 170), 10, Color("ede6d5"))
 	text_at("ИРТЫШ", Vector2(1040, 276), 16, Color("bccbd4"))
 	text_at("ЛЕВЫЙ БЕРЕГ", Vector2(330, 278), 12, Color("e4e3d4"))
@@ -658,13 +726,7 @@ func _metro_entry() -> void:
 	backdrop(Color("32435a"))
 	box(0, 168, 960, 128, Color("5c697c"))
 
-	# Фасад библиотеки Пушкина позади входа
-	box(0, 115, 295, 148, Color("a89c90"))
-	box(0, 112, 302, 8, Color("c8bcab"))
-	for x: int in range(12, 290, 30):
-		box(x, 132, 17, 88, Color("4c5361"))
-		box(x + 19, 122, 6, 118, Color("cbb9a3"))
-	text_at("БИБЛИОТЕКА ИМЕНИ ПУШКИНА", Vector2(12, 107), 10, Color("eae1cd"))
+	draw_texture_rect(PUSHKIN_LIBRARY, Rect2(-35, 85, 414, 171), false, Color("c0b1b0"))
 
 	# Эстакада улицы Фрунзе вдалеке
 	for x: int in range(310, 960, 85):
@@ -676,33 +738,60 @@ func _metro_entry() -> void:
 	for x: int in range(0, 480, 24):
 		line([Vector2(x, 296), Vector2(x - 26, 485)], Color("959fae"), 0.8)
 
+	# Каменная площадка имеет ту же верхнюю ступеньку при прилёте и возвращении.
+	for step: int in 3:
+		box(426 - step * 3, 281 + step * 4, 43 + step * 8, 4, Color("a59d93").darkened(step * 0.1))
+		line([Vector2(426 - step * 3, 281 + step * 4), Vector2(469 + step * 5, 281 + step * 4)], Color("c5bdb1"), 1.2)
+
 	# Павильон Омского метро (арочный навес и лестница вниз)
 	polygon([Vector2(498, 296), Vector2(800, 422), Vector2(845, 438), Vector2(845, 500), Vector2(497, 500)], Color("56545c"))
-	for x: int in range(500, 801, 15):
-		var y: float = chapter.floor_y(x)
+	for x: int in range(500, 800, 15):
+		var y: float = chapter.floor_y(x + 7.5)
 		box(x, y - 1, 15, 4, Color("b0ac9f"))
 		line([Vector2(x, y + 3), Vector2(x + 15, y + 3)], Color("3d3d46"), 1.2)
 
 	# Гранитный парапет лестницы
 	polygon([Vector2(477, 270), Vector2(508, 270), Vector2(818, 396), Vector2(849, 396), Vector2(849, 425), Vector2(477, 292)], Color("868280"))
+	for x: int in range(488, 843, 28):
+		var y: float = lerpf(272.0, 400.0, (x - 488.0) / 355.0)
+		line([Vector2(x, y), Vector2(x, y + 21)], Color("68656a"))
 	line([Vector2(493, 268), Vector2(813, 400)], Color("dcdcd2"), 2.5)
 	line([Vector2(489, 259), Vector2(809, 391)], Color("94a0a5"), 2.0)
 	for x: int in range(500, 809, 42):
 		var y: float = chapter.floor_y(x)
 		line([Vector2(x, y - 31), Vector2(x, y - 6)], Color("c0c3bf"), 1.5)
 
-	# Арочный купол перехода
+	# Арочный навес с остеклением и поперечными рёбрами.
 	var roof: Array[Vector2] = []
+	var eave: Array[Vector2] = []
 	for i: int in 30:
 		var t: float = i / 29.0
-		roof.append(Vector2(478.0 + t * 372.0, 269.0 - sin(t * PI) * 78.0 + t * 126.0))
-	line(roof, Color("b2b4a5"), 9)
-	line(roof, Color("48555e"), 5)
-	for i: int in range(2, 28, 3):
-		var p: Vector2 = roof[i]
-		line([p, p + Vector2(10, 28)], Color("8fa2a6"), 2)
-		box(p.x + 4, p.y + 12, 10, 3, Color("fff1b8"))
-		_glow_at(p.x + 9, p.y + 14, 16)
+		var p := Vector2(472.0 + t * 354.0, 267.0 - sin(t * PI) * 88.0 + t * 106.0)
+		roof.append(p)
+		eave.append(p + Vector2(11.0, 12.0 + sin(t * PI) * 33.0))
+	var glazing: Array[Vector2] = roof.duplicate()
+	for i: int in range(eave.size() - 1, -1, -1):
+		glazing.append(eave[i])
+	polygon(glazing, Color("60717b"))
+	line(roof, Color("b9b3a1"), 7)
+	line(eave, Color("38434a"), 4)
+	for ratio: float in [0.27, 0.58, 0.8]:
+		var rail: Array[Vector2] = []
+		for i: int in roof.size():
+			rail.append(roof[i].lerp(eave[i], ratio))
+		line(rail, Color("3e4d56"), 1.5)
+	for i: int in range(2, 29, 2):
+		line([roof[i], eave[i]], Color("3e4b53"), 2)
+		if i % 4 == 0:
+			var light: Vector2 = eave[i] + Vector2(-1, 4)
+			box(light.x - 4, light.y, 8, 2, Color("fff1b8"))
+			_glow_at(light.x, light.y + 3, 13)
+
+	# Полированная тёмная облицовка и боковые стойки у лестничного портала.
+	for x: int in [486, 505, 819, 841]:
+		var y: float = chapter.floor_y(x)
+		box(x, y - 48, 5, 45, Color("3b4549"))
+		line([Vector2(x + 1, y - 45), Vector2(x + 1, y - 5)], Color("6b7475"))
 
 	# Входной портал в переход
 	box(811, 368, 54, 58, Color("1e2834"))
@@ -722,8 +811,9 @@ func _metro_entry() -> void:
 # -----------------------------------------------------------------------------
 
 func _passage() -> void:
-	backdrop(Color("585456"))
-	box(0, 123, 960, 173, Color("aba092"))
+	backdrop(Color("bfbdba"))
+	box(0, 123, 960, 173, Color("b2a99f"))
+	band(112, 123, Color("6d7174"))
 	# Керамическая плитка на стенах
 	for y: int in range(134, 289, 20):
 		line([Vector2(0, y), Vector2(960, y)], Color("928a80"), 1.0)
@@ -734,10 +824,20 @@ func _passage() -> void:
 	for x: int in range(20, 960, 110):
 		box(x, 122, 68, 4, Color("f4efd8"))
 		_glow_at(x + 34, 125, 20)
-		box(x + 12, 165, 52, 68, Color("49505c"))
-		box(x + 15, 168, 46, 62, Color("b0b2a6"))
+	for index: int in 8:
+		var x: float = 29.0 + index * 103.0
+		var colors: Array[Color] = [Color("ad624c"), Color("536c7d"), Color("a08454"), Color("665b72")]
+		var tint: Color = colors[index % colors.size()]
+		var top: float = 175.0 + index % 2 * 5.0
+		box(x, top, 82, 55, Color("e0d9cc"))
+		box(x + 4, top + 4, 74, 39, tint.darkened(0.37))
+		draw_circle(Vector2(x + 46, top + 21), 13, tint)
+		polygon([Vector2(x + 8, top + 42), Vector2(x + 28, top + 21),
+			Vector2(x + 60, top + 41)], tint.lightened(0.3))
+		box(x + 4, top + 47, 43 - index % 3 * 5, 2, Color("6d6866"))
 
 	box(0, 296, 960, 64, Color("656365"))
+	band(279, 296, Color("7b746d"))
 	for x: int in range(0, 960, 30):
 		line([Vector2(x, 298), Vector2(x - 30, 360)], Color("8a847a"), 1.0)
 

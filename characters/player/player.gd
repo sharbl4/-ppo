@@ -1,6 +1,8 @@
 class_name Player
 extends CharacterBody2D
 
+signal respawned
+
 ## Сколько секунд пробежать, чтобы подсказка «бег» засчиталась
 const RUN_HINT_SECONDS: float = 0.5
 ## Опора — пол, если нормаль смотрит вверх круче этого (y нормали меньше)
@@ -467,3 +469,4 @@ func _respawn() -> void:
 	_set_crouching(false)
 	pose.reset()
 	start_invulnerability()
+	respawned.emit()

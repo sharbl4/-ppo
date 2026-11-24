@@ -1,5 +1,6 @@
 extends "res://levels/template/level.gd"
 
+const OBSTACLES = preload("res://levels/story/story_obstacles.gd")
 const SIDE_ROUTE = preload("res://levels/story/story_side_route.gd")
 
 const ART = preload("res://levels/story/neftyaniki_view.gd")
@@ -15,6 +16,22 @@ const FLOOR: float = 296.0
 
 enum Place { BUS, REFINERY, NEFTE, MIRA, CAMPUS, COURT, LOBBY, TERMINAL, CROSSING, MIRA_GLIDE, MIRA_FLIGHT,
 	APRIL, KHIMIK, KOROLEV, ZAOZERNAYA, TELECENTER, SIBADI, FOOD, MED, FLOOR2, FLOOR3, FLOOR4 }
+
+const ROUTE_OBSTACLES: Dictionary = {
+	Place.REFINERY: [OBSTACLES.Kind.SNOW, 160, 290, 500],
+	Place.NEFTE: [OBSTACLES.Kind.STREET, 218, 323, 555, 1030],
+	Place.APRIL: [OBSTACLES.Kind.SNOW, 250, 480, 680, 1510, 1985],
+	Place.KHIMIK: [OBSTACLES.Kind.SNOW, 265, 466, 651],
+	Place.KOROLEV: [OBSTACLES.Kind.STREET, 329, 652, 1212, 1790],
+	Place.ZAOZERNAYA: [OBSTACLES.Kind.SNOW, 302, 619, 1269],
+	Place.TELECENTER: [OBSTACLES.Kind.STREET, 244, 748],
+	Place.MIRA: [OBSTACLES.Kind.STREET, 219, 325],
+	Place.SIBADI: [OBSTACLES.Kind.SNOW, 165, 722],
+	Place.FOOD: [OBSTACLES.Kind.STREET, 169, 678],
+	Place.MED: [OBSTACLES.Kind.SNOW, 277, 564],
+	Place.TERMINAL: [OBSTACLES.Kind.STREET, 333, 842],
+}
+
 enum Ride { SEAT, HOLD, APPROACH, INSPECT, EVADE, REQUEST, PHANTOM, ARRIVED }
 enum Bird { WAIT, THIEF, DISTRACTED, RETURNED }
 
@@ -212,7 +229,7 @@ func _checkpoint(x: float = -1.0) -> void:
 	_score_checkpoint = GameState.score
 	_checkpoint_place = place
 	_checkpoint_x = player.position.x if x < 0.0 else x
-	GameState.set_checkpoint(to_global(Vector2(_checkpoint_x, FLOOR - 12.2)))
+	GameState.set_checkpoint(to_global(Vector2(_checkpoint_x, _floor_at(_checkpoint_x) - 12.2)))
 
 
 func _set_place(next: Place, spawn: float, carry_walk: bool = false) -> void:
@@ -239,6 +256,7 @@ func _set_place(next: Place, spawn: float, carry_walk: bool = false) -> void:
 		trail.style = SIDE_ROUTE.Style.PLANTERS if place == Place.SIBADI else SIDE_ROUTE.Style.DELIVERY
 		trail.collected = _side_tokens
 		_solids.add_child(trail)
+	OBSTACLES.add_to(_solids, ROUTE_OBSTACLES.get(place, []), _floor_at)
 	_solid(Rect2(-32, -100, 32, 540))
 	_solid(Rect2(width, -100, 32, 540))
 	camera.frame_world(Rect2i(0, -30, int(width), 405))
@@ -309,10 +327,17 @@ func _solid(rect: Rect2, step: bool = false) -> void:
 	_solids.add_child(body)
 
 
+func _floor_at(x: float) -> float:
+	if place in [Place.LOBBY, Place.FLOOR2, Place.FLOOR3]:
+		var progress: float = clampf(inverse_lerp(ROUTE.STAIRS.x, ROUTE.STAIRS.y, x), 0.0, 1.0)
+		return lerpf(FLOOR, ROUTE.LANDING_Y, progress)
+	return FLOOR
+
+
 func _move(x: float, reset_input: bool = true) -> void:
 	if reset_input:
 		_release()
-	player.position = Vector2(x, FLOOR - 12.2)
+	player.position = Vector2(x, _floor_at(x) - 12.2)
 	player.velocity = Vector2.ZERO
 	player.knockback_timer = 0
 	camera.snap_to_player()

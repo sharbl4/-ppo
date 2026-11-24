@@ -1,5 +1,6 @@
 extends "res://levels/template/level.gd"
 
+const OBSTACLES = preload("res://levels/story/story_obstacles.gd")
 const ART = preload("res://levels/story/demons_art.gd")
 const TALK = preload("res://levels/story/chapter_dialogue.gd")
 const AUDIO = preload("res://levels/story/white_nights_audio.gd")
@@ -12,6 +13,16 @@ const SEAT := "36"
 const DEPARTURE := 23 * 60 + 48
 
 enum Place { STATION, HALL, PLATFORM, GATE, RIVER, BRIDGE, KIROVSK, ARENA, FOYER, RIDE }
+
+const ROUTE_OBSTACLES: Dictionary = {
+	Place.STATION: OBSTACLES.STATION_LUGGAGE,
+	Place.HALL: [OBSTACLES.Kind.CASE, 178, 383, 495, 619, 747],
+	Place.PLATFORM: [OBSTACLES.Kind.CASE, 183, 284, 388, 526, 582],
+	Place.GATE: [OBSTACLES.Kind.STREET, 544],
+	Place.BRIDGE: [OBSTACLES.Kind.STREET, 165, 335, 2190, 2658, 3120],
+	Place.ARENA: [OBSTACLES.Kind.SNOW, 177, 309, 444, 575, 705],
+}
+
 enum Photo { ABSENT, HELD, STOLEN, DROPPED, RECOVERED }
 enum Wind { CALM, WARNING, GUST }
 
@@ -48,11 +59,15 @@ const WIND_PERIOD := 5.15
 const WIND_WARNING := 2.86
 const WIND_GUST := 4.20
 const YARD_TURN := 297.0
+const YARD_SHELTERS := [Vector2(405, 470), Vector2(795, 835), Vector2(1040, 1080)]
+const DOG_RUNS := [Vector2(968, 766), Vector2(1260, 1070)]
+const PATROL_ROUTES := [Vector2(485, 727), Vector2(1022, 1210)]
 const THEFT := 1286.0
 const DROP := 2115.0
 const MARAT := 2240.0
 const ARENA_FRONT := 972.0
 const ARENA_DOOR := 1072.0
+const ARENA_ENTRANCE := "3"
 
 # These rectangles describe both the visible obstacle and the player's collision.
 const SNOW_PILES: Array[Rect2] = [Rect2(226, 281, 32, 15), Rect2(425, 275, 43, 21)]
@@ -85,9 +100,16 @@ var left_checkpoint := false
 var yard_entered := false
 var runner_x := THEFT
 var marat_spoken := false
+var yard_time := 0.0
+var patrol_x: Array[float] = [525.0, 1130.0]
+var patrol_alert: Array[float] = [0.0, 0.0]
+var patrol_chase: Array[float] = [0.0, 0.0]
+var patrol_cooldown: Array[float] = [0.0, 0.0]
+var dog_cycle: Array[int] = [-1, -1]
+var yard_checkpoint_photo := Photo.HELD
+var yard_checkpoint_x := 0.0
 var captain_seen := false
 var ride_caption := ""
-var ride_destination := Place.RIVER
 
 var _geometry: Node2D
 var _obstacles: Node2D
@@ -135,20 +157,32 @@ func _ready() -> void:
 	_actors.z_index = 1
 	add_child(_actors)
 	get_viewport().size_changed.connect(_scenery.queue_redraw)
-	GameState.life_lost.connect(_retry)
+	player.respawned.connect(_retry)
 	_ambient = _audio_player(-22)
 	_voice = _audio_player(-10)
 	_effects = _audio_player(-13)
 	_build_ui()
 	var payload := GameState.take_chapter_handoff(Levels.CHAPTER_FIVE)
+	if payload.has("yard_photo"):
+		photo = int(payload["yard_photo"]) as Photo
+		yard_entered = true
+		marat_spoken = payload.get("marat_spoken", false)
+		var spawn: float = payload["yard_x"]
+		_set_place(Place.KIROVSK, spawn)
+		_release_gate()
+		_yard_checkpoint(spawn, photo)
+		_reset_yard_threats()
+		return
 	var entrance: Vector2 = payload.get("position", Vector2(222.0, FLOOR - FEET))
-	_set_place(Place.STATION, entrance.x)
+	if payload.has("ambience"):
+		_sound_cache[&"station_traffic"] = payload["ambience"]
+	_set_place(Place.STATION, entrance.x, float(payload.get("facing", 1.0)),
+		float(payload.get("ambience_position", 0.0)))
 	if not payload.is_empty():
+		_hud.animate_entrance = false
 		clock = float(payload.get("clock", 0.0))
 		reach_progress = 1.0
 		reaching_ticket = true
-		player.facing = float(payload.get("facing", 1.0))
-		player.body.scale.x = player.facing
 
 
 func _audio_player(volume: float) -> AudioStreamPlayer:
@@ -210,6 +244,7 @@ func _label(size: int) -> Label:
 
 func _fit_labels() -> void:
 	var inset := SafeArea.viewport_insets(get_viewport())
+	_title.add_theme_font_size_override(&"font_size", 18 if place == Place.STATION else 17)
 	var labels: Array[Label] = [_title, _hint, _status]
 	for i: int in labels.size():
 		var label := labels[i]
@@ -223,7 +258,7 @@ func _fit_labels() -> void:
 		_status.offset_bottom = viewport_height - inset.w - 9
 
 
-func _set_place(next: Place, spawn: float, facing: float = 1.0) -> void:
+func _set_place(next: Place, spawn: float, facing: float = 1.0, ambience_position: float = 0.0) -> void:
 	place = next
 	clock = 0.0
 	prints.clear()
@@ -249,10 +284,12 @@ func _set_place(next: Place, spawn: float, facing: float = 1.0) -> void:
 		Place.KIROVSK:
 			_add_obstacles(YARD_OBSTACLES)
 			_gate = _solid(Rect2(340, 0, 10, FLOOR), _obstacles)
+	OBSTACLES.add_to(_obstacles, ROUTE_OBSTACLES.get(place, []), floor_y)
 	player.fall_limit_y = 390
 	player.facing = facing
 	player.body.scale.x = facing
 	player.footstep_sound = &"step" if place in [Place.HALL, Place.PLATFORM, Place.FOYER] else &"snow_step"
+	player.footstep_pitch = 0.95 if place == Place.STATION else 1.0
 	player.position = Vector2(spawn, floor_y(spawn) - FEET)
 	player.visible = place != Place.RIDE
 	player.velocity = Vector2.ZERO
@@ -275,6 +312,12 @@ func _set_place(next: Place, spawn: float, facing: float = 1.0) -> void:
 		_ambient.stream = _sound_cache[&"ride"]
 		_ambient.volume_db = -21
 		_ambient.play()
+	elif place == Place.STATION:
+		if not _sound_cache.has(&"station_traffic"):
+			_sound_cache[&"station_traffic"] = AUDIO.clip(&"traffic", 5.0, true)
+		_ambient.stream = _sound_cache[&"station_traffic"]
+		_ambient.volume_db = -21
+		_ambient.play(ambience_position)
 	elif place == Place.BRIDGE or place == Place.RIVER:
 		if not _sound_cache.has(&"bridge_wind"):
 			_sound_cache[&"bridge_wind"] = AUDIO.clip(&"traffic", 4.0, true)
@@ -475,32 +518,118 @@ func _update_bridge(delta: float, x: float) -> void:
 
 
 func _update_yard(delta: float, x: float) -> void:
+	if yard_entered:
+		if x > 420 and yard_checkpoint_x < 425:
+			_yard_checkpoint(430, Photo.HELD)
+		_update_yard_threats(delta, x)
 	if yard_entered and photo == Photo.HELD and x >= THEFT:
 		photo = Photo.STOLEN
 		runner_x = THEFT + 17
-		_checkpoint(THEFT - 57, true)
+		_yard_checkpoint(THEFT - 57, Photo.HELD)
 		_effect(&"creak")
 		_show_cue("Парень выхватил фотографию. За ним!", 2.1)
 	if photo == Photo.STOLEN:
 		runner_x = minf(DROP, runner_x + delta * 182)
-		if runner_x - x > 285:
-			player.hurt()
-		elif runner_x >= DROP:
+		if runner_x >= DROP:
 			photo = Photo.DROPPED
 			_effect(&"ice")
 			_show_cue("Фотография упала у шиномонтажа.", 2.8)
 	if marat_spoken and x > 2405:
-		_ride(Place.ARENA, 72, "СТАРЫЙ КИРОВСК → G-DRIVE АРЕНА")
+		_set_place(Place.ARENA, 72)
+
+
+func _yard_checkpoint(x: float, stage: Photo) -> void:
+	yard_checkpoint_photo = stage
+	yard_checkpoint_x = x
+	_checkpoint(x, true)
+
+
+func _reset_yard_threats() -> void:
+	yard_time = 0
+	patrol_x.assign([525.0, 1130.0])
+	patrol_alert.fill(0.0)
+	patrol_chase.fill(0.0)
+	patrol_cooldown.fill(0.0)
+	dog_cycle.fill(-1)
+
+
+func _yard_sheltered(x: float) -> bool:
+	for passage: Vector2 in YARD_SHELTERS:
+		if x >= passage.x and x <= passage.y:
+			return true
+	return false
+
+
+func dog_age(index: int) -> float:
+	return fposmod(yard_time + index * 3.4, 8.0)
+
+
+func dog_position(index: int, member: int) -> float:
+	var path: Vector2 = DOG_RUNS[index]
+	return lerpf(path.x, path.y, clampf((dog_age(index) - 1.05 - member * 0.14) / 1.32, 0, 1))
+
+
+func _update_yard_threats(delta: float, x: float) -> void:
+	yard_time += delta
+	var sheltered := _yard_sheltered(x)
+	var low := player.position.y > FLOOR - 33.0
+	for i: int in patrol_x.size():
+		var path: Vector2 = PATROL_ROUTES[i]
+		var patrol_target := lerpf(path.x, path.y, 0.5 - 0.5 * cos((yard_time + i * 3.9) * TAU / 8.0))
+		patrol_cooldown[i] = maxf(0, patrol_cooldown[i] - delta)
+		if patrol_chase[i] > 0:
+			patrol_chase[i] -= delta
+			if sheltered or absf(patrol_x[i] - x) > 170 or patrol_chase[i] <= 0:
+				patrol_chase[i] = 0
+				patrol_cooldown[i] = 1.65
+			else:
+				patrol_x[i] = move_toward(patrol_x[i], clampf(x, path.x - 35, path.y + 32), 112 * delta)
+				if low and absf(patrol_x[i] - x) < 18:
+					player.hit_by_enemy(patrol_x[i])
+					patrol_chase[i] = 0
+					patrol_cooldown[i] = 1.65
+		elif patrol_cooldown[i] <= 0 and not sheltered and absf(patrol_x[i] - x) < 73:
+			if is_zero_approx(patrol_alert[i]):
+				_show_cue("Патруль заметил Гену · можно отойти в проезд", 1.25)
+			patrol_alert[i] += delta
+			if patrol_alert[i] >= 0.85:
+				patrol_alert[i] = 0
+				patrol_chase[i] = 2.0
+		else:
+			patrol_alert[i] = 0
+			patrol_x[i] = move_toward(patrol_x[i], patrol_target, 98 * delta)
+	for i: int in DOG_RUNS.size():
+		var path: Vector2 = DOG_RUNS[i]
+		if x < path.y - 70 or x > path.x + 85:
+			continue
+		var age := dog_age(i)
+		var cycle := floori((yard_time + i * 3.4) / 8.0)
+		if age < 1.05 and dog_cycle[i] != cycle:
+			dog_cycle[i] = cycle
+			_effect(&"bark", 0.8)
+			_show_cue("Лай справа · стая выходит из-за ограды", 1.05)
+		if sheltered or not low:
+			continue
+		for member: int in 3:
+			var rush_age := age - member * 0.14
+			if rush_age >= 1.05 and rush_age < 2.37 and absf(dog_position(i, member) - x) < 17:
+				player.hit_by_enemy(dog_position(i, member))
+				break
 
 
 func _ride(next: Place, spawn: float, caption: String) -> void:
 	_freeze(true)
-	ride_destination = next
 	ride_caption = caption
 	_set_place(Place.RIDE, 320)
 	await get_tree().create_timer(2.6, false, true).timeout
 	_set_place(next, spawn)
 	_freeze(false)
+
+
+func restart_checkpoint() -> Dictionary:
+	if place != Place.KIROVSK or yard_checkpoint_x <= 0:
+		return {}
+	return {"yard_photo": yard_checkpoint_photo, "yard_x": yard_checkpoint_x, "marat_spoken": marat_spoken}
 
 
 func _retry() -> void:
@@ -517,10 +646,11 @@ func _retry() -> void:
 			snow_sweep = 0.0
 			_show_cue("Снег и вороны предупреждают о порыве.", 2.8)
 		Place.KIROVSK:
-			if photo == Photo.STOLEN:
-				photo = Photo.HELD
+			_reset_yard_threats()
+			if yard_checkpoint_x > 0:
+				photo = yard_checkpoint_photo
 				runner_x = THEFT
-				_show_cue("Фотография снова у Гены. Держись ближе к парню.", 2.8)
+				_show_cue("Чекпоинт · патрули и стаи вернулись на исходные места", 2.8)
 	camera.snap_to_player.call_deferred()
 
 
@@ -585,11 +715,12 @@ func interact() -> void:
 			_release_gate()
 			_show_cue("Через двор, мимо самокатов и «Газелей» →", 3.0)
 			_scenery.queue_redraw()
-			_checkpoint(YARD_TURN, true)
+			_reset_yard_threats()
+			_yard_checkpoint(YARD_TURN, Photo.HELD)
 		"Поднять фотографию":
 			photo = Photo.RECOVERED
 			Sfx.play(&"ui_tick")
-			_checkpoint(DROP + 26, true)
+			_yard_checkpoint(DROP + 26, Photo.RECOVERED)
 		"Показать фото Марату":
 			_marat()
 		"К выбору глав":
@@ -711,10 +842,10 @@ func _objective() -> String:
 			if not yard_entered: return "Тротуар занят · сверни во двор"
 			if photo == Photo.STOLEN: return "Догони парня с фотографией →"
 			if photo == Photo.DROPPED: return "Подбери фотографию у шиномонтажа"
-			if marat_spoken: return "К остановке · автобус до арены →"
+			if marat_spoken: return "Пешком к Лукашевича и зрительскому входу →"
 			if photo == Photo.RECOVERED: return "Марат ждёт у шиномонтажа →"
 			return "Через дворы к гаражам →"
-		Place.ARENA: return "Через площадь к зрительскому входу →"
+		Place.ARENA: return "Через площадь к зрительскому входу № 3 →"
 		Place.FOYER: return "Бесы · глава пройдена"
 	return ""
 
