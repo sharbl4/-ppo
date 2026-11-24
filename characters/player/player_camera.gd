@@ -112,7 +112,7 @@ func snap_to_player() -> void:
 func shake(strength: float, duration: float = UiTokens.SHAKE_TIME) -> void:
 	if UiMotion.reduced():
 		return
-	_shake_power = maxf(_shake_power, strength)
+	_shake_power = maxf(_shake_power * _shake, strength)
 	_shake = 1.0
 	_shake_tween = UiMotion.restart(self, _shake_tween)
 	_shake_tween.tween_method(_set_shake, 1.0, 0.0, duration) \

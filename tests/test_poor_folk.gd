@@ -1,5 +1,7 @@
 extends SceneTree
 
+const OBSTACLE_DRIVER = preload("res://tests/support/story_obstacle_driver.gd")
+
 const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
 const LEVEL_SELECT: String = "res://ui/menus/level_select.tscn"
 const TEACHER: String = "Казаков Сергей Геннадьевич"
@@ -186,6 +188,8 @@ func walk(level: Node, target: float, jump: bool = false, until_place: int = -1)
 			break
 		if until_place < 0 and (level.player.position.x >= target if direction == KEY_D else level.player.position.x <= target):
 			break
+		if not jump and OBSTACLE_DRIVER.blocked(level.player):
+			await jump_obstacle(level, offset)
 	if is_instance_valid(level):
 		if touch_mode:
 			var stick: Control = level.get_node("TouchControls/LeftCorner")
@@ -207,6 +211,22 @@ func walk(level: Node, target: float, jump: bool = false, until_place: int = -1)
 		await frames(3)
 	if jump:
 		print("  прыжок %s → %s, опора=%s" % [target, level.player.position, level.player.is_on_floor()])
+
+
+func jump_obstacle(level: Node, offset: Vector2) -> void:
+	if not touch_mode:
+		key(KEY_SPACE, true)
+		await frames(9)
+		key(KEY_SPACE, false)
+		return
+	var stick: Control = level.get_node("TouchControls/LeftCorner")
+	var center: Vector2 = stick.size / 2.0
+	for y: float in [-25.0, 0.0]:
+		var drag := InputEventScreenDrag.new()
+		drag.index = 1
+		drag.position = stick.get_global_transform_with_canvas() * (center + Vector2(offset.x, y))
+		root.push_input(drag, true)
+		await frames(9 if y < 0 else 1)
 
 
 func act(expected: String) -> void:

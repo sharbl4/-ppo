@@ -7,7 +7,13 @@ const STREET_CAMERA_BOTTOM: int = 432
 const CAMERA_SCRIPT: GDScript = preload("res://characters/player/player_camera.gd")
 const GUARD_SCRIPT: GDScript = preload("res://levels/main/angar_guard.gd")
 const HUD: GDScript = preload("res://ui/hud/hud.gd")
+const OBSTACLES = preload("res://levels/story/story_obstacles.gd")
 const BOSS_NAME: String = "Охранник ANGAR"
+const SQUARE_OBSTACLES: Array = [OBSTACLES.Kind.STREET, 165, 360, 620, 794, 978, 1160,
+	1297, 1571, 1770, 1940, 2090, 2295, 2410, 2580, 2685, 2900]
+const FORTRESS_OBSTACLES: Array = [OBSTACLES.Kind.SNOW, 3005, 3235, 3390, 3650, 3770, 3850, 4100, 4400]
+const PARK_OBSTACLES: Array = [OBSTACLES.Kind.STREET, 4667, 4768, 4870, 4915, 5006,
+	5280, 5645, 5735, 5815, 5915]
 
 var _in_metro: bool = false
 var _metro_camera_bottom: int
@@ -40,6 +46,9 @@ func _ready() -> void:
 	_build_car_interaction()
 	_build_tunnel_cover()
 	_hide_tunnel()
+	OBSTACLES.add_to($Decor, SQUARE_OBSTACLES, func(_x: float) -> float: return 320.0)
+	OBSTACLES.add_to($Landmarks, FORTRESS_OBSTACLES, func(_x: float) -> float: return 320.0)
+	OBSTACLES.add_to($Decor, PARK_OBSTACLES, func(_x: float) -> float: return 368.0)
 
 
 func _enter_metro(body: Node2D) -> void:

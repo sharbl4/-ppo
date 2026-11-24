@@ -231,6 +231,12 @@ func resume_game() -> void:
 
 ## Перезапустить текущий уровень (после проигрыша или с паузы)
 func restart_level() -> void:
+	var level := get_tree().current_scene
+	if is_instance_valid(level) and level.has_method("restart_checkpoint"):
+		var payload: Dictionary = level.restart_checkpoint()
+		if not payload.is_empty():
+			payload["path"] = current_level_path
+			chapter_handoff = payload
 	get_tree().paused = false
 	paused_by_player = false
 	# Жетоны появятся снова, поэтому счёт откатываем
@@ -247,10 +253,10 @@ func restart_level() -> void:
 
 ## Перейти на уровень дальше по игре (с экрана итогов). Отладочная скорость
 ## (game_speed, бег) держится, как при «Заново», — в отличие от go_to_scene
-func change_level(path: String) -> void:
+func change_level(path: String, seamless: bool = false) -> void:
 	get_tree().paused = false
 	paused_by_player = false
-	UiRouter.go(path)
+	UiRouter.go(path, false, seamless)
 
 
 ## «Заново» с экрана итогов: пройденный уровень ещё раз. Счёт и общее время

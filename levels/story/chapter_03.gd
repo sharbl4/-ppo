@@ -1,5 +1,6 @@
 extends "res://levels/template/level.gd"
 
+const OBSTACLES = preload("res://levels/story/story_obstacles.gd")
 const ART = preload("res://levels/story/campus_interior.gd")
 const SIDE_ROUTE = preload("res://levels/story/story_side_route.gd")
 const EXAM = preload("res://levels/story/campus_exam.gd")
@@ -12,6 +13,16 @@ const THEME: Theme = preload("res://ui/theme/game_theme.tres")
 const FONT: Font = preload("res://assets/fonts/RussoOne-Regular.ttf")
 
 enum Place { FLOOR4, EXAM_ROOM, LAB, FLOOR3, FLOOR2, LOBBY, VESTIBULE, PORCH }
+
+const ROUTE_OBSTACLES: Dictionary = {
+	Place.FLOOR4: [OBSTACLES.Kind.MAINTENANCE, 106, 195, 290, 388, 552, 637, 807, 891],
+	Place.FLOOR3: [OBSTACLES.Kind.MAINTENANCE, 77, 164, 250, 348, 445, 542, 651, 752],
+	Place.FLOOR2: [OBSTACLES.Kind.MAINTENANCE, 91, 173, 268, 352, 444, 545, 660, 745],
+	Place.LOBBY: [OBSTACLES.Kind.MAINTENANCE, 484, 581, 683, 765],
+	Place.VESTIBULE: [OBSTACLES.Kind.MAINTENANCE, 199, 278, 362, 451],
+	Place.PORCH: [OBSTACLES.Kind.SNOW, 450, 524],
+}
+
 
 const WIDTHS: Array[int] = [1110, 640, 690, 910, 910, 965, 640, 720]
 const TITLES: Array[String] = ["ОмГТУ · 4-й этаж", "Пересдача по матану", "Г‑415Г · компьютерный класс",
@@ -240,6 +251,7 @@ func _build_geometry(width: int) -> void:
 		_geometry.add_child(body)
 	else:
 		_solid(Rect2(0, FLOOR, width, 150))
+	OBSTACLES.add_to(_geometry, ROUTE_OBSTACLES.get(place, []), floor_at)
 	if place == Place.EXAM_ROOM:
 		_refresh_panels()
 	elif place == Place.LAB:

@@ -327,6 +327,7 @@ func test_shake() -> void:
 	var camera: Camera2D = pair[1]
 	for i in ticks(0.5):
 		await physics_frame
+	seed(73)
 	camera.call("shake", 6.0)
 	var max_offset: float = 0.0
 	for i in ticks(0.12):
@@ -337,6 +338,10 @@ func test_shake() -> void:
 		await physics_frame
 	check(absf(camera.global_position.x - player.global_position.x) < 0.5,
 			"после тряски камера вернулась в центр")
+	camera.call("shake", 2.0)
+	check(is_equal_approx(camera.get("_shake_power"), 2.0), "новая слабая тряска не наследует силу прошлой")
+	for i in ticks(0.4):
+		await physics_frame
 
 	settings.set_value("reduce_motion", true)
 	camera.call("shake", 6.0)

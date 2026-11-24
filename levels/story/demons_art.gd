@@ -56,9 +56,13 @@ func _draw_live() -> void:
 		chapter.Place.KIROVSK:
 			_yard_people()
 		chapter.Place.ARENA:
-			_captain(chapter.ARENA_DOOR - 44, 289)
+			var at: float = chapter.ARENA_DOOR - 44
+			_captain(at, 288)
+			box(at - 11, 246, 27, 43, Color(0.48, 0.62, 0.76, 0.20))
+			line([Vector2(at - 11, 249), Vector2(at - 1, 263)], Color(0.79, 0.81, 0.85, 0.45), 1.5)
+			line([Vector2(at + 13, 246), Vector2(at + 13, 289)], Color("5b6474"), 1.5)
 		chapter.Place.RIDE:
-			_ride_view(chapter.ride_caption, chapter.ride_destination == chapter.Place.ARENA)
+			_ride_view(chapter.ride_caption)
 			return
 	for mark: Vector2 in chapter.prints:
 		_ellipse(mark, Vector2(7, 2), Color("72829a"))
@@ -551,6 +555,7 @@ func _bridge(width: int) -> void:
 	_bridge_port_view()
 	_left_bank_landscape(width)
 	_bridge_abutment()
+	_left_carriageway()
 	for x: int in [606, 912, 1269, 1615]:
 		polygon([Vector2(x - 15, 222), Vector2(x + 15, 222), Vector2(x + 10, 309),
 			Vector2(x + 16, 325), Vector2(x - 17, 325), Vector2(x - 12, 306)], Color("707a8e"))
@@ -566,7 +571,15 @@ func _bridge(width: int) -> void:
 	_bridge_pavement(last, 2310)
 	_stair_treads(222, 450)
 	_stair_treads(1782, 2056)
-	for x: int in [224, 454, 695, 946, 1249, 1460, 1671, 1905, 2228, 2432]:
+	var poles: Array[int] = [224, 454, 695, 946, 1249, 1460, 1671, 1905, 2228, 2432]
+	var previous := Vector2(0, chapter.floor_y(0) - 100)
+	for x: int in poles:
+		var contact := Vector2(x, chapter.floor_y(x) - 100)
+		var sag: Vector2 = previous.lerp(contact, 0.5) + Vector2(0, 7)
+		line([previous, sag, contact], Color("626d7f"), 1.5)
+		line([previous + Vector2(0, 6), sag + Vector2(0, 6), contact + Vector2(0, 6)],
+			Color("7d8592"))
+		previous = contact
 		_bridge_lamp(x, chapter.floor_y(x) - 12)
 	_left_turn(width)
 	_left_bank_path(width)
@@ -685,6 +698,20 @@ func _left_bank_landscape(width: int) -> void:
 		line([Vector2(x, y + 1), Vector2(x + 9, y), Vector2(x + 18, y + 1)], Color("9eacbe"))
 
 
+func _left_carriageway() -> void:
+	var edge: Array[Vector2] = [Vector2(1540, 213), Vector2(1780, 216), Vector2(1950, 232),
+		Vector2(2110, 248), Vector2(2270, 254), Vector2(2485, 265)]
+	var road: Array[Vector2] = edge.duplicate()
+	for i: int in range(edge.size() - 1, -1, -1):
+		road.append(edge[i] + Vector2(0, 23 + i * 3))
+	polygon(road, Color("5e6571"))
+	line(edge, Color("8d98a4"), 2)
+	for i: int in range(edge.size() - 1):
+		for fraction: float in [0.1, 0.46, 0.79]:
+			var p := edge[i].lerp(edge[i + 1], fraction) + Vector2(0, 11)
+			line([p, p + Vector2(23, 1.5)], Color("aaaeb6"), 1.7)
+
+
 func _bridge_abutment() -> void:
 	polygon([Vector2(0, 234), Vector2(137, 227), Vector2(436, 200), Vector2(538, 188),
 		Vector2(541, 240), Vector2(224, 301), Vector2(0, 298)], Color("7c8291"))
@@ -794,7 +821,9 @@ func _left_bank_path(width: int) -> void:
 		_hipped_house(x, 277, 112, Color("84919b"))
 	_blue_fence(3233, 3308, 278)
 	_blue_fence(3468, 3642, 278)
-	_panel_block(3502, 192, 134, 78, 3, 4, Color("a4a4a6"))
+	_panel_block(3502, 222, 134, 54, 2, 5, Color("ada79e"))
+	polygon([Vector2(3492, 223), Vector2(3538, 205), Vector2(3608, 204), Vector2(3642, 223)], Color("6e717a"))
+	_snow_roof(3538, 3608, 205)
 	_wayfinding("УЛИЦА СУВОРОВА", 3408, 226)
 
 
@@ -844,13 +873,13 @@ func _kirovsk(width: int) -> void:
 	_evening(width)
 	for x: int in range(0, width, 71):
 		_bare_tree(x, 261, 38 + x % 57, Color("626b80"))
-	_panel_block(428, 161, 161, 95, 3, 5, Color("b8b5b2"))
-	polygon([Vector2(423, 162), Vector2(470, 142), Vector2(587, 153),
-		Vector2(597, 162)], Color("626d7c"))
-	_snow_roof(445, 584, 154)
-	_panel_block(961, 170, 144, 82, 4, 6, Color("a78e8c"))
-	_panel_block(1860, 174, 108, 82, 4, 4, Color("9fa1b0"))
-	_panel_block(2320, 166, 111, 90, 5, 4, Color("929bab"))
+	_panel_block(438, 191, 149, 78, 2, 6, Color("c4b4a1"))
+	polygon([Vector2(423, 192), Vector2(470, 169), Vector2(561, 169),
+		Vector2(597, 192)], Color("626d7c"))
+	_snow_roof(459, 568, 171)
+	_panel_block(965, 200, 118, 69, 2, 5, Color("b4a093"))
+	_hipped_house(1880, 264, 132, Color("968d86"))
+	_hipped_house(2320, 257, 111, Color("988b7c"))
 	for x: int in [19, 633, 790]:
 		_hipped_house(x, 269, 95, Color("7f888e"))
 	_winter_paving(width, 276)
@@ -865,7 +894,14 @@ func _kirovsk(width: int) -> void:
 	polygon([Vector2(204, 307), Vector2(289, 272), Vector2(333, 272), Vector2(lane_exit, 306),
 		Vector2(lane_exit - 12, 323), Vector2(276, 321)], Color("b2bbc6"))
 	_metal_fence(0, 155, 274, Color("637381"))
-	_triplex_garages(1258, 1788)
+	# Граничная narrows on the bend past low roofs and uneven corrugated fencing.
+	polygon([Vector2(1021, 333), Vector2(1118, 288), Vector2(1201, 261),
+		Vector2(1256, 261), Vector2(1279, 284), Vector2(1194, 298), Vector2(1140, 333)], Color("727986"))
+	line([Vector2(1050, 323), Vector2(1110, 298), Vector2(1195, 267), Vector2(1254, 265)], Color("a6abba"), 2)
+	for x: int in [1155, 1184, 1232, 1273, 1761, 1783, 1820]:
+		_bare_tree(x, 270, 54 + x % 15, Color("535d70"))
+		_snow_bank(x, 271, 10)
+	_triplex_garages(1283, 1775)
 	_triplex_garages(1829, 2092)
 	_tire_shop(2136)
 	for rect: Rect2 in chapter.YARD_OBSTACLES:
@@ -878,14 +914,16 @@ func _kirovsk(width: int) -> void:
 		if x != 2311:
 			line([Vector2(x, 184), Vector2(x + 86, 196), Vector2(x + 191, 178)], Color("485569"))
 	_wayfinding("ВО ДВОР", 297, 223)
-	_bus_stop_sign(2420, 278)
+	_wayfinding("К ЛУКАШЕВИЧА →", 2380, 228)
+	for passage: Vector2 in chapter.YARD_SHELTERS:
+		_yard_passage(passage)
 
 
 func _storefront(x: float) -> void:
 	box(x, 197, 196, 76, Color("7b6e76"))
 	_snow_roof(x - 5, x + 198, 195)
 	box(x - 2, 210, 197, 15, Color("76595e"))
-	sign_text("ПРОДУКТЫ", Rect2(x, 210, 195, 15), 10, LIGHT)
+	sign_text("ЛАВКА «ВЕРСТА»", Rect2(x, 210, 195, 15), 10, LIGHT)
 	for i: int in 3:
 		var xx: float = x + 11 + i * 45
 		box(xx, 232, 35, 29, Color("414f62"))
@@ -962,7 +1000,7 @@ func _tire_shop(x: float) -> void:
 	box(x, 189, 174, 86, Color("8e8e95"))
 	_snow_roof(x - 4, x + 178, 186)
 	box(x + 7, 197, 160, 19, Color("3d485d"))
-	sign_text("ШИНОМОНТАЖ", Rect2(x + 7, 198, 160, 17), 10, LIGHT)
+	sign_text("КРУГ · ШИНОМОНТАЖ", Rect2(x + 7, 198, 160, 17), 10, LIGHT)
 	box(x + 50, 222, 67, 52, Color("3e3f4b"))
 	box(x + 55, 225, 58, 45, Color("c8a88a"))
 	_van(x + 81, 274, Color("6e7c90"))
@@ -975,7 +1013,35 @@ func _tire_shop(x: float) -> void:
 	_avenue_lamp(x + 154, 274, 62)
 
 
+func _yard_passage(passage: Vector2) -> void:
+	var mid := (passage.x + passage.y) * 0.5
+	# Side doorway and the tracks into it stay visible even with hints hidden.
+	polygon([Vector2(mid - 18, 267), Vector2(mid + 11, 267),
+		Vector2(passage.y + 6, 299), Vector2(passage.x - 9, 299)], Color("98a1ac"))
+	for offset: int in [-7, 6]:
+		line([Vector2(mid + offset, 269), Vector2(mid + offset * 3, 295)], Color("626d7c"), 2)
+	box(mid - 16, 245, 33, 22, Color("455166"))
+	box(mid - 17, 242, 36, 4, Color("b8c6d3"))
+	box(mid + 12, 247, 3, 7, Color("ffdc99"))
+
+
 func _yard_people() -> void:
+	if chapter.yard_entered:
+		for i: int in chapter.patrol_x.size():
+			var x: float = chapter.patrol_x[i]
+			var running: bool = chapter.patrol_chase[i] > 0
+			var coat := Color("383448") if running else Color("4f4451")
+			_coat_walker(x, 291, coat, chapter.yard_time * (11.0 if running else 3.0))
+			if chapter.patrol_alert[i] > 0 or running:
+				box(x - 2, 246, 4, 8, Color("ffc278"))
+				box(x - 2, 256, 4, 3, Color("ffc278"))
+		for i: int in chapter.DOG_RUNS.size():
+			var age: float = chapter.dog_age(i)
+			for member: int in 3:
+				var rush := age - member * 0.14
+				if rush < 2.37:
+					_yard_dog(Vector2(chapter.dog_position(i, member) + (16 - member * 8 if rush < 1.05 else 0),
+						281 + member * 5), age, rush >= 1.05, member)
 	var curb_y: float = 268 if chapter.yard_entered else 284
 	for i: int in 4:
 		_coat_walker(345 + i * 15, curb_y - i % 2 * 3,
@@ -992,6 +1058,19 @@ func _yard_people() -> void:
 		_ellipse(Vector2(chapter.DROP + 1, 292), Vector2(26, 4), Color(0.82, 0.77, 0.61, 0.39))
 
 
+func _yard_dog(at: Vector2, age: float, rushing: bool, member: int) -> void:
+	var stride := sin(age * 27 + member) * (5.0 if rushing else 1.0)
+	var fur: Color = [Color("544239"), Color("9c775d"), Color("6a625b")][member]
+	_ellipse(at + Vector2(0, 3), Vector2(16, 3), Color(0.18, 0.2, 0.28, 0.4))
+	for x: int in [-6, 8]:
+		line([at + Vector2(x, -8), at + Vector2(x + stride * signf(x), 2)], fur.darkened(0.21), 3)
+	_ellipse(at + Vector2(2, -8 + stride * 0.24), Vector2(12, 5), fur)
+	_ellipse(at + Vector2(-9, -12), Vector2(6, 5), fur)
+	polygon([at + Vector2(-11, -14), at + Vector2(-9, -21), at + Vector2(-6, -15)], fur.darkened(0.25))
+	box(at.x - 16, at.y - 12, 5, 3, Color("373138"))
+	line([at + Vector2(11, -10), at + Vector2(19, -14 + stride)], fur, 3)
+
+
 func _photo_prop(at: Vector2, lean: float) -> void:
 	draw_set_transform(at, lean)
 	box(-7, -6, 14, 11, Color("e7dec4"))
@@ -1003,16 +1082,25 @@ func _photo_prop(at: Vector2, lean: float) -> void:
 
 func _arena_approach(width: int) -> void:
 	_open_sky(width)
-	for x: int in range(-20, width + 40, 29):
-		var h: int = 22 + posmod(x * 13, 31)
-		_panel_block(x, 266 - h, 25, h, 7, 4, Color("777d94"))
+	for x: int in [282, 417, 1185, 1248]:
+		_panel_block(x, 207 + x % 23, 58, 48 - x % 16, 5, 4, Color("838899"))
 	_arena_plaza(width)
 	_arena_front(chapter.ARENA_FRONT)
 	for x: int in [143, 412, 705, 1235]:
 		_avenue_lamp(x, 287, 86)
-	for x: int in [115, 314, 473, 618]:
-		_fir(x, 276, 35 + x % 18)
-		_snow_bank(x, 279, 24)
+	# Open sightline across the carriageway and parking apron on Лукашевича.
+	polygon([Vector2(0, 280), Vector2(497, 272), Vector2(602, 287),
+		Vector2(0, 346)], Color("555e6d"))
+	line([Vector2(0, 311), Vector2(534, 280), Vector2(683, 289)], Color("9097a0"), 2)
+	for x: int in range(24, 496, 56):
+		line([Vector2(x, 313 - x * 0.055), Vector2(x + 30, 311 - x * 0.055)],
+			Color("e0dfd6"), 2)
+	for x: int in [420, 470, 553, 594]:
+		box(x, 271, 29, 5, Color("876764"))
+		_snow_bank(x + 4, 271, 10)
+	box(542, 228, 50, 41, Color("444d5b"))
+	box(546, 233, 42, 24, Color("67788c"))
+	line([Vector2(540, 228), Vector2(595, 228)], CEMENT, 3)
 	_wayfinding("УЛИЦА ЛУКАШЕВИЧА", 115, 235)
 
 
@@ -1042,48 +1130,31 @@ func _arena_plaza(width: int) -> void:
 func _arena_front(center: float) -> void:
 	# Front elevation from the plaza. The cladding frames a recessed glass barrel and screen.
 	draw_set_transform(Vector2(center, 0))
-	var roof: Array[Vector2] = [Vector2(-237, 272), Vector2(-225, 226), Vector2(-209, 181),
-		Vector2(-188, 143), Vector2(-161, 116), Vector2(-130, 98), Vector2(-92, 87),
-		Vector2(-48, 82), Vector2(0, 80), Vector2(50, 82), Vector2(94, 87),
-		Vector2(132, 98), Vector2(164, 117), Vector2(190, 145), Vector2(212, 184),
-		Vector2(229, 231), Vector2(238, 272)]
-	var lip: Array[Vector2] = [Vector2(-229, 272), Vector2(-218, 232), Vector2(-202, 190),
-		Vector2(-181, 154), Vector2(-154, 129), Vector2(-124, 112), Vector2(-86, 101),
-		Vector2(-45, 96), Vector2(0, 95), Vector2(47, 96), Vector2(89, 102),
-		Vector2(126, 113), Vector2(157, 130), Vector2(183, 156), Vector2(204, 191),
-		Vector2(221, 234), Vector2(230, 272)]
-	polygon(roof, Color("280e19"))
-	for i: int in range(roof.size() - 1):
-		var t: float = 1.0 - absf((i + 0.5) / 8.0 - 1.0)
-		var metal := Color("922037").lerp(Color("e64b55"), t)
-		var inner_a := Vector2(lip[i].x * 0.91, lerpf(lip[i].y, 272, 0.10))
-		var inner_b := Vector2(lip[i + 1].x * 0.91, lerpf(lip[i + 1].y, 272, 0.10))
-		draw_polygon(PackedVector2Array([lip[i], lip[i + 1], inner_b, inner_a]),
-			PackedColorArray([Color("aa182d"), Color("aa182d"), Color("480f21"), Color("480f21")]))
-		draw_polygon(PackedVector2Array([roof[i], roof[i + 1], lip[i + 1], lip[i]]),
-			PackedColorArray([metal.darkened(0.30), metal.darkened(0.30), metal, metal]))
-		var length: float = roof[i].distance_to(roof[i + 1])
-		for row: int in range(1, 6):
-			var seam_a: Vector2 = roof[i].lerp(lip[i], row / 6.0)
-			var seam_b: Vector2 = roof[i + 1].lerp(lip[i + 1], row / 6.0)
-			line([seam_a, seam_b], metal.darkened(0.37), 0.65)
-			for dx: int in range(posmod(row * 2 + i, 5), floori(length), 5):
-				var tile: Vector2 = seam_a.lerp(seam_b, dx / length)
-				line([tile - Vector2(0.5, 0), tile + Vector2(1, 1.0)], metal.lightened(0.13), 0.55)
-	line(lip, Color(1.0, 0.18, 0.24, 0.23), 5.0)
-	line(lip, Color("fe6d67"), 1.4)
-	for side: float in [-1.0, 1.0]:
-		var wing: Array[Vector2] = [Vector2(225 * side, 271), Vector2(207 * side, 217),
-			Vector2(185 * side, 174), Vector2(165 * side, 155)]
-		line(wing, Color(0.95, 0.05, 0.22, 0.19), 9)
-		line(wing, Color(1.0, 0.19, 0.24, 0.70), 3)
-		for i: int in 21:
-			var t: float = i / 20.0
-			var xx: float = (223 - 59 * t * t) * side
-			var yy: float = 269 - t * 114
-			line([Vector2(xx, yy), Vector2(xx - side * (10 + t * 5), yy + 1)],
-				Color(1.0, 0.16, 0.24, 0.30 + i % 3 * 0.09), 0.8)
+	var crown: Array[Vector2] = [Vector2(-250, 265), Vector2(-244, 185), Vector2(-222, 141),
+		Vector2(-189, 120), Vector2(-144, 106), Vector2(-85, 102), Vector2(-15, 99),
+		Vector2(65, 95), Vector2(131, 95), Vector2(177, 107), Vector2(211, 135),
+		Vector2(237, 182), Vector2(255, 263)]
+	var shell: Array[Vector2] = crown.duplicate()
+	shell.append_array([Vector2(250, 275), Vector2(-253, 275)])
+	polygon(shell, Color("41424d"))
 	_arena_front_glass()
+	var visor: Array[Vector2] = crown.slice(1, 12)
+	visor.append_array([Vector2(220, 173), Vector2(186, 151), Vector2(145, 143), Vector2(87, 140),
+		Vector2(11, 143), Vector2(-68, 149), Vector2(-129, 154), Vector2(-178, 168),
+		Vector2(-213, 190), Vector2(-240, 221)])
+	polygon(visor, Color("b9b6b7"))
+	line(crown.slice(2, 11), Color("e1d9d1"), 2.8)
+	for x: int in range(-185, 202, 16):
+		var t := absf(x / 235.0)
+		var top := 100.0 + 31.0 * pow(t, 3.8)
+		var bottom := 144.0 + 32.0 * pow(t, 3.0)
+		line([Vector2(x, top), Vector2(x + 8, bottom)], Color("96939e"), 0.65)
+	polygon([Vector2(-250, 265), Vector2(-241, 191), Vector2(-203, 160), Vector2(-166, 151),
+		Vector2(-207, 199), Vector2(-229, 270)], Color("83828e"))
+	polygon([Vector2(146, 143), Vector2(210, 140), Vector2(237, 183), Vector2(255, 263),
+		Vector2(222, 268), Vector2(190, 210)], Color("93929a"))
+	line([Vector2(-232, 222), Vector2(-195, 177), Vector2(-144, 156), Vector2(4, 144),
+		Vector2(111, 140), Vector2(162, 145), Vector2(208, 161)], Color("d47578"), 2)
 	_arena_media_screen(center)
 	_arena_ground_doors(center)
 	_arena_roof_sign(center)
@@ -1148,13 +1219,10 @@ func _arena_media_screen(center: float) -> void:
 	line(upper, Color("ff7b7e"), 1.0)
 	line(lower, Color("f64c67"), 1.4)
 	_arena_screen_marks()
-	draw_set_transform(Vector2(center, 0), 0.0, Vector2(0.57, 1.0))
-	sign_text("PLAY", Rect2(-80, 143, 160, 39), 38, Color("ffecea"))
-	sign_text("OFFS", Rect2(-80, 176, 160, 39), 38, Color("ffecea"))
-	draw_set_transform(Vector2(center, 0))
-	sign_text("ОМСК  2, 4 МАРТА", Rect2(-159, 187, 108, 16), 7, Color("ffd1ce"))
-	sign_text("#СИБИРСКАЯСЕРИЯ", Rect2(50, 166, 108, 17), 7, Color("ffd1ce"))
-	sign_text("БИЛЕТЫ НА МАТЧ", Rect2(50, 191, 108, 16), 7, Color("ffd1ce"))
+	sign_text("АВАНГАРД", Rect2(-93, 156, 186, 26), 21, Color("ffecea"))
+	sign_text("АК БАРС", Rect2(-93, 182, 186, 23), 18, Color("ffecea"))
+	sign_text("22 НОЯБРЯ", Rect2(-155, 189, 62, 15), 7, Color("ffd1ce"))
+	sign_text("ДОМАШНИЙ МАТЧ", Rect2(88, 189, 72, 15), 7, Color("ffd1ce"))
 
 
 func _arena_screen_marks() -> void:
@@ -1181,8 +1249,8 @@ func _arena_ground_doors(center: float) -> void:
 		box(x + 1, 271, 14, 16, Color("a6968f"))
 		box(x + 7, 271, 1, 16, Color("6c6e7a"))
 	line([Vector2(door_x - 56, 289), Vector2(door_x + 21, 289)], Color("e4a995"))
-	sign_text("3", Rect2(-111, 251, 23, 14), 11, Color("d7d5d5"))
-	sign_text("2", Rect2(door_x - 18, 251, 31, 14), 11, Color("f2e4d8"))
+	sign_text("2", Rect2(-111, 251, 23, 14), 11, Color("d7d5d5"))
+	sign_text(chapter.ARENA_ENTRANCE, Rect2(door_x - 18, 251, 31, 14), 11, Color("f2e4d8"))
 
 
 func _arena_roof_sign(center: float) -> void:
@@ -1190,7 +1258,7 @@ func _arena_roof_sign(center: float) -> void:
 	for x: int in [-66, -38, 5, 42, 69]:
 		line([Vector2(x, 74), Vector2(x + 2, 82)], Color("302932"), 1.5)
 	# Baseline slant and red edge follow the photo's elevated, illuminated wordmark.
-	draw_set_transform_matrix(Transform2D(Vector2(1.0, -0.018), logo_shear, Vector2(center + 18, 54)))
+	draw_set_transform_matrix(Transform2D(Vector2(1.0, -0.018), logo_shear, Vector2(center + 18, 72)))
 	var area := Rect2(-99, -5, 198, 36)
 	for edge: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(2, 2), Vector2(0, 3)]:
 		sign_text("G·DRIVE", Rect2(area.position + edge, area.size), 32, Color("b43835"))

@@ -382,6 +382,8 @@ func _refinery_stop() -> void:
 	_factory(0, 246)
 	_factory(660, 241)
 	_building(FACADES.REFINERY_GATE, 483, 246, GATE_SIGN, 31, 75, 321, 14, 9, Color("316e98"))
+	_refinery_spruce(456, 246, 105)
+	_refinery_spruce(846, 245, 116)
 	sprite(BUS, 220, 275)
 	sign_text("73", Rect2(235, 186, 25, 12), 9, GOLD)
 	box(572, 208, 164, 68, Color(0.38, 0.56, 0.66, 0.52))
@@ -410,6 +412,17 @@ func _refinery_stop() -> void:
 			polygon([Vector2(727, 280), Vector2(733, 271), Vector2(740, 280)], PALE)
 	if chapter.bird == chapter.Bird.RETURNED:
 		_branch_sign("Площадь Лицкевича", 861)
+
+
+func _refinery_spruce(x: float, base: float, height: float) -> void:
+	box(x - 2, base - height + 14, 4, height - 14, Color("475753"))
+	for tier: int in 5:
+		var y: float = base - height + tier * 17.0
+		var reach: float = 10.0 + tier * 6.0
+		polygon([Vector2(x, y - 4), Vector2(x - reach, y + 28),
+			Vector2(x - reach * 0.35, y + 24), Vector2(x + reach, y + 30)], Color("375257"))
+		line([Vector2(x - reach * 0.75, y + 23), Vector2(x, y + 5),
+			Vector2(x + reach * 0.63, y + 22)], Color("98b4b9"), 1.5)
 
 
 func _magpie(at: Vector2) -> void:

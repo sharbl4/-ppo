@@ -17,6 +17,10 @@ static func clip(kind: StringName, duration: float, looped: bool = false) -> Aud
 		noise = lerpf(noise, white, 0.065)
 		var wave: float = 0.0
 		match kind:
+			&"bark":
+				var pulse: float = fposmod(t, 0.25)
+				var pitch: float = 164.0 - 320.0 * pulse
+				wave = (sin(TAU * pitch * pulse) + noise * 2.5) * exp(-pulse * 22.0) * 0.37
 			&"traffic", &"ride":
 				var passby: float = pow(0.5 - cos(TAU * t / duration) * 0.5, 2)
 				var motor: float = TAU * (55 * t + sin(t * TAU / duration) * 4)

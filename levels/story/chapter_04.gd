@@ -1,5 +1,6 @@
 extends "res://levels/template/level.gd"
 
+const OBSTACLES = preload("res://levels/story/story_obstacles.gd")
 const ART = preload("res://levels/story/white_nights_art.gd")
 const TALK = preload("res://levels/story/chapter_dialogue.gd")
 const AUDIO = preload("res://levels/story/white_nights_audio.gd")
@@ -7,6 +8,17 @@ const THEME: Theme = preload("res://ui/theme/game_theme.tres")
 const FONT: Font = preload("res://assets/fonts/RussoOne-Regular.ttf")
 
 enum Place { PORCH, RIDE, EAST, CROSSING, WEST, ASCENT, THEATRE, TARA, GATE, STATION }
+
+const ROUTE_OBSTACLES: Dictionary = {
+	Place.PORCH: [OBSTACLES.Kind.SNOW, 150, 235, 320],
+	Place.EAST: [OBSTACLES.Kind.SNOW, 169, 255, 326, 440, 590, 724],
+	Place.CROSSING: [OBSTACLES.Kind.MAINTENANCE, 166, 269, 370, 466],
+	Place.WEST: [OBSTACLES.Kind.STREET, 136, 348, 435, 513],
+	Place.ASCENT: [OBSTACLES.Kind.STREET, 421, 478, 574, 1044, 1156, 1267],
+	Place.THEATRE: [OBSTACLES.Kind.SNOW, 192, 310, 425, 535, 657, 791],
+	Place.TARA: [OBSTACLES.Kind.SNOW, 176, 287, 407, 535, 656],
+}
+
 enum Gate { REST, OPEN, WARNING, CLOSED }
 
 const WIDTHS: Array[int] = [720, 640, 930, 640, 700, 1430, 970, 850, 1000, 640]
@@ -223,6 +235,8 @@ func _set_place(next: Place, spawn: float, facing: float = 1.0) -> void:
 		_solid(Rect2(0, FLOOR, width, 125))
 	_solid(Rect2(-24, -80, 24, 500))
 	_solid(Rect2(width, -80, 24, 500))
+	var obstacles: Array = OBSTACLES.STATION_LUGGAGE if place == Place.STATION else ROUTE_OBSTACLES.get(place, [])
+	OBSTACLES.add_to(_geometry, obstacles, floor_y)
 	camera.frame_world(Rect2i(0, 0, width, 360))
 	player.fall_limit_y = 415
 	player.footstep_sound = &"step" if place == Place.CROSSING else &"snow_step"
@@ -487,8 +501,6 @@ func _action() -> String:
 			if (ice_seen and not gate_opened and not _ice_window_used
 					and gate_state() == Gate.OPEN and _near(ICE, 34)):
 				return "Сбить наледь"
-		Place.STATION:
-			if complete: return "Глава 5 · Бесы"
 	return ""
 
 
@@ -512,10 +524,6 @@ func interact() -> void:
 			gate_opened = true
 			gate_latch = 0.0
 			_sound(&"ice")
-		"Глава 5 · Бесы":
-			GameState.chapter_handoff = {"path": Levels.CHAPTER_FIVE, "position": player.position,
-				"facing": player.facing, "clock": clock}
-			GameState.change_level(Levels.CHAPTER_FIVE)
 	_refresh_ui()
 
 
@@ -565,8 +573,6 @@ func _refresh_ui() -> void:
 		Place.GATE:
 			hint = _gate_hint()
 			cue = _gate_cue()
-		Place.STATION:
-			if complete: hint = "Белые ночи · глава пройдена"
 	_goal_line.text = "" if _dialogue != null else hint
 	_gate_line.text = cue
 	if place == Place.GATE:
@@ -673,6 +679,13 @@ func _arrival() -> void:
 	reaching_ticket = true
 	await create_tween().tween_property(self, ^"reach_progress", 1.0, 0.45).finished
 	complete = true
+	GameState.chapter_handoff = {
+		"path": Levels.CHAPTER_FIVE,
+		"position": player.position,
+		"facing": player.facing,
+		"clock": clock,
+		"ambience": _ambient.stream,
+		"ambience_position": _ambient.get_playback_position(),
+	}
 	GameState.finish_level(level_path)
-	GameState.enter_untimed_play()
-	_freeze(false)
+	GameState.change_level(Levels.CHAPTER_FIVE, true)

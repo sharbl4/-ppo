@@ -17,10 +17,9 @@ func run() -> void:
 	progress.mark_level_completed(catalog.CHAPTER_THREE)
 	if await select_chapter(catalog.find(catalog.CHAPTER_FOUR)):
 		await route(false)
-		if chapter.complete:
-			await handoff()
-		else:
-			check(false, "достигнут финал «Белых ночей»")
+		if is_instance_valid(chapter) and chapter.scene_file_path == catalog.CHAPTER_FIVE:
+			check(not progress.is_level_completed(catalog.CHAPTER_FIVE), "до входа в арену глава не пройдена")
+			await demons()
 	saves.reload()
 	check(progress.is_level_completed(catalog.CHAPTER_FIVE), "глава 5 записана на диск после входа")
 	check(catalog.is_unlocked(index), "прошедшему главу 4 доступна карточка «Бесов»")
@@ -31,23 +30,6 @@ func run() -> void:
 	user_dir.cleanup()
 	print("Итого провалов: ", failures)
 	quit(int(failures > 0))
-
-
-func handoff() -> void:
-	var position_before: Vector2 = chapter.player.position
-	var facing_before: float = chapter.player.facing
-	await shot("00-white-nights")
-	await use_action("Глава 5 · Бесы", chapter._act)
-	if not await wait_scene(catalog.CHAPTER_FIVE):
-		check(false, "кнопка главы 4 запускает «Бесов»")
-		return
-	chapter = current_scene
-	check(chapter.place == chapter.Place.STATION and chapter.player.position.distance_to(position_before) < 1
-		and chapter.player.facing == facing_before and chapter.reaching_ticket,
-		"стык сохраняет место, направление и жест Гены")
-	check(not progress.is_level_completed(catalog.CHAPTER_FIVE), "до входа в арену глава не пройдена")
-	await shot("01-station")
-	await demons()
 
 
 func demons() -> void:
@@ -173,18 +155,36 @@ func yard_route() -> void:
 	await walk(chapter.YARD_TURN, "компания заняла тротуар у магазина")
 	await shot("10-kirovsk-shop")
 	await use_action("Свернуть во двор", chapter._act)
-	await walk(483, "во двор вдоль синего ограждения")
-	await shot("11-kirovsk-yard")
-	for i: int in 2:
-		var obstacle: Rect2 = chapter.YARD_OBSTACLES[i]
-		await jump_over(obstacle.position.x, obstacle.end.x)
+	await walk(434, "Гена занял укрытие перед первым патрулём")
 	var lives: int = state.lives
-	await walk(chapter.THEFT + 18, "парень выхватил фото у гаражей")
+	await frames(485)
+	check(state.lives == lives and chapter.patrol_alert[0] == 0, "укрытие позволяет увидеть полный цикл")
+	await shot("11-kirovsk-yard")
+	var first: Rect2 = chapter.YARD_OBSTACLES[0]
+	await jump_over(first.position.x, first.end.x)
+	await walk(811, "из второго дворового проезда видно выход стаи")
+	await wait_for(func() -> bool: return chapter.dog_age(0) > 1.25 and chapter.dog_age(0) < 2.1, 520)
+	await shot("11b-dogs")
+	await wait_for(func() -> bool: return chapter.dog_age(0) > 2.7 and chapter.dog_age(0) < 3.4, 520)
+	var second: Rect2 = chapter.YARD_OBSTACLES[1]
+	await jump_over(second.position.x, second.end.x)
+	await walk(1050, "укрытие между патрулём и второй стаей")
+	await wait_for(func() -> bool:
+		return chapter.dog_age(1) > 2.75 and (chapter.patrol_x[1] < 1100 or chapter.patrol_x[1] > 1160), 750)
+	await move_until(KEY_D, func() -> bool: return chapter.photo == chapter.Photo.STOLEN,
+		"парень выхватил фото у гаражей", 245)
 	check(chapter.photo == chapter.Photo.STOLEN, "фото временно у парня")
-	check(await wait_for(func() -> bool: return state.lives == lives - 1), "сорванная погоня перезапускается")
-	check(chapter.photo == chapter.Photo.HELD and chapter.player.position.x < chapter.THEFT,
-		"при повторе единственный экземпляр фото снова у Гены")
-	await walk(chapter.THEFT + 45, "Гена снова погнался за парнем")
+	await shot("11c-garages")
+	var old_instance: int = chapter.get_instance_id()
+	state.restart_level()
+	check(await wait_for(func() -> bool:
+		return (is_instance_valid(current_scene) and current_scene.scene_file_path == catalog.CHAPTER_FIVE
+			and current_scene.get_instance_id() != old_instance and not router.is_busy())), "рестарт во время погони загрузил двор")
+	chapter = current_scene
+	check(chapter.photo == chapter.Photo.HELD and chapter.player.position.x < chapter.THEFT
+		and chapter.yard_time < 0.25, "фото снова у Гены, угрозы сброшены")
+	await move_until(KEY_D, func() -> bool: return chapter.photo == chapter.Photo.STOLEN, "повтор кражи после чекпоинта", 145)
+
 	for i: int in range(2, chapter.YARD_OBSTACLES.size()):
 		var obstacle: Rect2 = chapter.YARD_OBSTACLES[i]
 		await jump_over(obstacle.position.x, obstacle.end.x)
@@ -197,7 +197,9 @@ func yard_route() -> void:
 	await use_action("Показать фото Марату", chapter._act)
 	await say(6)
 	check(chapter.photo == chapter.Photo.RECOVERED and chapter.marat_spoken, "фото возвращено, Марат указал путь к арене")
-	await board_bus(chapter.Place.ARENA, "СТАРЫЙ КИРОВСК → G-DRIVE АРЕНА", "11b-bus-to-arena")
+	await move_into(chapter.Place.ARENA, "Гена пешком дошёл до Лукашевича")
+	await walk(577, "первый открытый вид арены с Лукашевича")
+	await shot("12a-arena-first")
 
 
 func board_bus(destination: int, caption: String, frame_name: String) -> void:
@@ -255,6 +257,9 @@ func shot(name: String) -> void:
 		return
 	if chapter.level_path == catalog.CHAPTER_FOUR and name != "00-white-nights":
 		return
-	await RenderingServer.frame_post_draw
+	if OS.get_environment("CHAPTER56_CAPTURE") == "1":
+		RenderingServer.force_draw(false)
+	else:
+		await RenderingServer.frame_post_draw
 	var image: Image = root.get_texture().get_image()
 	check(image.save_png(folder.path_join(name + ".png")) == OK, "снимок обычной камеры " + name)

@@ -18,6 +18,7 @@ var _shown_lives: int = -1
 var _bonus_durations: Dictionary[StringName, float] = {}
 var _pause_tween: Tween
 # Появление HUD при старте уровня
+var animate_entrance: bool = true
 var _appear_tween: Tween
 # Анимации сердечек: сердечко -> его твин
 var _heart_tweens: Dictionary[TextureRect, Tween] = {}
@@ -230,6 +231,11 @@ func _build() -> void:
 ## чуть опускается на место и проявляется, таймер и пауза — только проявляются.
 ## С «Меньше анимаций» сдвига нет, остаётся быстрое проявление
 func _appear() -> void:
+	if not animate_entrance:
+		_margin.modulate.a = 1.0
+		_level_time.modulate.a = 1.0
+		_pause_button.modulate.a = 1.0
+		return
 	var base_y: float = _margin.position.y
 	_appear_tween = UiMotion.restart(self, _appear_tween)
 	_appear_tween.set_parallel(true)

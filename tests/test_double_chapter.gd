@@ -1,5 +1,7 @@
 extends SceneTree
 
+const OBSTACLE_DRIVER = preload("res://tests/support/story_obstacle_driver.gd")
+
 const TWO: String = "res://levels/story/chapter_02.tscn"
 const THREE: String = "res://levels/story/chapter_03.tscn"
 const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
@@ -46,7 +48,13 @@ func settle(frames: int = 7) -> void:
 
 func ice_trap() -> void:
 	await open_chapter()
+	level._set_place(level.Place.LOBBY, 785)
+	level._checkpoint()
+	var landing_y: float = level.ROUTE.LANDING_Y - 12.2
+	check(is_equal_approx(level.player.position.y, landing_y) and is_equal_approx(state.checkpoint.y, landing_y),
+		"позиция и чекпоинт на лестничной площадке учитывают высоту")
 	level._set_place(level.Place.MIRA, 780)
+	level._checkpoint()
 	level.player.show()
 	level.player.set_physics_process(true)
 	var hazards: Node = level._hazards
@@ -140,6 +148,8 @@ func towards(target: float, jumping: bool = false, expect_arrival: bool = true) 
 			break
 		if not expect_arrival and (x < 430 or level.player.position.y > 365.0):
 			break
+		if not jumping and OBSTACLE_DRIVER.blocked(level.player):
+			await jump_obstacle()
 	Input.action_release(action)
 	if jumping:
 		Input.action_release(&"jump")
@@ -175,12 +185,20 @@ func walk_end(next: int) -> bool:
 		await physics_frame
 		if level.place != entry:
 			break
+		if OBSTACLE_DRIVER.blocked(level.player):
+			await jump_obstacle()
 	Input.action_release(&"move_right")
 	await talk()
 	var arrived: bool = level.place == next
 	check(arrived, "пеший переход: %s → %s (факт %s)" %
 		[level.TITLES[entry], level.TITLES[next], level.TITLES[level.place]])
 	return arrived
+
+
+func jump_obstacle() -> void:
+	Input.action_press(&"jump")
+	await settle(9)
+	Input.action_release(&"jump")
 
 
 func phone_route() -> void:
