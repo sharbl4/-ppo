@@ -1,0 +1,33 @@
+%global debug_package %{nil}
+%global __requires_exclude ^lib(freetype|xkbcommon)[.]so[.].*$
+%global __provides_exclude_from ^%{_datadir}/%{name}/lib/.*$
+
+Name:           ru.shertwg.escapefromomsk
+Version:        @VERSION@
+Release:        1
+Summary:        Escape from Omsk
+License:        LicenseRef-Project
+
+%description
+Escape from Omsk, a game by SHERTWG.
+
+%install
+install -Dm755 @STAGING@/godot-template %{buildroot}%{_bindir}/%{name}
+install -Dm644 @STAGING@/game.pck %{buildroot}%{_datadir}/%{name}/resources.pck
+install -Dm644 @STAGING@/%{name}.desktop %{buildroot}%{_datadir}/applications/%{name}.desktop
+for size in 86 108 128 172; do
+    install -Dm644 @STAGING@/icons/$size.png \
+        %{buildroot}%{_datadir}/icons/hicolor/${size}x${size}/apps/%{name}.png
+done
+for library in libfreetype.so.6 libxkbcommon.so.0; do
+    install -Dm644 @STAGING@/lib/$library %{buildroot}%{_datadir}/%{name}/lib/$library
+done
+
+cp -R @STAGING@/licenses %{buildroot}%{_datadir}/%{name}/licenses
+
+%files
+%defattr(644,root,root,755)
+%attr(755,root,root) %{_bindir}/%{name}
+%{_datadir}/applications/%{name}.desktop
+%{_datadir}/icons/hicolor/*/apps/%{name}.png
+%{_datadir}/%{name}
