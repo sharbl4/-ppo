@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Escape from Omsk
+Name[ru]=Попытайся покинуть Омск
+Icon=ru.shertwg.escapefromomsk
+Exec=/usr/bin/ru.shertwg.escapefromomsk --main-pack /usr/share/ru.shertwg.escapefromomsk/resources.pck
+X-Nemo-Application-Type=no-invoker
+Categories=Game;
+
+[X-Application]
+OrganizationName=ru.shertwg
+ApplicationName=escapefromomsk
+Permissions=Audio

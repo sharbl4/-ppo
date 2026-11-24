@@ -1,0 +1,28 @@
+name: Aurora OS RPM
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [aurora-rpm]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Export game resources
+        run: sh ci/export_aurora_pck.sh
+      - name: Build and sign ARM64 package
+        uses: docker://hub.omp.ru/public/sdk-build-tools:5.1.3
+        with:
+          entrypoint: /bin/sh
+          args: ci/build_aurora_rpm.sh 0.1.6
+      - name: Save signed RPM
+        uses: actions/upload-artifact@v4
+        with:
+          name: aurora-rpm
+          path: build/aurora-ci/*.rpm
+          if-no-files-found: error
+          retention-days: 7
