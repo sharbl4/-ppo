@@ -39,6 +39,7 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	AuroraPerformance.setup_world(self, $Background/Sky)
 	Settings.changed.connect(_update_ground_backdrop)
 	get_viewport().size_changed.connect(_update_ground_backdrop)
 	_update_ground_backdrop()

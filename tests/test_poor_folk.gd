@@ -4,7 +4,7 @@ const OBSTACLE_DRIVER = preload("res://tests/support/story_obstacle_driver.gd")
 
 const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
 const LEVEL_SELECT: String = "res://ui/menus/level_select.tscn"
-const TEACHER: String = "Казаков Сергей Геннадьевич"
+const TEACHER: String = "Экзаменатор"
 var catalog: GDScript
 var puzzle: GDScript
 var exam_type: GDScript
@@ -288,7 +288,7 @@ func exam(lose_first: bool) -> void:
 	await act("аудиторию")
 	await talk()
 	await act("аудиторию")
-	check(chapter._dialogue != null and chapter._dialogue._speaker.text == TEACHER, "пересдачу начинает Казаков Сергей Геннадьевич")
+	check(chapter._dialogue != null and chapter._dialogue._speaker.text == TEACHER, "пересдачу начинает Экзаменатор")
 	await talk()
 	if lose_first:
 		await walk(chapter, 478)
@@ -362,6 +362,11 @@ func lab(do_playtest: bool) -> void:
 		return
 	var screen: Node = current_scene
 	check(runtime.campus_active and not runtime.start_playtest(false, Vector2.ZERO), "плейтест не доступен до ремонта")
+	var playtest: Control = screen.get_node("%Header/Slot/CampusPlaytest")
+	var back_to_class: Control = screen.get_node("%Header").back_button
+	var visible: Rect2 = screen.get_viewport_rect()
+	check(visible.encloses(playtest.get_global_rect()) and visible.encloses(back_to_class.get_global_rect()),
+			"Плейтест и В класс видны на экране")
 	var canvas: Control = screen.get_node("%Canvas")
 	await shot("08-editor")
 	if do_playtest:
@@ -372,14 +377,14 @@ func lab(do_playtest: bool) -> void:
 			device_touch(point, false)
 			await frames(1)
 		check(puzzle.repaired(runtime.session.data), "реальные события касания закрашивают клетки")
-		await click(screen.get_node("%DockBar").get_child(0))
+		await click(playtest)
 		if not await wait_scene(puzzle.PATH):
 			return
 		var test_level: Node = current_scene.get_node("Level") if current_scene.has_node("Level") else current_scene.get_child(0)
 		await shot("09-playtest")
 		await walk(test_level, 325)
 	else:
-		await click(screen.get_node("%DockBar").get_child(1))
+		await click(back_to_class)
 	if not await wait_scene(catalog.CHAPTER_THREE):
 		return
 	chapter = current_scene
@@ -392,7 +397,7 @@ func lab(do_playtest: bool) -> void:
 		if not await wait_scene(puzzle.EDITOR):
 			return
 		check(not puzzle.repaired(runtime.session.data), "после зачёта редактор снова открывает упражнение")
-		await click(current_scene.get_node("%DockBar").get_child(1))
+		await click(current_scene.get_node("%Header").back_button)
 		if not await wait_scene(catalog.CHAPTER_THREE):
 			return
 		chapter = current_scene

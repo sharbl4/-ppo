@@ -86,6 +86,9 @@ func play(host: Node, lines: Array, portraits: Dictionary = {}, final_caption: S
 	_dismiss_caption = dismiss_caption
 	_show_line()
 	open(host)
+	var reason := get_instance_id()
+	Sfx.music.duck(reason, Sfx.music.DUCK_DB)
+	tree_exiting.connect(Sfx.music.duck.bind(reason, 0.0), CONNECT_ONE_SHOT)
 	SafeArea.watch(self, _fit)
 	GameState.game_paused.connect(_suspend)
 	GameState.game_resumed.connect(_restore)

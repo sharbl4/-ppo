@@ -26,7 +26,7 @@ const CATEGORY_ORDER: Array[int] = [LevelCatalog.Category.START, LevelCatalog.Ca
 @onready var _drawer: PanelContainer = %Drawer
 @onready var _pages: Control = %Pages
 @onready var _dock_bar: HBoxContainer = %DockBar
-@onready var _tool_status: Label = %ToolStatus
+var _tool_status: Label
 
 var _category: int = LevelCatalog.Category.START
 var _mode_buttons: Dictionary = {}
@@ -58,9 +58,12 @@ func _ready() -> void:
 		GameState.go_to_scene(UiRouter.previous(), true)
 		return
 	var session: EditorSession = LevelEditorRuntime.session
+	_tool_status = Label.new()
+	_tool_status.theme_type_variation = &"LabelCaption"
 	if LevelEditorRuntime.campus_active:
 		_build_campus_exercise(session)
 		return
+	header.get_node("Slot").add_child(_tool_status)
 	header.title = session.data.title
 	header.back_button.text = ""
 	header.back_button.tooltip_text = "Назад"
@@ -86,18 +89,21 @@ func _ready() -> void:
 
 func _build_campus_exercise(session: EditorSession) -> void:
 	header.title = "Г‑415Г"
-	header.back_button.text = ""
+	header.back_button.text = "В класс"
 	header.back_button.tooltip_text = "В класс"
-	header.back_button.custom_minimum_size.x = UiTokens.TOUCH_MIN
 	(header.get_node("Title") as Label).add_theme_font_size_override(&"font_size", UiTokens.FONT_SUBTITLE)
 	canvas.exercise_cells = LevelEditorRuntime.CAMPUS.MISSING
 	canvas.bind_session(session)
 	canvas.tile_kind = LevelTiles.Kind.GROUND
 	canvas.camera_center = Vector2(184, 91)
 	canvas.zoom = 1.35
+	var layout := header.get_parent()
+	layout.add_child(_tool_status)
+	layout.move_child(_tool_status, header.get_index() + 1)
 	_tool_status.text = "Закрась 7 клеток → плейтест"
-	_add_button(_dock_bar, "Плейтест", &"play", _campus_playtest, GameButton.Variant.PRIMARY)
-	_add_button(_dock_bar, "В класс", &"chevron-left", go_back, GameButton.Variant.SECONDARY)
+	var playtest := _add_button(header.get_node("Slot"), "Плейтест", &"play",
+			_campus_playtest, GameButton.Variant.PRIMARY)
+	playtest.name = "CampusPlaytest"
 
 
 func _campus_playtest() -> void:

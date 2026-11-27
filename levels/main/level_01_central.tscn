@@ -780,11 +780,10 @@ shape = SubResource("PedestrianShape")
 
 [node name="Body" type="Node2D" parent="Landmarks/Neformal4"]
 
-[node name="Guitarist" type="Node2D" parent="Landmarks" node_paths=PackedStringArray("listener")]
+[node name="Guitarist" type="Node2D" parent="Landmarks"]
 position = Vector2(1662, 316)
 scale = Vector2(0.75, 0.75)
 script = ExtResource("busker")
-listener = NodePath("../../Player")
 
 [node name="Amp" type="AudioStreamPlayer2D" parent="Landmarks/Guitarist"]
 position = Vector2(47, -13)

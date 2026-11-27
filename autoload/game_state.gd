@@ -75,6 +75,7 @@ var run_time: float = 0.0
 ## Идёт в _physics_process, поэтому на паузе и на экране проигрыша стоит сам
 var level_time: float = 0.0
 var timer_running: bool = false
+var timer_held: bool = false
 ## Стоим на паузе (экран паузы открыт). Проигрыш — это не пауза
 var paused_by_player: bool = false
 ## Активные бонусы: имя бонуса -> сколько секунд ещё осталось (игровых)
@@ -93,7 +94,7 @@ var _debug_tuned: bool = false
 
 ## Отсчитываем время бонусов и таймер прохождения
 func _physics_process(delta: float) -> void:
-	if timer_running:
+	if timer_running and not timer_held:
 		# delta — игровые секунды, делим на темп и получаем настоящие
 		level_time += delta / Engine.time_scale
 		if not is_equal_approx(game_speed, DEFAULT_GAME_SPEED) \
@@ -137,6 +138,7 @@ func finish_level(level_path: String) -> void:
 
 ## Таймер с нуля: новый запуск уровня или «Заново» (сцена уровня загружается снова)
 func start_timer() -> void:
+	timer_held = false
 	_playable_without_timer = false
 	level_time = 0.0
 	_debug_tuned = false
@@ -146,6 +148,7 @@ func start_timer() -> void:
 
 ## Ушли с уровня (в меню и т.п.) — таймер больше не идёт
 func stop_timer() -> void:
+	timer_held = false
 	timer_running = false
 	_playable_without_timer = false
 	Settings.set_game_active(false)

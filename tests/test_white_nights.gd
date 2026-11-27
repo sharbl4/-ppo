@@ -125,6 +125,12 @@ func press(button: Control, code: Key) -> void:
 	var point: Vector2 = button.get_global_rect().get_center()
 	for down: bool in [true, false]:
 		if touch:
+			if is_instance_valid(chapter):
+				var controls: Node = chapter.get_node_or_null("TouchControls")
+				if controls != null and button == controls._primary:
+					point = controls.get_node("RightCorner/ActionA").get_global_transform_with_canvas().origin
+				elif controls != null and button in controls._secondary:
+					point = controls.get_node("RightCorner/ActionB").get_global_transform_with_canvas().origin
 			Input.parse_input_event(touch_event(root.get_final_transform() * point, down, 0))
 			Input.flush_buffered_events()
 		elif code != KEY_NONE:
@@ -249,7 +255,7 @@ func route(with_loops: bool) -> void:
 		check(await wait_for(func() -> bool: return chapter.crowd_x() >= 635 and chapter.crowd_x() < 665, 540),
 			"группа пешком дошла до площади")
 		await shot("03a-tourists")
-	await walk(chapter.PROMOTER - 32, "дошли до промоутера")
+	await walk(chapter.PROMOTER - (80 if with_loops else 32), "дошли до промоутера")
 	if with_loops:
 		for expected: int in range(1, 4):
 			if not await use_action("Взять листовку", chapter._flyer_button, KEY_F):
@@ -265,7 +271,7 @@ func route(with_loops: bool) -> void:
 				await frames(22)
 				await shot("03b-stage-loop")
 			if expected < 3:
-				await walk(chapter.PROMOTER - 32, "снова подошли к промоутеру")
+				await walk(chapter.PROMOTER - 80, "снова подошли к промоутеру")
 		await walk(chapter.MITTEN, "рукавица лежит у сцены")
 		await use_action("Поднять рукавицу", chapter._act)
 		await move_into(chapter.Place.WEST, "спустились к ОмГМУ", KEY_A)
@@ -275,7 +281,8 @@ func route(with_loops: bool) -> void:
 		check(chapter.mitten_returned and not chapter.mitten_held, "возврат рукавицы дал подсказку")
 		await move_into(chapter.Place.ASCENT, "вернулись на подъём после возврата рукавицы")
 		await walk(chapter.PROMOTER - 32, "нашли группу")
-	if not await use_action("Влиться в группу", chapter._act):
+	if not await move_until(KEY_D, func() -> bool: return chapter.crowd_passed,
+			"Гена входит в движущуюся группу без кнопки", 850):
 		return
 	check(chapter.crowd_passed and (chapter.leaflet_loops == 3 if with_loops else chapter.leaflet_loops == 0),
 		"маршрут через группу %s" % ("после петли" if with_loops else "с первой попытки, без рукавицы"))
@@ -345,13 +352,13 @@ func station_handoff() -> void:
 	await shot("00-white-nights")
 	var covered := false
 	for i: int in 120:
-		covered = covered or router.get_curtain().visible or paused
+		covered = covered or router.get_curtain().visible
 		if is_instance_valid(current_scene) and current_scene.scene_file_path == catalog.CHAPTER_FIVE and not router.is_busy():
 			break
 		await physics_frame
 	router.instant = previous_instant
 	var arrived: bool = is_instance_valid(current_scene) and current_scene.scene_file_path == catalog.CHAPTER_FIVE
-	check(arrived and not covered, "глава 5 продолжилась автоматически, без паузы и шторки")
+	check(arrived and covered and not paused, "глава 5 началась автоматически через стандартную шторку")
 	if not arrived:
 		return
 	chapter = current_scene
@@ -361,7 +368,7 @@ func station_handoff() -> void:
 		"стык сохраняет положение, ракурс и жест Гены")
 	check(chapter.clock >= clock_before and chapter._ambient.stream == ambience and chapter._ambient.playing,
 		"снег, прохожие и звук площади продолжаются")
-	check(chapter._hud._margin.modulate.a == 1.0, "HUD остаётся видимым при смене главы")
+	check(chapter._hud.animate_entrance, "HUD появляется стандартной анимацией при смене главы")
 	check(state.chapter_handoff.is_empty() and chapter.player.is_physics_processing()
 		and chapter.get_node("TouchControls").visible, "управление доступно сразу после перехода")
 	check(cues.has(&"snow_step") and cues.has(&"station_announcement"), "запущены локальные звуки снега и объявления")

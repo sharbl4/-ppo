@@ -142,7 +142,7 @@ func finish_sandbox(next_level: String, level_time: float, gained: int, tokens: 
 	sounds.clear()
 	finish.call("_on_body_entered", current_scene.get_node("Player"))
 	if last:
-		game_state.last_level_path = CENTRAL
+		game_state.last_level_path = load("res://core/levels.gd").CHAPTER_SIX
 		game_state.last_next_level = ""
 	check(await wait_scene("LevelComplete"), "финиш открывает итоги уровня")
 	# Итоги открываются под шторкой (UiRouter): касания до экрана доходят, когда она поднялась
@@ -209,7 +209,7 @@ func test_next_from_list() -> void:
 	var list: Array = levels.LIST
 	var mains: Array = []
 	for level: Dictionary in list:
-		if level["kind"] == "main":
+		if level["kind"] == "story":
 			mains.append(level["path"])
 	var in_order: bool = true
 	for i in mains.size() - 1:
@@ -413,7 +413,7 @@ func test_final_and_win_screen() -> void:
 	check(current_scene.get_node("%TimeLabel").text == "Общее время: 00:25.0",
 			current_scene.get_node("%TimeLabel").text)
 	current_scene.get_node("%RestartButton").pressed.emit()
-	check(await wait_scene("CentralDistrict"), "«Играть заново» — с первого уровня")
+	check(await wait_scene("CrimeAndPunishment"), "«Играть заново» — с первого уровня")
 	check(game_state.score == 0 and game_state.run_time == 0.0, "с нуля: счёт и время")
 
 
@@ -423,7 +423,7 @@ func test_bonus_level() -> void:
 	game_state.last_next_level = ""
 	change_scene_to_file(LEVEL_COMPLETE)
 	await wait_scene("LevelComplete")
-	check(current_scene.get_node("%LevelTitle").text == "Омское метро", "название бонусного уровня")
+	check(load("res://core/levels.gd").find(METRO) == -1, "метро отсутствует в каталоге")
 	await wait_reveal()
 	check(button("NextButton").text == "К уровням", "кнопка «К уровням»")
 	button("NextButton").pressed.emit()

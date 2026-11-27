@@ -64,6 +64,12 @@ func _ready() -> void:
 	_near_layer = _make_layer(_draw_city.bind(_near, UiTokens.with_alpha(UiTokens.PRIMARY_DARK, UiTokens.BACKGROUND_NEAR_ALPHA)))
 	_ground_layer = _make_layer(_draw_ground)
 	resized.connect(_resize_layers)
+	if not Engine.is_editor_hint():
+		var settings := get_node("/root/Settings")
+		settings.graphics_changed.connect(_sync_motion)
+		settings.changed.connect(_sync_motion)
+		visibility_changed.connect(_sync_motion)
+	_sync_motion()
 
 
 func _make_layer(paint: Callable) -> Node2D:
@@ -79,10 +85,17 @@ func _resize_layers() -> void:
 		layer.queue_redraw()
 
 
+func _sync_motion() -> void:
+	var animate := is_visible_in_tree() and elapsed() > 0.0
+	set_process(animate)
+	_position_layers(elapsed() if animate else 0.0)
+
+
 func _process(_delta: float) -> void:
-	if not is_visible_in_tree():
-		return
-	var time: float = elapsed()
+	_position_layers(elapsed())
+
+
+func _position_layers(time: float) -> void:
 	_cloud_layer.position.x = -fmod(time * UiTokens.BACKGROUND_SPEED_CLOUDS, CLOUD_TILE)
 	_far_layer.position.x = -fmod(time * UiTokens.BACKGROUND_SPEED_FAR, TILE)
 	_near_layer.position.x = -fmod(time * UiTokens.BACKGROUND_SPEED_NEAR, TILE)
@@ -90,7 +103,7 @@ func _process(_delta: float) -> void:
 
 ## Сколько секунд фон уже плывёт (общее для всех экранов; стоит — 0)
 func elapsed() -> float:
-	if not moving or Engine.is_editor_hint() or UiMotion.reduced():
+	if not moving or Engine.is_editor_hint() or UiMotion.reduced() or not get_node("/root/Settings").background_animations:
 		return 0.0
 	return Time.get_ticks_msec() / 1000.0
 

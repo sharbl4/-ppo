@@ -55,7 +55,11 @@ func _physics_process(delta: float) -> void:
 				_telegraph()
 	if overlaps_body(target):
 		_contact()
-	queue_redraw()
+
+
+func _process(_delta: float) -> void:
+	if active and not HitStop.active():
+		queue_redraw()
 
 
 func _telegraph() -> void:

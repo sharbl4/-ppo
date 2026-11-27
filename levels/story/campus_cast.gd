@@ -1,6 +1,6 @@
 extends RefCounted
 
-const TEACHER: String = "Казаков Сергей Геннадьевич"
+const TEACHER: String = "Экзаменатор"
 const PORTRAITS: Dictionary = {
 	TEACHER: preload("res://assets/sprites/characters/kazakov.svg"),
 	"Антон": preload("res://assets/sprites/characters/anton.svg"),

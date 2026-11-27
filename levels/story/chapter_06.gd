@@ -1,5 +1,6 @@
 extends "res://levels/template/level.gd"
 
+const ROUTE_BACKGROUND := "res://assets/sprites/performance/chapter_06-05.png"
 const OBSTACLES = preload("res://levels/story/story_obstacles.gd")
 const PREVIOUS = preload("res://levels/story/chapter_05.gd")
 const ART = preload("res://levels/story/gambler_art.gd")
@@ -9,29 +10,27 @@ const AUDIO = preload("res://levels/story/chapter_audio.gd")
 const THEME: Theme = preload("res://ui/theme/game_theme.tres")
 const FONT: Font = preload("res://assets/fonts/RussoOne-Regular.ttf")
 const TICKET_ID := "double_petersburg_ticket"
-const SELECT := "res://ui/menus/level_select.tscn"
+const MENU := "res://ui/menus/main_menu.tscn"
 const FLOOR := 296.0
 const FEET := 12.2
 # Keep the exact chapter-5 foyer and its viewpoint as the entrance.
 const ARENA_FRONT := PREVIOUS.ARENA_FRONT
 const ARENA_DOOR := PREVIOUS.ARENA_DOOR
 const ARENA_ENTRANCE := PREVIOUS.ARENA_ENTRANCE
-enum Place { FOYER, STANDS, ICE, EXIT, FLIGHT, METRO, PASSAGE, PLATFORM, TRAIN, BUS }
+enum Place { FOYER, STANDS, ICE, EXIT, FLIGHT, METRO, PASSAGE, PLATFORM, TRAIN, BUS, HOME }
 
 const ROUTE_OBSTACLES: Dictionary = {
-	Place.FOYER: [OBSTACLES.Kind.MAINTENANCE, 326, 401],
-	Place.STANDS: [OBSTACLES.Kind.MAINTENANCE, 153, 226, 324, 400, 478, 556, 637, 714],
 	Place.EXIT: [OBSTACLES.Kind.SNOW, 965],
-	Place.METRO: [OBSTACLES.Kind.SNOW, 279, 393, 538, 622, 748],
-	Place.PASSAGE: [OBSTACLES.Kind.MAINTENANCE, 128, 197, 266, 335, 404, 460, 547, 619, 690, 761, 838],
-	Place.PLATFORM: [OBSTACLES.Kind.MAINTENANCE, 124, 194, 263, 342, 402, 540, 590],
 }
 
-const WIDTHS: Array[int] = [640, 980, 640, 1320, 2200, 960, 960, 640, 640, 640]
+const WIDTHS: Array[int] = [640, 980, 640, 1320, 2200, 960, 960, 640, 640, 640, 640]
 const TITLES: Array[String] = ["G-Drive Арена · зрительский вход", "G-Drive Арена · разминка «Авангарда»",
 	"Три шайбы", "G-Drive Арена · площадь", "Левый берег → Иртыш → библиотека Пушкина",
 	"Красный Путь · вход у библиотеки Пушкина", "Подземный переход · улица Фрунзе",
-	"Библиотека имени Пушкина", "", "Омск — Омск"]
+	"Библиотека имени Пушкина", "", "Записки из Мёртвого дома", "Записки из живого дома"]
+const FARE_TOKEN_X := [127.0, 257.0, 439.0]
+const FARE_TARGET_X := [443.0, 495.0, 552.0]
+const BUS_RAIL_X := 289.0
 const PLATFORM_BENCH := Vector2(168, 272)
 const PLATFORM_MARK := Vector2(245, 155)
 const PLATFORM_DOOR := 469.0
@@ -59,17 +58,27 @@ var flight_progress := 0.0
 var ride_progress := 0.0
 var score := 0
 var duel: DUEL
+var fare_paid := 0
+var fare_started := false
+var fare_token_held := false
+var rail_held := false
+var brake_age := -1.0
+var door_age := -1.0
+var bus_window_offset := 0.0
+var _painted_bus_state: Array = []
+var reflection_ride := false
+var fare_pass_progress := -1.0
+var fare_pass_origin := 0.0
 var _geometry: Node2D
 var _scenery: ART
 var _actors: ART
+var _warmup: ART
+var _warmup_frame := -1
 var _layer: CanvasLayer
 var _title: Label
 var _hint: Label
 var _status: Label
 var _act: GameButton
-var _bank: GameButton
-var _retry: GameButton
-var _drop: GameButton
 var _buttons: HFlowContainer
 var _dialogue: TALK
 var _voice: AudioStreamPlayer
@@ -80,6 +89,13 @@ var _cue_time := 0.0
 var _cache: Dictionary = {}
 var _ticket_panel: PanelContainer
 var _lane_pressed := false
+
+
+signal action_changed
+signal objective_changed
+
+var _ui_action := ""
+var _ui_state: Array = []
 
 
 func _ready() -> void:
@@ -100,10 +116,16 @@ func _ready() -> void:
 	_actors.actors = true
 	_actors.z_index = 1
 	add_child(_actors)
+	_warmup = ART.new()
+	_warmup.chapter = self
+	_warmup.actors = true
+	_warmup.warmup_overlay = true
+	add_child(_warmup)
 	_voice = AudioStreamPlayer.new()
 	_voice.bus = &"SFX"
 	_voice.volume_db = -14
 	add_child(_voice)
+	_voice.finished.connect(Sfx.music.duck.bind(&"metro_announcement", 0.0))
 	_ambient = AudioStreamPlayer.new()
 	_ambient.bus = &"SFX"
 	_ambient.volume_db = -25
@@ -113,7 +135,15 @@ func _ready() -> void:
 	duel.failed.connect(_failure)
 	duel.sound.connect(_sound)
 	_build_ui()
+	action_changed.connect(_refresh_ui)
+	objective_changed.connect(_refresh_ui)
 	var payload := GameState.take_chapter_handoff(Levels.CHAPTER_SIX)
+	if payload.has("fare_paid"):
+		ticket_received = true
+		fare_paid = clampi(int(payload["fare_paid"]), 0, 3)
+		fare_started = true
+		_set_place(Place.HOME if payload.get("at_home", false) else Place.BUS, 73)
+		return
 	if payload.get("arena_exit", false):
 		ticket_received = true
 		_set_place(Place.STANDS, 860, -1)
@@ -126,10 +156,10 @@ func _ready() -> void:
 		captain_seen = true
 		puck_flew = true
 		puck_picked = true
+		_refresh_ui()
 		return
 	var entrance: Vector2 = payload.get("position", Vector2(320, FLOOR - FEET))
 	_set_place(Place.FOYER, entrance.x, float(payload.get("facing", 1.0)))
-	get_viewport().size_changed.connect(_redraw)
 
 
 func _build_ui() -> void:
@@ -146,10 +176,7 @@ func _build_ui() -> void:
 	_buttons.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_layer.add_child(_buttons)
 	_act = _button("", KEY_E, interact)
-	_bank = _button("Прицел", KEY_Q, duel.change_aim)
-	_retry = _button("Повтор", KEY_R, func() -> void: duel.retry("Повтор текущей шайбы"))
-	_drop = _button("Отпустить", KEY_X, duel.release)
-	$TouchControls.bind_story_actions(_buttons, _act, [_bank, _retry, _drop])
+	$TouchControls.bind_story_actions(_buttons, _act)
 	SafeArea.watch(self, _fit_labels)
 
 
@@ -202,6 +229,15 @@ func floor_y(x: float) -> float:
 
 
 func _set_place(next: Place, spawn: float, facing: float = 1.0) -> void:
+	var prepared: Texture2D
+	var route_entry := place == Place.FLIGHT and next == Place.METRO
+	if route_entry:
+		prepared = UiRouter.take_stage(self, ROUTE_BACKGROUND) as Texture2D
+	elif next != Place.FLIGHT:
+		UiRouter.clear_stage()
+	_scenery.route_background = prepared
+	_scenery.route_background_path = ROUTE_BACKGROUND if route_entry \
+		and OS.get_environment("OMSK_ROUTE_PREFETCH") != "off" else ""
 	place = next
 	clock = 0
 	for child: Node in _geometry.get_children():
@@ -233,17 +269,45 @@ func _set_place(next: Place, spawn: float, facing: float = 1.0) -> void:
 	player.footstep_sound = &"snow_step" if place in [Place.EXIT, Place.METRO] else &"step"
 	player.start_position = player.position
 	GameState.set_checkpoint(player.position)
-	player.visible = place not in [Place.FLIGHT, Place.TRAIN, Place.BUS]
+	player.visible = place not in [Place.FLIGHT, Place.TRAIN]
+	player.z_index = _actors.z_index + 1 if place == Place.HOME else 0
 	player.set_physics_process(not _busy and place != Place.ICE and not complete)
 	camera.frame_world(Rect2i(0, 0, width, 490 if place == Place.METRO else 360))
 	camera.snap_to_player()
+	_update_music()
 	_ambient.stop()
 	if place in [Place.FOYER, Place.STANDS, Place.ICE]:
 		_ambient.stream = preload("res://assets/sounds/sfx/arena_chant.wav")
 		if not _ambient.finished.is_connected(_ambient.play):
 			_ambient.finished.connect(_ambient.play)
 		_ambient.play()
-	_redraw()
+	_scenery.refresh_background()
+	_actors.queue_redraw()
+	_warmup_frame = -1
+	_warmup.queue_redraw()
+	_refresh_ui()
+
+
+func _update_music() -> void:
+	match place:
+		Place.FOYER, Place.STANDS, Place.ICE:
+			var speaker_x := 320.0 if place == Place.FOYER else float(WIDTHS[place]) / 2.0
+			Sfx.music.zone(self, &"arena_warmup", player, Vector2(speaker_x, FLOOR - 45), 1500.0)
+			Sfx.music.prepare(&"goal")
+		Place.FLIGHT, Place.METRO, Place.PASSAGE:
+			Sfx.music.zone(self, &"")
+		Place.PLATFORM:
+			Sfx.music.cancel_cue()
+			Sfx.music.zone(self, &"metro_platform")
+		Place.BUS:
+			Sfx.music.zone(self, &"final_bus")
+		Place.HOME:
+			Sfx.music.zone(self, &"finale")
+		_:
+			Sfx.music.cancel_cue()
+			Sfx.music.zone(self, &"")
+			if place == Place.EXIT:
+				Sfx.music.prepare(&"flight")
 
 
 func _solid(rect: Rect2) -> void:
@@ -258,11 +322,36 @@ func _solid(rect: Rect2) -> void:
 
 
 func _redraw() -> void:
-	_scenery.queue_redraw()
-	_actors.queue_redraw()
+	if place == Place.TRAIN and Settings.background_animations:
+		_scenery.queue_redraw()
+	if place in [Place.STANDS, Place.ICE, Place.FLIGHT, Place.PLATFORM, Place.HOME] \
+			or (Settings.background_animations and place in [Place.EXIT, Place.METRO]):
+		_actors.queue_redraw()
+	if place == Place.BUS:
+		if Settings.background_animations:
+			_actors.queue_redraw()
+		else:
+			var hand := Vector2.ZERO
+			if fare_paid == 0 and rail_held and absf(player.position.x - 289.0) < 42.0:
+				hand = player.position.round()
+			var door_panel := roundi(30.0 - 24.0 * clampf(1.0 - door_age / 4.0, 0.0, 1.0)) if door_age >= 0 else -1
+			var reflection_sway := roundi(sin(clock * 4.0) * 2.0) if reflection_ride else 0
+			var state := [fare_started, fare_paid, fare_token_held, fare_pass_progress,
+				door_panel, reflection_ride, reflection_sway, hand]
+			if state != _painted_bus_state:
+				_painted_bus_state = state
+				_actors.queue_redraw()
+	if place == Place.STANDS or (place == Place.ICE and Settings.background_animations):
+		var rate: float = [15.0, 24.0, 60.0][Settings.decorative_effects]
+		var frame := int(clock * rate) if Settings.background_animations else roundi(clampf(player.position.x, 565.0, 727.0) / 12.0)
+		if frame != _warmup_frame:
+			_warmup_frame = frame
+			_warmup.queue_redraw()
 
 
 func restart_checkpoint() -> Dictionary:
+	if place == Place.BUS or place == Place.HOME:
+		return {"fare_paid": fare_paid, "at_home": place == Place.HOME}
 	if ticket_received and place in [Place.ICE, Place.STANDS, Place.FOYER, Place.EXIT]:
 		return {"arena_exit": true}
 	if place != Place.ICE:
@@ -291,10 +380,9 @@ func _physics_process(delta: float) -> void:
 				if puck_flew:
 					puck_flight = minf(1, puck_flight + delta * 1.4)
 			Place.ICE:
-				var lane_down: bool = Input.is_action_pressed(&"jump") or Input.is_action_pressed(&"touch_jump")
-				var axis_x: float = Input.get_axis("move_left", "move_right")
-				var axis_y: float = Input.get_axis("ui_up", "ui_down")
-				duel.step(delta, axis_x, lane_down and not _lane_pressed, axis_y)
+				var lane_down: bool = Input.is_action_pressed(&"jump")
+				var direction := _skate_direction()
+				duel.step(delta, direction.x, lane_down and not _lane_pressed, direction.y)
 				_lane_pressed = lane_down
 				player.position = duel.skater - Vector2(0, FEET)
 				player.velocity = Vector2(duel.speed, duel.speed_y)
@@ -307,55 +395,84 @@ func _physics_process(delta: float) -> void:
 			Place.METRO:
 				if not returned and player.position.x > STAIR_END + 10:
 					_set_place(Place.PASSAGE, 78)
+				elif returned and bus_open and absf(player.position.x - 210) < 18:
+					_board_bus()
 			Place.PASSAGE:
 				if player.position.x > 900:
 					_enter_platform()
 			Place.PLATFORM:
 				train_offset = move_toward(train_offset, 0, 230 * delta)
 				train_open = is_zero_approx(train_offset)
-	_redraw()
-	_refresh_ui()
+			Place.BUS:
+				_tick_bus(delta)
+	if place == Place.BUS and reflection_ride:
+		bus_window_offset += delta * 36.0
+	_update_return_crossing()
+	_update_ui_state()
+
+
+func _process(_delta: float) -> void:
+	if not UiRouter.is_busy():
+		_redraw()
+
+
+func _skate_direction() -> Vector2:
+	var direction := Input.get_vector("move_left", "move_right", "ui_up", "ui_down")
+	direction.y = clampf(direction.y + $TouchControls.stick.vertical_axis(), -1.0, 1.0)
+	return direction
 
 
 func _action() -> String:
 	var x := player.position.x
 	match place:
-		Place.FOYER: return "На трибуну" if x > 485 else ""
+		Place.FOYER: return "На трибуну" if not ticket_received and x > 485 else ""
 		Place.STANDS:
+			if ticket_received: return ""
 			if puck_flew and puck_flight >= 1 and not puck_picked and absf(x - 805) < 48: return "Подобрать шайбу"
 			if puck_picked and absf(x - 860) < 62: return "Спросить про билет"
 		Place.ICE:
 			if duel.practice and duel.trial_slid and duel.trial_braked and duel.trial_picked and duel.trial_shot: return "Начать поединок"
-			if duel.can_pick(): return "Подобрать шайбу"
-			if duel.held: return "Бросок"
+			return "Бросок"
 		Place.EXIT:
 			if bird_offered and absf(x - 902) < 70: return "Лететь с Птицей"
-		Place.METRO:
-			if returned and bus_open and absf(x - 210) < 46: return "Сесть в автобус"
 		Place.PLATFORM:
 			if returned and x < 91: return "Подняться на улицу"
 			if not returned and train_open and absf(x - PLATFORM_DOOR) < 45: return "Сесть в поезд"
-		Place.BUS: return "К выбору глав"
+		Place.BUS:
+			if not fare_started: return ""
+			if fare_paid == 3:
+				return "Подойти к Двойнику" if absf(x - 375) < 47 else ""
+			if not fare_token_held: return ""
+			if fare_paid == 0 and brake_age >= 0 and not rail_held and absf(x - BUS_RAIL_X) < 45:
+				return "Взяться за поручень"
+			if absf(x - FARE_TARGET_X[fare_paid]) < 40 and (fare_paid > 0 or rail_held):
+				return ["Оплатить проезд", "Передать жетон", "Отдать последний жетон"][fare_paid]
+		Place.HOME:
+			if absf(x - 476) < 44 and not complete: return "Открыть дверь"
 	return ""
 
 
 func interact() -> void:
-	if _busy:
+	if _busy or UiRouter.is_busy() or complete:
 		return
 	var action := _action()
 	match action:
 		"На трибуну": _set_place(Place.STANDS, 105)
 		"Подобрать шайбу":
-			if place == Place.ICE: duel.pick()
-			else: puck_picked = true
+			puck_picked = true
 		"Спросить про билет": _challenge()
 		"Начать поединок": duel.reset(1)
-		"Бросок": duel.shoot()
+		"Бросок":
+			duel.look_towards(_skate_direction())
+			duel.shoot()
 		"Лететь с Птицей": _fly()
 		"Сесть в поезд": _ride()
 		"Подняться на улицу": _return_surface()
-		"Сесть в автобус": _board_bus()
-		"К выбору глав": GameState.go_to_scene(SELECT)
+		"Взяться за поручень": rail_held = true
+		"Оплатить проезд", "Передать жетон", "Отдать последний жетон": _pay_fare()
+		"Подойти к Двойнику": _meet_double_final()
+		"Открыть дверь": _end_campaign()
+	_update_ui_state()
 
 
 func _freeze(active: bool) -> void:
@@ -366,6 +483,7 @@ func _freeze(active: bool) -> void:
 	player.set_physics_process(not active and not complete and place != Place.ICE)
 	$TouchControls.visible = not active and not complete
 	_buttons.visible = not active
+	_refresh_ui()
 
 
 func _say(lines: Array, caption: String = "Готово") -> void:
@@ -378,6 +496,7 @@ func _say(lines: Array, caption: String = "Готово") -> void:
 
 
 func _sound(kind: StringName) -> void:
+	Sfx.music.duck(&"metro_announcement", 0.0)
 	var cue := kind
 	if kind in [&"shot", &"board"]:
 		cue = &"tin"
@@ -401,6 +520,8 @@ func _coach_dialogue() -> void:
 
 
 func _challenge() -> void:
+	if place != Place.STANDS or ticket_received or _busy:
+		return
 	_sound(&"whistle")
 	await _say([
 		["Гена", "Дамир, шайба ваша. А билет на планшетке можно посмотреть?"],
@@ -430,6 +551,7 @@ func _goal(phase: int) -> void:
 		_cue_time = 6
 		return
 	score = phase
+	Sfx.music.cue(&"goal")
 	_sound(&"pickup")
 	if phase < 3:
 		_cue = "Гол! Следующая шайба"
@@ -497,6 +619,7 @@ func _ticket_closeup() -> void:
 func _bird_offer() -> void:
 	bird_offered = true
 	bird_visible = true
+	_actors.queue_redraw()
 	_sound(&"doors")
 	await _say([
 		["Омская Птица", "Ты же на вокзал? Давай подброшу до метро. Самый быстрый транспорт в городе."],
@@ -507,8 +630,11 @@ func _bird_offer() -> void:
 func _fly() -> void:
 	_freeze(true)
 	_set_place(Place.FLIGHT, 180)
+	if OS.get_environment("OMSK_ROUTE_PREFETCH") != "off":
+		UiRouter.prepare_stage(self, ROUTE_BACKGROUND)
 	flight_progress = 0
 	var tween := create_tween()
+	tween.tween_callback(Sfx.music.cue.bind(&"flight"))
 	tween.tween_property(self, "flight_progress", 1.0, 7.5).set_trans(Tween.TRANS_SINE)
 	# Camera follows the carried hero, not a newly granted wing bonus.
 	tween.parallel().tween_property(player, "position:x", 2000.0, 7.5).set_trans(Tween.TRANS_SINE)
@@ -526,8 +652,10 @@ func _enter_platform() -> void:
 func _ride() -> void:
 	_freeze(true)
 	train_open = false
+	var departure_delay := 0.5
+	Sfx.music.zone(self, &"", null, Vector2.ZERO, 0.9 * departure_delay / Engine.time_scale)
 	_sound(&"doors")
-	await get_tree().create_timer(0.5, false).timeout
+	await get_tree().create_timer(departure_delay, false).timeout
 	_set_place(Place.TRAIN, 320)
 	ride_progress = 0
 	_ambient.stream = AUDIO.clip(&"porch")
@@ -540,6 +668,7 @@ func _ride() -> void:
 	_sound(&"brake")
 	returned = true
 	_set_place(Place.PLATFORM, PLATFORM_DOOR, -1)
+	camera.snap_to_player()
 	train_offset = 0
 	train_open = true
 	_cue = "Конечная. Просьба освободить вагоны"
@@ -553,6 +682,7 @@ func _announcement() -> void:
 	var path := "res://assets/sounds/sfx/metro_terminal.wav"
 	if ResourceLoader.exists(path):
 		_voice.stream = load(path)
+		Sfx.music.duck(&"metro_announcement", -8.0)
 		_voice.play()
 
 
@@ -561,33 +691,153 @@ func _return_surface() -> void:
 	await _say([["Гена", "Я на той же станции вышел."], ["Омская Птица", "Зато быстро."]], "К выходу")
 	bus_open = true
 	_sound(&"doors")
-	await _say([["Галина Петровна", "Молодой человек, вы едете?"]], "Подойти к автобусу")
+	_actors.queue_redraw()
 
 
 func _board_bus() -> void:
-	if complete:
+	_freeze(true)
+	_sound(&"doors")
+	await get_tree().create_timer(0.45, false).timeout
+	_set_place(Place.BUS, 73)
+	await _intro_final()
+
+
+func _intro_final() -> void:
+	_freeze(true)
+	await get_tree().create_timer(0.5, false).timeout
+	fare_started = true
+	_scenery.refresh_background(true)
+	await _say([
+		["Гена", "До вокзала едете? Вот мой билет."],
+		["Галина Петровна", "Это до Петербурга. А вы пока до задней площадки доехали."],
+	], "Найти жетон")
+
+
+func _tick_bus(delta: float) -> void:
+	if not fare_started or fare_paid >= 3:
 		return
+	bus_window_offset += delta * (11.0 if brake_age >= 0 and not rail_held else 37.0)
+	if not fare_token_held and absf(player.position.x - FARE_TOKEN_X[fare_paid]) < 19 and player.position.y > FLOOR - 34:
+		fare_token_held = true
+		_sound(&"pickup")
+	if fare_paid == 2 and player.position.x > 490 and door_age < 0:
+		door_age = 0.0
+		_sound(&"bell")
+	if door_age >= 0:
+		door_age += delta
+		if door_age > 4.0:
+			_retry_fare("Автобус пошёл на новый круг. Возьми последний жетон снова")
+	if fare_paid != 0 or not fare_token_held or rail_held:
+		return
+	if brake_age < 0 and absf(player.position.x - BUS_RAIL_X) < 45:
+		brake_age = 0.0
+		_sound(&"brake")
+	if brake_age >= 0:
+		brake_age += delta
+		if brake_age > 2.8:
+			_retry_fare("Попробуй снова. Возьми жетон и держись за поручень")
+
+
+func _retry_fare(message: String) -> void:
+	brake_age = -1.0
+	door_age = -1.0
+	fare_token_held = false
+	player.position = Vector2(73 if fare_paid == 0 else 392, FLOOR - FEET)
+	player.velocity = Vector2.ZERO
+	camera.snap_to_player()
+	_cue = message
+	_cue_time = 3.0
+
+
+func _pay_fare() -> void:
+	fare_token_held = false
+	door_age = -1.0
+	if fare_paid == 1:
+		_freeze(true)
+		fare_pass_origin = player.position.x
+		fare_pass_progress = 0.0
+		var handoff := create_tween()
+		handoff.tween_property(self, "fare_pass_progress", 1.0, 0.8)
+		await handoff.finished
+		fare_pass_progress = -1.0
+		_sound(&"pickup")
+	fare_paid += 1
+	_sound(&"tin")
+	match fare_paid:
+		1:
+			await _say([["Витёк", "Давай сюда. Я проход освобожу."],
+				["Баба Валя", "Кидай жетон, я у передней двери поймаю."]], "За вторым жетоном")
+		2:
+			await _say([["Гена", "Опять на круг?"],
+				["Часовой", "Держу створку. Последний жетон — и выходи."]], "К двери")
+		3:
+			_cue = "Вокзал. Двери открыты"
+			_cue_time = 8.0
+
+
+func _meet_double_final() -> void:
+	await _say([["Гена", "Зашил лямку…"], ["Телефон", "Черновик · Я уезжаю"],
+		["Мама", "Алло?"], ["Гена", "Да, ключи взял. Ты дома?"]], "Сесть рядом")
+	_freeze(true)
+	player.hide()
+	reflection_ride = true
+	await get_tree().create_timer(2.2, false).timeout
+	var shade := ColorRect.new()
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shade.color = Color("20242e")
+	shade.modulate.a = 0.0
+	_layer.add_child(shade)
+	await create_tween().tween_property(shade, "modulate:a", 1.0, 0.35).finished
+	reflection_ride = false
+	_set_place(Place.HOME, 86)
+	_freeze(false)
+	await create_tween().tween_property(shade, "modulate:a", 0.0, 0.45).finished
+	shade.queue_free()
+
+
+func _end_campaign() -> void:
+	await _say([["Гена", "Два горячих беляша. Билет всё ещё в кармане."],
+		["Мама", "Открывай сам, у тебя же ключи."]], "Повернуть ключ")
 	complete = true
+	_freeze(true)
+	_sound(&"doors")
+	SaveStore.data["story_checkpoint"] = {"chapter": 6, "scene": "home", "completed": true}
 	GameState.finish_level(level_path)
 	GameState.enter_untimed_play()
-	SaveStore.data["story_checkpoint"] = {"chapter": 6, "scene": "omsk_omsk_bus", "boarded": true}
-	SaveStore.save()
-	var following := Levels.next_main(level_path)
-	if not following.is_empty():
-		GameState.chapter_handoff = {"path": following, "boarded": true, "bus": "Омск — Омск"}
-		GameState.change_level(following)
-	else:
-		_set_place(Place.BUS, 320)
-		_freeze(false)
+	await _say([["Выбраться из Омска", "Август Теске · бэкенд и редактор уровней\nАнтон Неделько · левел-дизайн и фронтенд\nSHERTWG · ОмГТУ, ФИТ-261"]], "В главное меню")
+	Sfx.music.zone(self, &"")
+	await get_tree().create_timer(Sfx.music.FADE_TIME, false, false, true).timeout
+	GameState.go_to_scene(MENU)
 
 
-func _refresh_ui() -> void:
+func _update_return_crossing() -> void:
 	# These backward crossings remain explicit movement, with no automatic exit after the ticket.
 	if not _busy and ticket_received:
 		if place == Place.STANDS and player.position.x < 140:
 			_set_place(Place.FOYER, 510, -1)
 		elif place == Place.FOYER and player.position.x < 285:
 			_set_place(Place.EXIT, ARENA_DOOR, -1)
+
+
+
+func _objective_state() -> Array:
+	return [place, ticket_received, puck_flew, duel.practice, duel.phase, duel.trial_slid,
+		duel.trial_braked, duel.trial_picked, duel.trial_shot, returned, reflection_ride,
+		fare_paid, brake_age >= 0, rail_held, fare_started, fare_token_held,
+		_cue if _cue_time > 0.0 else "", _busy]
+
+
+func _update_ui_state() -> void:
+	if _action() != _ui_action:
+		action_changed.emit()
+	elif _objective_state() != _ui_state:
+		objective_changed.emit()
+
+
+func _refresh_ui() -> void:
+	_ui_action = _action()
+	_ui_state = _objective_state()
 	_title.text = TITLES[place]
 	var hint := ""
 	match place:
@@ -595,7 +845,7 @@ func _refresh_ui() -> void:
 		Place.STANDS: hint = "← Через трибуну к выходу" if ticket_received else ("Шайба у борта →" if puck_flew else "Спустись по проходу к борту →")
 		Place.ICE:
 			if duel.practice:
-				hint = "Разминка · разгон, торможение, подбор и бросок · Q — прицел"
+				hint = "Разминка · разгонись, затормози, подбери шайбу движением и брось"
 			else:
 				hint = ["", "1 / 3 · Уйди с линии броска Дамира и забей в открытые ворота",
 					"2 / 3 · Ворота и Дамир двигаются — выбери открытый угол",
@@ -606,15 +856,20 @@ func _refresh_ui() -> void:
 		Place.PASSAGE: hint = "Через переход к платформе →"
 		Place.PLATFORM: hint = "← К выходу" if returned else "Лавочка · сколотая плитка · поезд у платформы →"
 		Place.TRAIN: hint = ""
-		Place.BUS: hint = "Глава 6 пройдена · посадка сохранена"
+		Place.BUS:
+			if reflection_ride: hint = ""
+			elif fare_paid == 3: hint = "Открытые двери · вокзал. Двойник у окна"
+			elif brake_age >= 0 and fare_paid == 0 and not rail_held: hint = "Торможение! Держись за поручень"
+			elif fare_started:
+				hint = "Оплата %d/3 · %s" % [fare_paid + 1,
+					["К поручню, затем к кондуктору →", "Витёк освободил проход →", "Часовой держит дверь →"][fare_paid]
+					if fare_token_held else "Подбери жетон в салоне"]
+		Place.HOME: hint = "Чкаловск · следующее утро · к своей двери →"
 	_hint.text = hint
 	_status.text = _cue if _cue_time > 0 else ("Билет Двойника · Санкт-Петербург · 07 / 36" if ticket_received else "")
 	if place == Place.ICE and duel.practice:
 		_status.text = "Разгон %s · торможение %s · подбор %s · бросок %s" % ["+" if duel.trial_slid else "…",
 			"+" if duel.trial_braked else "…",
 			"+" if duel.trial_picked else "…", "+" if duel.trial_shot else "…"]
-	_act.text = _action()
+	_act.text = _ui_action
 	_act.visible = not _busy and not _act.text.is_empty()
-	_bank.visible = not _busy and place == Place.ICE and duel.held
-	_drop.visible = _bank.visible
-	_retry.visible = not _busy and place == Place.ICE

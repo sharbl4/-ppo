@@ -7,7 +7,6 @@ const ART = preload("res://levels/story/chkalovsk_view.gd")
 const PURSUER = preload("res://levels/story/chkalovsk_pursuer.gd")
 const COURSE: GDScript = preload("res://levels/story/chkalovsk_course.gd")
 const RUSSO: Font = preload("res://assets/fonts/RussoOne-Regular.ttf")
-const CASSETTE_PATH: String = "res://music/Егор Летов Все Идет По Плану.mp3"
 const FLOOR_Y: float = 296.0
 const ROAD_CLEARANCE: float = 8.0
 const ROCKET_TOP: float = -10.0
@@ -56,6 +55,8 @@ var ticket_seen: bool = false
 var morning_done: bool = false
 var pigeon_arrived: bool = false
 var chase: bool = false
+var _chase_countdown: Label
+var _countdown_left := 0.0
 var chase_retries: int = 0
 var vityok: PURSUER
 var coffee_token: bool = false
@@ -88,6 +89,8 @@ var _finishing: bool = false
 var _obstacles: Node2D
 var _pickups: Node2D
 var _collected_side_tokens: Dictionary = {}
+var _street_decor: ART
+var _street_decor_age := 0.0
 var _art: Node2D
 var _label: Label
 var _heading: Label
@@ -103,6 +106,8 @@ var _audio: AudioStreamPlayer
 var _ambience: AudioStreamPlayer
 var _track: String = ""
 var _goal: String = ""
+var _shown_action := ""
+var _shown_snow := -1
 var _normal_speed: float
 var _penguin_passed: bool = false
 var _snow_lesson_seen: bool = false
@@ -132,6 +137,12 @@ func _ready() -> void:
 	_art.chapter = self
 	_art.z_index = -2
 	add_child(_art)
+	_street_decor = ART.new()
+	_street_decor.chapter = self
+	_street_decor.street_decor_only = true
+	_street_decor.z_index = _art.z_index
+	add_child(_street_decor)
+	Settings.graphics_changed.connect(_refresh_street_decor)
 	_build_controls()
 	_audio = _make_audio(-6)
 	_ambience = _make_audio(-10)
@@ -177,6 +188,16 @@ func _build_controls() -> void:
 	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_curtain.hide()
 	_screen.add_child(_curtain)
+	_chase_countdown = Label.new()
+	_chase_countdown.name = "ChaseCountdown"
+	_chase_countdown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_chase_countdown.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_chase_countdown.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_chase_countdown.add_theme_font_override(&"font", RUSSO)
+	_chase_countdown.add_theme_font_size_override(&"font_size", 88)
+	_screen.add_child(_chase_countdown)
+	_chase_countdown.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_chase_countdown.hide()
 	$TouchControls.bind_story_actions(buttons, _command, [_throw])
 	SafeArea.watch(_screen, _safe_area)
 
@@ -222,8 +243,14 @@ func _button(node_name: String, code: Key, callback: Callable, host: Node) -> Ga
 
 
 func _set_place(next: Place, x: float) -> void:
+	if _countdown_left > 0.0:
+		_finish_countdown()
 	var previous: Place = place
 	place = next
+	if place == Place.BUS:
+		UiRouter.prepare_stage(self, Levels.CHAPTER_TWO, "PackedScene")
+	elif previous == Place.BUS:
+		UiRouter.clear_stage()
 	_clock = 0
 	_shot.clear()
 	for child: Node in _obstacles.get_children():
@@ -261,6 +288,7 @@ func _set_place(next: Place, x: float) -> void:
 	camera.reset_smoothing()
 	_frame_place()
 	_move_to(x)
+	_update_music(previous)
 	if place == Place.PASSAGE or previous == Place.PASSAGE:
 		GameState.set_checkpoint(player.global_position)
 	if place == Place.PASSAGE and GameState.lives < GameState.MAX_LIVES:
@@ -270,9 +298,29 @@ func _set_place(next: Place, x: float) -> void:
 	$TouchControls.set_movement_visible(player.visible)
 	_show_location()
 	_art.queue_redraw()
+	_refresh_street_decor()
 
 
 ## Войти в следующий платформенный переход сюжетного маршрута.
+func _update_music(previous: Place) -> void:
+	var track: StringName = &""
+	if place in [Place.COURT, Place.KOSMOS, Place.GARAGES, Place.PRIVATE, Place.VALYA,
+			Place.STOP, Place.PASSAGE, Place.DEAD_END]:
+		track = &"chkalovsk"
+	if place == Place.BUS:
+		Sfx.music.zone(self, &"bus73", player, Vector2(486, 250), 520.0)
+	else:
+		Sfx.music.zone(self, track)
+	Sfx.music.chase(place == Place.GARAGES and chase)
+	if previous == Place.CAFE and place != Place.CAFE:
+		Sfx.music.remove_speaker(&"coffee")
+	if previous == Place.LETOV and place != Place.LETOV:
+		Sfx.music.remove_speaker(&"letov", true)
+	match place:
+		Place.GARAGES: Sfx.music.prepare(&"chase")
+		Place.CAFE: Sfx.music.speaker(&"coffee", player, Vector2(392, 200), 310.0)
+
+
 func _start_course(index: int) -> void:
 	course_id = index
 	_travel(Place.PASSAGE, COURSE.ENTRY)
@@ -417,7 +465,38 @@ func _say(lines: Array) -> void:
 		$TouchControls.show()
 
 
+func _process(delta: float) -> void:
+	if UiRouter.is_busy():
+		return
+	if place != Place.BUS or Settings.background_animations:
+		_art.queue_redraw()
+	if not _street_decor.visible:
+		return
+	_street_decor_age += delta / maxf(Engine.time_scale, 0.001)
+	var interval := 1.0 / 18.0 if Settings.world_resolution == 0 else 0.0
+	if not _street_decor.district_decor_view.encloses(_street_decor_rect().grow(12.0)) or (
+			Settings.background_animations and _street_decor_age >= interval):
+		_refresh_street_decor()
+
+
+func _street_decor_rect() -> Rect2:
+	var extent := get_viewport_rect().size / camera.zoom
+	return Rect2(camera.get_screen_center_position() - extent * 0.5, extent)
+
+
+func _refresh_street_decor() -> void:
+	_street_decor.visible = place in [Place.KOSMOS, Place.STOP]
+	_street_decor_age = 0.0
+	_street_decor.district_decor_view = _street_decor_rect().grow(72.0)
+	_street_decor.district_decor_clock = _clock
+	_street_decor.queue_redraw()
+
+
 func _physics_process(delta: float) -> void:
+	if _countdown_left > 0.0:
+		if not UiRouter.is_busy():
+			_tick_chase_countdown(delta / Engine.time_scale)
+		return
 	_clock += delta
 	if place == Place.ROOM:
 		GameState.level_time = 0
@@ -426,22 +505,29 @@ func _physics_process(delta: float) -> void:
 	if _busy or _transition or _finishing or UiRouter.is_busy():
 		_command.hide()
 		_throw.hide()
-		_art.queue_redraw()
 		return
 	_safe = maxf(0.0, _safe - delta)
 	_slow = maxf(0.0, _slow - delta)
 	player.speed = _normal_speed * (0.57 if _slow > 0.0 else 1.0)
 	_update_events(delta)
 	var options: Array[Dictionary] = _nearby()
-	_command.visible = not options.is_empty()
-	if _command.visible:
-		_command.text = options[0]["text"] + (" · E" if not OS.has_feature("mobile") else "")
-	_throw.visible = place == Place.PRIVATE or (place == Place.VALYA and battle == Battle.AXE)
-	_throw.text = "Снежок %d / 3%s" % [snow, " · F" if not OS.has_feature("mobile") else ""]
-	_throw.disabled = snow == 0 or not _shot.is_empty()
+	var action: String = "" if options.is_empty() else options[0]["text"]
+	if action != _shown_action or _command.visible != not action.is_empty():
+		_shown_action = action
+		_command.visible = not action.is_empty()
+		if _command.visible:
+			_command.text = action + (" · E" if not OS.has_feature("mobile") else "")
+	var throwing := place == Place.PRIVATE or (place == Place.VALYA and battle == Battle.AXE)
+	if _throw.visible != throwing:
+		_throw.visible = throwing
+	if throwing and snow != _shown_snow:
+		_shown_snow = snow
+		_throw.text = "Снежок %d / 3%s" % [snow, " · F" if not OS.has_feature("mobile") else ""]
+	var disabled := snow == 0 or not _shot.is_empty()
+	if _throw.disabled != disabled:
+		_throw.disabled = disabled
 	if _goal != _label.text:
 		_show_goal()
-	_art.queue_redraw()
 
 
 func _show_location() -> void:
@@ -477,7 +563,7 @@ func _hide_location() -> void:
 
 
 func _show_goal() -> void:
-	if _heading.visible:
+	if _heading.visible or _countdown_left > 0.0:
 		return
 	if _goal_tween != null:
 		_goal_tween.kill()
@@ -606,15 +692,8 @@ func interact() -> void:
 		"back_to_garages": _travel(Place.GARAGES, ALLEY_ENTRANCE + 26)
 		"cassette":
 			cassette_seen = true
-			var cassette_track: AudioStream = load(CASSETTE_PATH) as AudioStream if ResourceLoader.exists(CASSETTE_PATH) else null
-			if cassette_track != null:
-				_audio.stream = cassette_track
-				_audio.play()
-			else:
-				_play_sound(&"riff")
-			await _say([["Кассета", "Чкаловск. Сторона Б"]])
-			if cassette_track != null and _audio.stream == cassette_track:
-				_audio.stop()
+			Sfx.music.speaker(&"letov", player, Vector2(388, 263), 340.0)
+			_say([["Кассета", "Чкаловск. Сторона Б"]])
 		"broken": _say([["Гена", "Переломленный ключ. Половину снегом занесло."]])
 		"syringes":
 			syringes_seen = true
@@ -675,9 +754,54 @@ func _step_dream() -> void:
 
 
 func _begin_chase() -> void:
-	chase = true
-	vityok.begin(Vector2(210, FLOOR_Y))
+	if place != Place.GARAGES or chase or _countdown_left > 0.0 or UiRouter.is_busy():
+		return
+	_countdown_left = 4.0
+	_busy = true
+	GameState.timer_held = true
+	_clear_input()
 	_move_to(324)
+	player.set_physics_process(false)
+	vityok.position = Vector2(210, FLOOR_Y)
+	vityok.velocity = Vector2.ZERO
+	vityok.stride = 0.0
+	$TouchControls.hide()
+	_heading.hide()
+	_heading_info.hide()
+	_label.hide()
+	_command.hide()
+	_throw.hide()
+	_hud.set_chase_countdown(true)
+	_chase_countdown.text = "3"
+	_chase_countdown.show()
+
+
+func _tick_chase_countdown(seconds: float) -> void:
+	_countdown_left = maxf(0.0, _countdown_left - seconds)
+	if _countdown_left > 0.0001:
+		var digit := str(ceili(_countdown_left - 0.0001) - 1)
+		if _chase_countdown.text != digit:
+			_chase_countdown.text = digit
+		return
+	_finish_countdown()
+	_start_chase()
+
+
+func _finish_countdown() -> void:
+	_countdown_left = 0.0
+	GameState.timer_held = false
+	_busy = false
+	_chase_countdown.hide()
+	_hud.set_chase_countdown(false)
+	_clear_input()
+	player.set_physics_process(true)
+	$TouchControls.show()
+
+
+func _start_chase() -> void:
+	chase = true
+	Sfx.music.chase(true)
+	vityok.begin(Vector2(210, FLOOR_Y))
 	_goal = "Беги! Прыгай через сугробы и к калитке"
 
 
@@ -700,6 +824,7 @@ func _update_events(delta: float) -> void:
 			vityok.tick(delta)
 			if (player.position + Vector2(0, 12)).distance_to(vityok.position) < 21:
 				chase = false
+				Sfx.music.chase(false)
 				vityok.active = false
 				chase_retries += 1
 				_move_to(257)
@@ -707,6 +832,7 @@ func _update_events(delta: float) -> void:
 				_goal = "Витёк догнал · попробуй снова от лавочки"
 			elif x > 1232:
 				chase = false
+				Sfx.music.chase(false)
 				vityok.active = false
 				_travel(Place.CAFE, 145)
 		elif x > 343:

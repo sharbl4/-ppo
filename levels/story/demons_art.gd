@@ -1,5 +1,11 @@
 extends "res://levels/story/white_nights_art.gd"
 
+const STONE_SPRITE: Texture2D = preload("res://assets/sprites/central/derzhava-stone.png")
+const FRESCO_SPRITE: Texture2D = preload("res://assets/sprites/central/derzhava-fresco.png")
+const DOG_SPRITES: Texture2D = preload("res://assets/sprites/central/kirovsk-dogs.png")
+const BRIDGE_BACKGROUND: Texture2D = preload("res://assets/sprites/central/leningrad-bridge-performance.png")
+const KIROVSK_BACKGROUND: Texture2D = preload("res://assets/sprites/central/kirovsk-performance.png")
+
 const CEMENT := Color("a8b3bf")
 const RIVER_DARK := Color("394a69")
 const COLD_GLASS := Color("456276")
@@ -10,9 +16,33 @@ const WHITE_PAINT := Color("e5e3de")
 const ASPHALT := Color("555e70")
 
 
+var yard_decor := false
+var yard_decor_inline := false
+var yard_view := Rect2()
+var yard_snow_time := 0.0
+
+
 func _draw() -> void:
+	if yard_decor:
+		if chapter.place == chapter.Place.KIROVSK:
+			if Settings.decorative_effects > 0:
+				for mark: Vector2 in chapter.prints:
+					if yard_view.has_point(mark):
+						box(mark.x - 3.5, mark.y - 1, 7, 2, Color("72829a"))
+			_snowfall(yard_snow_time)
+		return
 	if actors:
 		_draw_live()
+		return
+	if not _background_only:
+		var baked := _performance_background(chapter.place)
+		if baked != null:
+			draw_texture(baked, Vector2.ZERO)
+			return
+	if chapter.place == chapter.Place.ARENA and route_background != null:
+		_draw_background_texture(route_background)
+		return
+	if _draw_prepared_background() or _draw_cached_background(chapter.place):
 		return
 	var width: int = chapter.WIDTHS[chapter.place]
 	match chapter.place:
@@ -28,6 +58,22 @@ func _draw() -> void:
 		chapter.Place.RIDE: _ride_cabin()
 
 
+func _uses_static_background(stage: int) -> bool:
+	if stage == chapter.Place.ARENA and route_background != null:
+		return false
+	return stage in [chapter.Place.RIVER, chapter.Place.BRIDGE, chapter.Place.KIROVSK, chapter.Place.ARENA] \
+		and _performance_background(stage) == null
+
+
+func _performance_background(stage: int) -> Texture2D:
+	if Settings.background_animations or Settings.decorative_effects != 0:
+		return null
+	match stage:
+		chapter.Place.BRIDGE: return BRIDGE_BACKGROUND
+		chapter.Place.KIROVSK: return KIROVSK_BACKGROUND
+	return null
+
+
 func _draw_live() -> void:
 	match chapter.place:
 		chapter.Place.STATION:
@@ -36,7 +82,8 @@ func _draw_live() -> void:
 				_look_for_ticket()
 		chapter.Place.HALL:
 			_departure_board(468, 142)
-			_coat_walker(725 + sin(chapter.clock * 0.5) * 83, 279, Color("5d566a"), chapter.clock)
+			var t: float = ambient_time(chapter.clock)
+			_coat_walker(725 + sin(t * 0.5) * 83, 279, Color("5d566a"), t)
 			if chapter.photo_visible:
 				_found_photo()
 		chapter.Place.PLATFORM:
@@ -44,28 +91,18 @@ func _draw_live() -> void:
 			_reader_live()
 		chapter.Place.GATE:
 			_shoveler()
-		chapter.Place.RIVER:
-			var x: float = chapter.ball_x
-			var mounted: float = chapter.BALL_MOUNT - chapter.BALL_RADIUS
-			var y: float = lerpf(mounted, chapter.FLOOR - chapter.BALL_RADIUS, chapter.ball_drop)
-			if chapter.ball_finished:
-				y += 4
-			_derzhava(Vector2(x, y), chapter.BALL_RADIUS, (x - chapter.BALL_PEDESTAL) / chapter.BALL_RADIUS)
 		chapter.Place.BRIDGE:
 			_bridge_motion()
 		chapter.Place.KIROVSK:
 			_yard_people()
-		chapter.Place.ARENA:
-			var at: float = chapter.ARENA_DOOR - 44
-			_captain(at, 288)
-			box(at - 11, 246, 27, 43, Color(0.48, 0.62, 0.76, 0.20))
-			line([Vector2(at - 11, 249), Vector2(at - 1, 263)], Color(0.79, 0.81, 0.85, 0.45), 1.5)
-			line([Vector2(at + 13, 246), Vector2(at + 13, 289)], Color("5b6474"), 1.5)
+			if not yard_decor_inline:
+				return
 		chapter.Place.RIDE:
 			_ride_view(chapter.ride_caption)
 			return
-	for mark: Vector2 in chapter.prints:
-		_ellipse(mark, Vector2(7, 2), Color("72829a"))
+	if Settings.decorative_effects > 0:
+		for mark: Vector2 in chapter.prints:
+			box(mark.x - 3.5, mark.y - 1, 7, 2, Color("72829a"))
 	if chapter.place not in [chapter.Place.HALL, chapter.Place.PLATFORM, chapter.Place.FOYER]:
 		_snowfall()
 
@@ -473,79 +510,12 @@ func _metal_fence(x: float, right: float, y: float, paint: Color) -> void:
 	box(x, y - 5, right - x, 1, paint.lightened(0.17))
 
 
-func _derzhava(at: Vector2, radius: float, rotation: float) -> void:
-	_ellipse(at + Vector2(4, radius - 1), Vector2(radius * 2.16, 8), Color(0.11, 0.16, 0.23, 0.42))
-	# Keep the light fixed as the painted scenes rotate with the old sphere.
-	for i: int in range(24, 0, -1):
-		var f: float = i / 24.0
-		var shade: float = 1.0 - pow(f, 0.67)
-		draw_circle(at + Vector2(-6, -12) * (1 - f), radius * f,
-			Color("191a1c").lerp(Color("67686a"), shade), true, -1.0, true)
-	draw_set_transform(at, rotation, Vector2.ONE * (radius / 36.0))
-	_sphere_snow()
-	_derzhava_frescoes()
-	draw_set_transform(Vector2.ZERO)
-
-
-func _sphere_snow() -> void:
-	var cap: Array[Vector2] = []
-	for i: int in 23:
-		cap.append(Vector2.from_angle(lerpf(PI * 1.21, PI * 1.79, i / 22.0)) * 35.6)
-	for i: int in range(21, 0, -1):
-		var rim: Vector2 = cap[i]
-		var melt: float = sin(PI * i / 22.0) * (3.0 + posmod(i * 17, 6) * 0.56)
-		cap.append(rim + Vector2(0, melt))
-	polygon(cap, Color("b0beca"))
-	for i: int in 40:
-		var x: float = posmod(i * 19, 53) - 26
-		var y: float = -sqrt(35.0 * 35.0 - x * x) + 3 + posmod(i * 13, 9)
-		box(x, y, 0.8 + i % 2 * 0.45, 0.75, Color(0.67, 0.72, 0.76, 0.26))
-
-
-func _derzhava_frescoes() -> void:
-	var outline := Color("2c2e30")
-	var behind := Color("647579")
-	# The 1997 sphere has a tall portrait between two horizontal painted scenes.
-	_arched_shape(-12, -19, 18, 33, 8, outline)
-	_arched_shape(-11, -18, 16, 30, 7, behind)
-	_ellipse(Vector2(-3, 10.5), Vector2(16, 9), behind)
-	polygon([Vector2(-10, -13), Vector2(-4, -17), Vector2(4, -15), Vector2(2, -9),
-		Vector2(-3, -10), Vector2(-8, 4)], Color("a3aaa7"))
-	_ellipse(Vector2(-2.5, -9.5), Vector2(3.6, 4.7), Color("c6c5b7"))
-	box(-4.3, -12.1, 3.8, 1.6, Color("5c6467"))
-	polygon([Vector2(-4.5, -6.4), Vector2(-1, -6.2), Vector2(1.2, 1), Vector2(0.5, 6.6),
-		Vector2(-5.4, 6.7), Vector2(-5.2, 0)], Color("c3cbc4"))
-	line([Vector2(-4.5, -5.5), Vector2(-7.8, -0.6), Vector2(-7.0, 2.2)], Color("aab2a9"), 1.5)
-	line([Vector2(-1.5, -5.1), Vector2(1.2, -1), Vector2(3.2, 0.5)], Color("adb5ae"), 1.2)
-	line([Vector2(-4.3, 5), Vector2(-4.5, 9.1), Vector2(-5.5, 11.8)], Color("b2b7ad"), 1.6)
-	line([Vector2(-1.3, 5), Vector2(-1.9, 9.0), Vector2(-0.9, 11.8)], Color("aab1a9"), 1.5)
-	box(-7, 11.7, 8.5, 1.7, Color("999c91"))
-	for side: float in [-1.0, 1.0]:
-		var start: float = 7.0 if side > 0 else 13.0
-		var frame: Array[Vector2] = [Vector2(start * side, -6), Vector2((start + 3) * side, -9),
-			Vector2(23 * side, -9), Vector2(31 * side, -7), Vector2(34 * side, -4),
-			Vector2(33 * side, 4), Vector2(25 * side, 4.9), Vector2((start + 3) * side, 3.6),
-			Vector2(start * side, 1.4)]
-		polygon(frame, behind.darkened(0.16 if side > 0 else 0.06))
-		var border: Array[Vector2] = frame.duplicate()
-		border.append(frame[0])
-		line(border, outline, 0.9)
-		for i: int in range(4 if side > 0 else 3):
-			var x: float = (start + 4.0 + 5.3 * i) * side
-			var y: float = -5.3 + i % 2 * 1.8
-			var paint := Color("b7bdb3").darkened(i % 3 * 0.13)
-			_ellipse(Vector2(x, y), Vector2(2.0, 2.5), paint)
-			polygon([Vector2(x - 1, y + 1.5), Vector2(x + 1, y + 1.5), Vector2(x + 2, y + 6.4),
-				Vector2(x - 1.5, y + 6.7)], paint)
-			line([Vector2(x - 1, y + 2), Vector2(x - 2.6, y + 0.5), Vector2(x - 2.9, y - 1.0)], paint, 0.75)
-			line([Vector2(x + 0.8, y + 2.0), Vector2(x + 3, y + 3.5)], Color("a0ada7"), 0.75)
-
-
 func _paint_crossing(x: float, y: float, count: int) -> void:
 	for i: int in count:
 		var px: float = x + i * 14
 		polygon([Vector2(px, y), Vector2(px + 8, y), Vector2(px + 25, y + 13),
 			Vector2(px + 15, y + 13)], WHITE_PAINT if i % 2 == 0 else Color("c9a768"))
+
 
 func _bridge(width: int) -> void:
 	_open_sky(width)
@@ -836,7 +806,11 @@ func _pedestrian_sign(x: float, y: float) -> void:
 
 
 func _bridge_motion() -> void:
+	var view_x: float = chapter.camera.get_screen_center_position().x
+	var half_width: float = get_viewport_rect().size.x / (2.0 * chapter.camera.zoom.x)
 	for gap: Vector2 in chapter.BRIDGE_GAPS:
+		if absf(gap.x - view_x) > half_width + 260.0:
+			continue
 		var cx: float = gap.x - 39
 		var weather: int = chapter.bridge_wind_at(cx)
 		for i: int in 4:
@@ -854,7 +828,7 @@ func _bridge_motion() -> void:
 			draw_circle(Vector2(x - 4, y - 5), 2.8, STREET_INK)
 			line([Vector2(x - 5, y - 5), Vector2(x - 9, y - 4)], STREET_INK)
 		if weather != chapter.Wind.CALM:
-			for i: int in 19:
+			for i: int in [5, 11, 19][Settings.decorative_effects]:
 				var shift: float = fposmod(i * 97.3 - chapter.clock * (310 if weather == chapter.Wind.GUST else 176), 260)
 				var xx: float = gap.x - 151 + shift
 				var yy: float = chapter.floor_y(xx) - (i % 6) * 3
@@ -870,67 +844,370 @@ func _flying_crow(at: Vector2, phase: float) -> void:
 
 
 func _kirovsk(width: int) -> void:
-	_evening(width)
-	for x: int in range(0, width, 71):
-		_bare_tree(x, 261, 38 + x % 57, Color("626b80"))
-	_panel_block(438, 191, 149, 78, 2, 6, Color("c4b4a1"))
-	polygon([Vector2(423, 192), Vector2(470, 169), Vector2(561, 169),
-		Vector2(597, 192)], Color("626d7c"))
-	_snow_roof(459, 568, 171)
-	_panel_block(965, 200, 118, 69, 2, 5, Color("b4a093"))
-	_hipped_house(1880, 264, 132, Color("968d86"))
-	_hipped_house(2320, 257, 111, Color("988b7c"))
-	for x: int in [19, 633, 790]:
-		_hipped_house(x, 269, 95, Color("7f888e"))
-	_winter_paving(width, 276)
-	_storefront(181)
-	_blue_fence(353, 431, 266)
-	_blue_fence(609, 783, 270)
-	_blue_fence(992, 1127, 270)
-	_van(686, 284, Color("b3b5bb"))
-	_van(836, 273, Color("8d9ea8"))
-	_van(1165, 281, Color("c2bcb9"))
-	var lane_exit: float = 408 if chapter.yard_entered else 366
-	polygon([Vector2(204, 307), Vector2(289, 272), Vector2(333, 272), Vector2(lane_exit, 306),
-		Vector2(lane_exit - 12, 323), Vector2(276, 321)], Color("b2bbc6"))
-	_metal_fence(0, 155, 274, Color("637381"))
-	# Граничная narrows on the bend past low roofs and uneven corrugated fencing.
-	polygon([Vector2(1021, 333), Vector2(1118, 288), Vector2(1201, 261),
-		Vector2(1256, 261), Vector2(1279, 284), Vector2(1194, 298), Vector2(1140, 333)], Color("727986"))
-	line([Vector2(1050, 323), Vector2(1110, 298), Vector2(1195, 267), Vector2(1254, 265)], Color("a6abba"), 2)
-	for x: int in [1155, 1184, 1232, 1273, 1761, 1783, 1820]:
-		_bare_tree(x, 270, 54 + x % 15, Color("535d70"))
-		_snow_bank(x, 271, 10)
-	_triplex_garages(1283, 1775)
-	_triplex_garages(1829, 2092)
-	_tire_shop(2136)
-	for rect: Rect2 in chapter.YARD_OBSTACLES:
-		if rect.position.x < 600:
-			_scooter(rect)
-		else:
-			_yard_crates(rect)
-	for x: int in [100, 412, 611, 811, 1094, 1310, 1550, 1735, 2010, 2311]:
-		_bridge_lamp(x, 271)
-		if x != 2311:
-			line([Vector2(x, 184), Vector2(x + 86, 196), Vector2(x + 191, 178)], Color("485569"))
-	_wayfinding("ВО ДВОР", 297, 223)
-	_wayfinding("К ЛУКАШЕВИЧА →", 2380, 228)
-	for passage: Vector2 in chapter.YARD_SHELTERS:
-		_yard_passage(passage)
+	_open_sky(width)
+	box(0, 235, width, 125, Color("afb9bc"))
+	for x: int in range(12, width, 39):
+		_bare_tree(x, 248 + x % 9, 27 + x % 49, Color("7f8c92"))
+		_snow_bank(x, 249, 18 + x % 26)
+	_kirovsk_suvorova()
+	_kirovsk_roundabout()
+	_kirovsk_volodarskogo()
+	_kirovsk_railway()
+	_kirovsk_profinterna()
+	_kirovsk_administration()
+	_kirovsk_workshop()
+	_kirovsk_footway(width)
 
 
-func _storefront(x: float) -> void:
-	box(x, 197, 196, 76, Color("7b6e76"))
-	_snow_roof(x - 5, x + 198, 195)
-	box(x - 2, 210, 197, 15, Color("76595e"))
-	sign_text("ЛАВКА «ВЕРСТА»", Rect2(x, 210, 195, 15), 10, LIGHT)
+func _kirovsk_suvorova() -> void:
+	box(0, 256, 740, 40, Color("747d85"))
+	box(0, 257, 740, 3, Color("a7aaa3"))
+	line([Vector2(0, 273), Vector2(464, 273), Vector2(740, 262)], Color("aeb2ad"), 2)
+	for x: int in [21, 153, 296, 490, 621]:
+		_kirovsk_pole(x, 259, 97 + x % 23)
+	_kirovsk_utility_wire([Vector2(21, 151), Vector2(153, 155), Vector2(296, 143),
+		Vector2(490, 157), Vector2(621, 150)])
+	_kirovsk_house(67, 250, 107, 40, Color("a7ab9c"), Color("5b605a"), true)
+	_kirovsk_house(224, 250, 94, 34, Color("79998f"), Color("654e4e"), false)
+	_kirovsk_house(357, 249, 70, 40, Color("c1b8a4"), Color("505a57"), true)
+	_corrugated_fence(0, 137, 251, Color("75766b"))
+	_corrugated_fence(179, 314, 251, Color("546e61"))
+	_corrugated_fence(340, 410, 252, Color("86534e"))
+	_corrugated_fence(459, 518, 252, Color("565c59"))
+	_kirovsk_drive(160, 27)
+	_kirovsk_drive(336, 28)
+	_kirovsk_drive(435, 29)
+	_kirovsk_drive(548, 37)
+	_kirovsk_birch(520, 255, 110)
+	_kirovsk_birch(590, 254, 124)
+	_kirovsk_birch(649, 256, 89)
+	_fir(383, 247, 96)
+	_metal_fence(505, 670, 255, Color("687d74"))
+
+
+func _kirovsk_roundabout() -> void:
+	# The five mouths are projected around the small circular traffic island.
+	var asphalt := Color("777a7c")
+	polygon([Vector2(666, 262), Vector2(753, 253), Vector2(780, 234), Vector2(760, 205),
+		Vector2(783, 203), Vector2(827, 234), Vector2(854, 233), Vector2(867, 200),
+		Vector2(883, 202), Vector2(889, 232), Vector2(912, 237), Vector2(974, 211),
+		Vector2(1000, 218), Vector2(951, 246), Vector2(984, 261), Vector2(1105, 258),
+		Vector2(1137, 283), Vector2(966, 285), Vector2(932, 279), Vector2(929, 300),
+		Vector2(867, 299), Vector2(852, 280), Vector2(813, 280), Vector2(754, 285),
+		Vector2(666, 296)], asphalt)
+	_kirovsk_brick_block(929, 224, 137, 80, 2, 5, Color("a96552"))
+	box(1044, 150, 21, 61, Color("ab6954"))
+	box(1048, 166, 5, 9, Color("815c50"))
+	box(917, 216, 155, 7, Color("426784"))
+	box(920, 223, 153, 3, Color("8faab5"))
+	_kirovsk_windows(939, 229, 5, 24, 17, 17)
+	_hipped_house(1097, 250, 76, Color("a39279"))
+	_ellipse(Vector2(856, 255), Vector2(134, 37), Color("b9bec0"))
+	_ellipse(Vector2(856, 251), Vector2(126, 30), Color("839486"))
+	polygon([Vector2(800, 252), Vector2(827, 246), Vector2(862, 248), Vector2(893, 242),
+		Vector2(913, 248), Vector2(898, 256), Vector2(850, 263), Vector2(824, 258)], Color("dbe5e7"))
+	for x: int in [751, 786, 899, 979]:
+		_bridge_lamp(x, 253)
+	_kirovsk_crossing(910, 273, 63)
+	_kirovsk_crossing(770, 236, 39)
+	_bus_stop_sign(1015, 256)
+	_kirovsk_utility_wire([Vector2(745, 144), Vector2(848, 153), Vector2(979, 140), Vector2(1084, 153)])
+	# The continuing sidewalk bends around the island, away from the through lanes.
+	line([Vector2(661, 282), Vector2(751, 275), Vector2(806, 279), Vector2(857, 285),
+		Vector2(918, 285), Vector2(973, 274), Vector2(1089, 272)], Color("a6b0b0"), 10)
+	line([Vector2(661, 277), Vector2(751, 270), Vector2(806, 274), Vector2(857, 280),
+		Vector2(918, 280), Vector2(973, 269), Vector2(1089, 267)], Color("dce2e3"), 2)
+
+
+func _kirovsk_volodarskogo() -> void:
+	box(1072, 259, 682, 36, Color("74797d"))
+	box(1083, 260, 654, 2, Color("b9b9af"))
+	for x: int in range(1096, 1696, 68):
+		box(x, 270, 32, 2, Color("b3b6ad"))
+	_kirovsk_house(1100, 253, 107, 44, Color("aea590"), Color("4b5755"), true)
+	_kirovsk_house(1209, 247, 102, 41, Color("b8a786"), Color("98564c"), false)
+	_kirovsk_house(1333, 250, 73, 31, Color("bab0a0"), Color("565c61"), false)
+	_kirovsk_house(1454, 251, 92, 55, Color("9d998a"), Color("63544b"), true)
+	_kirovsk_house(1549, 249, 109, 39, Color("8b9e81"), Color("4d6758"), false)
+	_corrugated_fence(1086, 1245, 255, Color("7e8b8d"))
+	_corrugated_fence(1265, 1365, 253, Color("57634e"))
+	_corrugated_fence(1417, 1579, 255, Color("6c7875"))
+	_corrugated_fence(1607, 1716, 257, Color("a7514f"))
+	_kirovsk_drive(1390, 39)
+	_kirovsk_drive(1600, 27)
+	_kirovsk_drive(1667, 30)
+	_kirovsk_birch(1308, 264, 99)
+	_kirovsk_birch(1674, 256, 115)
+	_fir(1271, 246, 83)
+	_snow_bank(1371, 256, 21)
+	_snow_bank(1624, 262, 38)
+	for x: int in [1090, 1261, 1420, 1594, 1727]:
+		_kirovsk_pole(x, 262, 103 + x % 17)
+	_kirovsk_utility_wire([Vector2(1090, 151), Vector2(1261, 162), Vector2(1420, 147),
+		Vector2(1594, 150), Vector2(1727, 146)])
+	# South bank of the street along the square, across from fences and driveways.
+	_metal_fence(1088, 1276, 292, Color("7c9390"))
+	box(1120, 254, 3, 28, Color("789092"))
+	box(1164, 254, 3, 28, Color("789092"))
+	polygon([Vector2(1113, 255), Vector2(1122, 248), Vector2(1158, 248), Vector2(1174, 255)],
+		Color("52738b"))
+	box(1123, 278, 40, 3, Color("6e8182"))
+	_kirovsk_crossing(1749, 272, 70)
+	_pedestrian_sign(1718, 269)
+	_pedestrian_sign(1786, 263)
+
+
+func _kirovsk_railway() -> void:
+	box(1750, 254, 617, 48, Color("717a7b"))
+	_kirovsk_brick_block(1850, 249, 113, 59, 1, 4, Color("977c6e"))
+	_hipped_house(1757, 251, 94, Color("b8b2a8"))
+	_hipped_house(1969, 255, 85, Color("b17969"))
+	_corrugated_fence(1900, 2018, 262, Color("855650"))
+	_kirovsk_birch(1985, 262, 117)
+	# Tax office at the lower junction, with its tall glazed bay and separate tower.
+	_kirovsk_brick_block(2081, 242, 155, 81, 2, 6, Color("b4ada0"))
+	polygon([Vector2(2069, 234), Vector2(2081, 152), Vector2(2114, 141),
+		Vector2(2125, 233)], Color("c2b9a7"))
+	polygon([Vector2(2075, 231), Vector2(2087, 157), Vector2(2108, 151),
+		Vector2(2119, 231)], Color("66787e"))
+	line([Vector2(2079, 232), Vector2(2096, 151)], Color("d2ccc0"), 3)
+	box(2052, 134, 7, 109, Color("a69d8d"))
+	box(2043, 132, 25, 4, Color("974d49"))
+	_kirovsk_crossing(2067, 270, 56)
+	_pedestrian_sign(2041, 265)
+	# From Granichnaya the route climbs from the service road to the viaduct footway.
+	polygon([Vector2(2213, 265), Vector2(2270, 219), Vector2(2395, 206), Vector2(2513, 219),
+		Vector2(2577, 270)], Color("87948b"))
+	line([Vector2(2256, 244), Vector2(2319, 214)], Color("d0c9b7"), 8)
+	line([Vector2(2256, 238), Vector2(2319, 208)], Color("a8aea7"), 2)
+	box(2310, 210, 241, 11, Color("8d9a9b"))
+	box(2310, 221, 241, 5, Color("555f63"))
+	for x: int in [2362, 2476]:
+		box(x, 225, 12, 42, Color("8b9597"))
+	for y: int in [254, 266]:
+		line([Vector2(2220, y), Vector2(2410, y - 6), Vector2(2570, y + 7)], Color("646a6a"), 3)
+	polygon([Vector2(2240, 281), Vector2(2322, 266), Vector2(2446, 266),
+		Vector2(2573, 281), Vector2(2573, 296), Vector2(2240, 295)], Color("79858b"))
+	line([Vector2(2240, 281), Vector2(2322, 266), Vector2(2446, 266), Vector2(2573, 281)],
+		Color("c2c8c7"), 2)
+	_metal_fence(2316, 2446, 279, Color("87989e"))
+	_bridge_lamp(2365, 271)
+	_bridge_lamp(2440, 271)
+
+
+func _kirovsk_profinterna() -> void:
+	box(2540, 258, 680, 45, Color("73797d"))
+	_kirovsk_brick_block(2574, 253, 181, 71, 3, 7, Color("a66d5b"))
+	box(2547, 248, 209, 15, Color("976554"))
+	for x: int in range(2550, 2756, 34):
+		box(x, 242, 5, 22, Color("aa7964"))
+	_kirovsk_brick_block(2795, 246, 163, 85, 3, 6, Color("a69985"))
+	_kirovsk_brick_block(2967, 246, 112, 93, 3, 4, Color("b9ada4"))
+	_kirovsk_birch(2826, 259, 89)
+	_kirovsk_birch(2952, 258, 96)
+	_kirovsk_birch(3050, 263, 110)
+	_kirovsk_drive(2780, 58)
+	_kirovsk_drive(3122, 40)
+	_kirovsk_crossing(3204, 276, 64)
+	_pedestrian_sign(3170, 274)
+	for x: int in [2666, 2760, 2920, 3102, 3236]:
+		_kirovsk_pole(x, 259, 115)
+	_kirovsk_utility_wire([Vector2(2666, 145), Vector2(2760, 151), Vector2(2920, 155),
+		Vector2(3102, 144), Vector2(3236, 155)])
+
+
+func _kirovsk_administration() -> void:
+	var x := 3277.0
+	var y := 136.0
+	var width := 264.0
+	var front := Color("969da0")
+	# Tall shallow pilasters, three window bands and full-width stone plinth.
+	polygon([Vector2(x + width, y), Vector2(x + width + 27, y + 14),
+		Vector2(x + width + 27, 241), Vector2(x + width, 252)], Color("767f82"))
+	box(x, y, width, 116, front)
+	box(x, y, width, 4, Color("c7cbca"))
+	box(x, y + 7, width, 14, Color("899194"))
+	box(x, 239, width, 13, Color("666e73"))
+	_snow_roof(x - 1, x + width + 1, y)
+	for i: int in 11:
+		var bay := x + 3 + 24 * i
+		box(bay, y + 10, 5, 94, Color("b1b7b7"))
+		box(bay + 5, y + 17, 2, 85, Color("757e83"))
+		_kirovsk_windows(bay + 8, y + 31, 1, 0, 14, 13)
+		_kirovsk_windows(bay + 8, y + 54, 1, 0, 14, 14)
+		if i < 4 or i > 6:
+			_kirovsk_windows(bay + 8, y + 79, 1, 0, 14, 14)
 	for i: int in 3:
-		var xx: float = x + 11 + i * 45
-		box(xx, 232, 35, 29, Color("414f62"))
-		box(xx + 2, 234, 31, 25, Color("cfb394"))
-		box(xx + 16, 233, 2, 28, Color("777379"))
-		box(xx + 1, 249, 32, 2, Color("9c8d7d"))
-	_glazed_door(x + 150, 234, 31, 37, "ВХОД")
+		var flag := x + 111 + i * 20
+		box(flag, y - 19, 1, 20, Color("c5cfce"))
+		box(flag + 1, y - 18, 12, 3, Color("e2e4e0"))
+		box(flag + 1, y - 15, 12, 3, Color("586f9a") if i == 1 else Color("a4675e"))
+		box(flag + 1, y - 12, 12, 2, Color("a14b4d"))
+	box(x + 91, 211, 89, 7, Color("b9c0be"))
+	box(x + 103, 218, 65, 24, Color("4c5d65"))
+	box(x + 128, 219, 5, 22, Color("c2c9c8"))
+	box(x + 97, 218, 3, 25, Color("d0d2c9"))
+	box(x + 172, 218, 3, 25, Color("d0d2c9"))
+	for i: int in 5:
+		box(x + 93 - i * 4, 243 + i * 2, 85 + i * 8, 2, Color("808c90").lightened(i * 0.035))
+	polygon([Vector2(x - 15, 257), Vector2(x + 272, 257), Vector2(x + 315, 295),
+		Vector2(x - 75, 295)], Color("a7afb0"))
+	line([Vector2(x - 8, 279), Vector2(x + 280, 279)], Color("c2cccd"), 2)
+	for center: int in [3288, 3526]:
+		_ellipse(Vector2(center, 276), Vector2(48, 12), Color("d1dad8"))
+		_ellipse(Vector2(center, 275), Vector2(44, 9), Color("84958d"))
+	_kirovsk_birch(3255, 277, 106)
+	_kirovsk_birch(3550, 264, 119)
+	_fir(3521, 263, 73)
+
+
+func _kirovsk_workshop() -> void:
+	var x: float = chapter.WORKSHOP_TURN
+	polygon([Vector2(x - 45, 300), Vector2(x - 17, 272), Vector2(x + 55, 254),
+		Vector2(x + 240, 253), Vector2(x + 299, 290), Vector2(x + 302, 346),
+		Vector2(x - 44, 346)], Color("777d80"))
+	_corrugated_fence(x + 6, x + 67, 264, Color("898e8b"))
+	var w := x + 70
+	box(w, 216, 142, 57, Color("aaa99e"))
+	polygon([Vector2(w - 5, 216), Vector2(w + 6, 206), Vector2(w + 141, 205),
+		Vector2(w + 158, 217)], Color("7b827f"))
+	_snow_roof(w + 1, w + 147, 208)
+	polygon([Vector2(w + 142, 217), Vector2(w + 158, 220), Vector2(w + 158, 266),
+		Vector2(w + 142, 273)], Color("848f8a"))
+	box(w + 8, 231, 127, 2, Color("d8d0ba"))
+	box(w + 5, 230, 35, 41, Color("718484"))
+	box(w + 44, 229, 49, 44, Color("4b5356"))
+	box(w + 93, 235, 15, 38, Color("69797b"))
+	for y: int in range(233, 271, 5):
+		box(w + 47, y, 44, 1, Color("687176"))
+	box(w + 110, 237, 24, 15, Color("3c5961"))
+	box(w + 8, 218, 128, 10, Color("ded4af"))
+	sign_text("ШИНОМОНТАЖ МАРАТА", Rect2(w + 9, 217, 126, 12), 8, Color("464741"))
+	for i: int in 3:
+		_ellipse(Vector2(w + 122, 269 - i * 4), Vector2(22, 8), Color("343c42"))
+		_ellipse(Vector2(w + 122, 267 - i * 4), Vector2(12, 3), Color("596165"))
+	_kirovsk_birch(x + 224, 258, 90)
+	# The stop is further west on Betkhovena by the line of low shops.
+	box(3850, 248, 230, 62, Color("777f83"))
+	box(3908, 215, 151, 47, Color("a99f99"))
+	box(3904, 211, 159, 8, Color("828983"))
+	_kirovsk_windows(3915, 226, 5, 28, 23, 22)
+	box(3906, 220, 155, 3, Color("8b5855"))
+	_bus_stop_sign(chapter.KIROVSK_STOP - 10, 281)
+
+
+func _kirovsk_footway(width: int) -> void:
+	var top: Array[Vector2] = []
+	for point: Vector2 in chapter.KIROVSK_PROFILE:
+		top.append(point)
+	var surface := top.duplicate()
+	surface.append(Vector2(width, 360))
+	surface.append(Vector2(0, 360))
+	polygon(surface, Color("bac6cf"))
+	line(top, Color("d6dfe0"), 3)
+	var curb: Array[Vector2] = []
+	for point: Vector2 in top:
+		curb.append(point + Vector2(0, 4))
+	line(curb, Color("96a5b1"), 5)
+	for x: int in range(4, width, 32):
+		var y: float = chapter.floor_y(x)
+		var drift := 9 + x % 31
+		box(x, y + 16 + x % 21, drift, 2, Color("ccdade"))
+		box(x + 11, y + 8 + x % 7, drift * 0.7, 1, Color("899daa"))
+	for x: int in [142, 197, 336, 435, 548, 1390, 1600, 1780, 2780, 3203, 3550]:
+		var y: float = chapter.floor_y(x)
+		box(x - 16, y - 4, 32, 4, Color("7e898c"))
+		box(x - 19, y + 1, 38, 1, Color("d5dbd9"))
+
+
+func _kirovsk_house(x: float, base_y: float, w: float, h: float, siding: Color,
+		roof: Color, gable_to_street: bool) -> void:
+	var eaves := base_y - h
+	var peak := eaves - 14 - w * 0.09
+	box(x, eaves, w, h, siding)
+	box(x, base_y - 5, w, 5, siding.darkened(0.32))
+	for row: int in range(4, int(h) - 5, 4):
+		box(x, eaves + row, w, 1, siding.darkened(0.12))
+	var ridge := x + w * (0.37 if gable_to_street else 0.22)
+	var ridge_right := ridge + (2.0 if gable_to_street else w * 0.55)
+	polygon([Vector2(x - 6, eaves), Vector2(ridge, peak), Vector2(ridge_right, peak),
+		Vector2(x + w + 7, eaves)], roof)
+	line([Vector2(x - 5, eaves - 1), Vector2(ridge, peak), Vector2(ridge_right, peak)],
+		Color("d5dddd"), 2)
+	_kirovsk_windows(x + w * 0.14, eaves + h * 0.33, 2 if w > 90 else 1, w * 0.32, 15, 15)
+	box(x + w - 22, eaves + 10, 13, h - 10, siding.darkened(0.4))
+
+
+func _kirovsk_drive(x: float, width: float) -> void:
+	polygon([Vector2(x - width, 296), Vector2(x - width * 0.46, 251),
+		Vector2(x + width * 0.46, 251), Vector2(x + width, 296)], Color("8a9090"))
+	line([Vector2(x - width, 294), Vector2(x - width * 0.46, 252)], Color("b2bbbb"), 2)
+	line([Vector2(x + width, 294), Vector2(x + width * 0.46, 252)], Color("bcc5c5"), 2)
+
+
+func _kirovsk_utility_wire(points: Array[Vector2]) -> void:
+	line(points, Color("5c6972"))
+	var lower: Array[Vector2] = []
+	for point: Vector2 in points:
+		lower.append(point + Vector2(0, 5))
+	line(lower, Color("74828b"))
+
+
+func _kirovsk_pole(x: float, y: float, height: float) -> void:
+	line([Vector2(x, y), Vector2(x - 3, y - height)], Color("737978"), 4)
+	line([Vector2(x + 1, y), Vector2(x - 2, y - height)], Color("a5a7a0"), 1)
+	box(x - 9, y - height + 3, 15, 2, Color("636a6c"))
+
+
+func _kirovsk_birch(x: float, y: float, h: float) -> void:
+	_bare_tree(x, y, h, Color("7a786d"))
+	line([Vector2(x, y), Vector2(x + 2, y - h * 0.50), Vector2(x - 4, y - h * 0.84)],
+		Color("c8c8ba"), 4)
+	for i: int in 5:
+		box(x - 2 + i % 3, y - i * h * 0.1 - 9, 4, 2, Color("777c79"))
+
+
+func _kirovsk_crossing(x: float, y: float, width: float) -> void:
+	for i: int in 7:
+		var stripe := x + (i - 3) * width / 7
+		polygon([Vector2(stripe - 3, y - 10), Vector2(stripe + 2, y - 10),
+			Vector2(stripe + 5, y + 12), Vector2(stripe - 1, y + 12)],
+			Color("d5cec0") if i % 2 == 0 else Color("beae79"))
+
+
+func _kirovsk_windows(x: float, y: float, count: int, spacing: float, w: float, h: float) -> void:
+	for i: int in count:
+		var xx := x + i * spacing
+		box(xx - 1, y - 1, w + 2, h + 2, Color("cbd4d3"))
+		box(xx, y, w, h, Color("5b7785").lightened(i % 3 * 0.07))
+		box(xx + 2, y + 1, w * 0.38, h - 2, Color("879da7"))
+		box(xx + w * 0.41, y, 1, h, Color("dce0dc"))
+		box(xx, y + h * 0.22, w, 1, Color("bbcccf"))
+
+
+func _kirovsk_brick_block(x: float, floor_line: float, w: float, h: float,
+		floors: int, bays: int, paint: Color) -> void:
+	var top := floor_line - h
+	box(x, top, w, h, paint)
+	polygon([Vector2(x + w, top), Vector2(x + w + 15, top + 9),
+		Vector2(x + w + 15, floor_line - 4), Vector2(x + w, floor_line)], paint.darkened(0.24))
+	for course: int in range(4, int(h), 5):
+		box(x, top + course, w, 1, paint.lightened(0.12))
+		for brick: int in range(course % 3 * 5, int(w) - 8, 18):
+			box(x + brick, top + course, 1, 4, paint.darkened(0.14))
+	for row: int in floors:
+		_kirovsk_windows(x + 7, top + 7 + row * (h - 4) / floors, bays,
+			(w - 9) / bays, minf(19, w / bays - 6), 16)
+	box(x - 3, top, w + 6, 3, paint.darkened(0.29))
+	_snow_roof(x - 3, x + w + 3, top)
+	box(x, floor_line - 5, w, 5, paint.darkened(0.25))
+
+
+func _corrugated_fence(left: int, right: int, y: float, paint: Color) -> void:
+	box(left, y - 22, right - left, 22, paint)
+	for x: int in range(left, right, 6):
+		box(x, y - 21, 1, 21, paint.darkened(0.18))
+	box(left, y - 23, right - left, 2, paint.lightened(0.27))
 
 
 func _hipped_house(x: float, y: float, w: float, col: Color) -> void:
@@ -950,125 +1227,77 @@ func _blue_fence(left: float, right: float, y: float) -> void:
 	line([Vector2(left, y - 27), Vector2(right, y - 27)], SNOW_SHADE, 2)
 
 
-func _van(x: float, y: float, paint: Color) -> void:
-	_ellipse(Vector2(x + 9, y), Vector2(108, 10), Color(0.24, 0.28, 0.35, 0.64))
-	box(x - 49, y - 45, 66, 37, paint)
-	box(x - 45, y - 41, 4, 29, paint.lightened(0.3))
-	_snow_roof(x - 49, x + 17, y - 48)
-	polygon([Vector2(x + 17, y - 30), Vector2(x + 34, y - 29), Vector2(x + 47, y - 19),
-		Vector2(x + 53, y - 17), Vector2(x + 53, y - 7), Vector2(x + 17, y - 7)], paint.darkened(0.12))
-	polygon([Vector2(x + 21, y - 28), Vector2(x + 34, y - 27), Vector2(x + 43, y - 19),
-		Vector2(x + 22, y - 19)], COLD_GLASS)
-	box(x - 50, y - 12, 102, 5, Color("555866"))
-	box(x + 47, y - 17, 5, 3, LAMP_GOLD)
-	box(x - 48, y - 17, 4, 8, ACCENT_RED)
-	for off: int in [-34, 33]:
-		draw_circle(Vector2(x + off, y - 5), 7, STREET_INK)
-		draw_circle(Vector2(x + off, y - 5), 3.5, Color("86848b"))
-
-
-func _scooter(rect: Rect2) -> void:
-	var p := rect.position
-	draw_circle(p + Vector2(4, 12), 4, STREET_INK)
-	draw_circle(p + Vector2(27, 12), 4, STREET_INK)
-	line([p + Vector2(4, 11), p + Vector2(25, 11), p + Vector2(22, 0)], Color("e1b96c"), 3)
-	box(p.x + 17, p.y, 10, 2, Color("8b7c88"))
-
-
-func _yard_crates(rect: Rect2) -> void:
-	box(rect.position.x, rect.position.y + 5, rect.size.x, rect.size.y - 5, Color("695c65"))
-	for i: int in 2:
-		line([rect.position + Vector2(2, 7 + i * 6), Vector2(rect.end.x - 2, rect.position.y + 7 + i * 6)], Color("9b8680"))
-	_snow_roof(rect.position.x, rect.end.x, rect.position.y)
-
-
-func _triplex_garages(left: int, right: int) -> void:
-	var colors: Array[Color] = [Color("a17b73"), Color("727e8b"), Color("7f8981"), Color("9a807b")]
-	for x: int in range(left, right, 67):
-		var y: float = 215 + x % 5
-		box(x, y, 66, 58, colors[x % 4].darkened(0.2))
-		_snow_roof(x - 1, x + 66, y - 4)
-		box(x + 6, y + 8, 50, 49, colors[x % 4])
-		box(x + 31, y + 8, 1, 49, STREET_INK)
-		for i: int in 6:
-			box(x + 8 + i * 8, y + 11, 1, 41, colors[x % 4].darkened(0.13))
-		box(x + 27, y + 35, 9, 3, Color("4a4853"))
-		_snow_bank(x + 56, 279, 15)
-
-
-func _tire_shop(x: float) -> void:
-	box(x, 189, 174, 86, Color("8e8e95"))
-	_snow_roof(x - 4, x + 178, 186)
-	box(x + 7, 197, 160, 19, Color("3d485d"))
-	sign_text("КРУГ · ШИНОМОНТАЖ", Rect2(x + 7, 198, 160, 17), 10, LIGHT)
-	box(x + 50, 222, 67, 52, Color("3e3f4b"))
-	box(x + 55, 225, 58, 45, Color("c8a88a"))
-	_van(x + 81, 274, Color("6e7c90"))
-	box(x + 134, 227, 29, 47, Color("6b6c7a"))
-	box(x + 136, 229, 25, 23, COLD_GLASS)
-	for i: int in 3:
-		var at := Vector2(x + 22 + i * 8, 268 - i * 7)
-		draw_circle(at, 8, STREET_INK)
-		draw_circle(at, 4, Color("50565f"))
-	_avenue_lamp(x + 154, 274, 62)
-
-
-func _yard_passage(passage: Vector2) -> void:
-	var mid := (passage.x + passage.y) * 0.5
-	# Side doorway and the tracks into it stay visible even with hints hidden.
-	polygon([Vector2(mid - 18, 267), Vector2(mid + 11, 267),
-		Vector2(passage.y + 6, 299), Vector2(passage.x - 9, 299)], Color("98a1ac"))
-	for offset: int in [-7, 6]:
-		line([Vector2(mid + offset, 269), Vector2(mid + offset * 3, 295)], Color("626d7c"), 2)
-	box(mid - 16, 245, 33, 22, Color("455166"))
-	box(mid - 17, 242, 36, 4, Color("b8c6d3"))
-	box(mid + 12, 247, 3, 7, Color("ffdc99"))
-
-
 func _yard_people() -> void:
-	if chapter.yard_entered:
-		for i: int in chapter.patrol_x.size():
-			var x: float = chapter.patrol_x[i]
-			var running: bool = chapter.patrol_chase[i] > 0
-			var coat := Color("383448") if running else Color("4f4451")
-			_coat_walker(x, 291, coat, chapter.yard_time * (11.0 if running else 3.0))
-			if chapter.patrol_alert[i] > 0 or running:
-				box(x - 2, 246, 4, 8, Color("ffc278"))
-				box(x - 2, 256, 4, 3, Color("ffc278"))
-		for i: int in chapter.DOG_RUNS.size():
-			var age: float = chapter.dog_age(i)
-			for member: int in 3:
-				var rush := age - member * 0.14
-				if rush < 2.37:
-					_yard_dog(Vector2(chapter.dog_position(i, member) + (16 - member * 8 if rush < 1.05 else 0),
-						281 + member * 5), age, rush >= 1.05, member)
-	var curb_y: float = 268 if chapter.yard_entered else 284
-	for i: int in 4:
-		_coat_walker(345 + i * 15, curb_y - i % 2 * 3,
-			Color("57576d").lerp(Color("8c5967"), i / 4.0), i * 0.7)
-	_coat_walker(chapter.MARAT, 289, Color("7c8173"), 0.0)
-	if chapter.yard_entered and chapter.photo == chapter.Photo.HELD:
-		_coat_walker(chapter.THEFT + 17, 288, Color("aa6c6f"), 0.0)
-	elif chapter.photo == chapter.Photo.STOLEN:
+	var view_x: float = chapter.camera.get_screen_center_position().x
+	var radius: float = get_viewport_rect().size.x * 0.5 + 100.0
+	for i: int in chapter.patrol_x.size():
+		var x: float = chapter.patrol_x[i]
+		if absf(x - view_x) > radius:
+			continue
+		_kirovsk_patroller(i, x)
+	for i: int in chapter.DOG_RUNS.size():
+		var age: float = chapter.dog_elapsed[i]
+		if age < 0 or absf(chapter.DOG_RUNS[i].x - view_x) > radius + 180:
+			continue
+		for member: int in chapter.DOG_MEMBERS:
+			var rush: float = age - chapter.DOG_WARNING - member * chapter.DOG_STAGGER
+			if rush < chapter.DOG_ATTACK + 1.25:
+				var x: float = chapter.dog_position(i, member)
+				_yard_dog(Vector2(x if rush >= 0 else x + (member - 1) * 12, 284 + member * 4),
+					age, rush >= 0, rush >= chapter.DOG_ATTACK, member)
+	if absf(chapter.MARAT - view_x) < radius:
+		_coat_walker(chapter.MARAT, chapter.floor_y(chapter.MARAT) - 5, Color("788572"), 0.0)
+	if chapter.photo == chapter.Photo.HELD and absf(chapter.THEFT - view_x) < radius:
+		_coat_walker(chapter.THEFT + 17, 290, Color("aa6c6f"), 0.0)
+	elif chapter.photo == chapter.Photo.STOLEN and absf(chapter.runner_x - view_x) < radius:
 		var x: float = chapter.runner_x
-		_coat_walker(x, 291 - absf(sin(chapter.clock * 9)) * 3, Color("aa6c6f"), chapter.clock * 3.3)
-		_photo_prop(Vector2(x + 10, 267), 0.11)
-	elif chapter.photo == chapter.Photo.DROPPED:
-		_photo_prop(Vector2(chapter.DROP, 286), 0.63)
-		_ellipse(Vector2(chapter.DROP + 1, 292), Vector2(26, 4), Color(0.82, 0.77, 0.61, 0.39))
+		var y: float = chapter.floor_y(x)
+		_coat_walker(x, y - 5 - absf(sin(chapter.clock * 9)) * 3, Color("aa6c6f"), chapter.clock * 3.3)
+		_photo_prop(Vector2(x + 10, y - 29), 0.11)
+	elif chapter.photo == chapter.Photo.DROPPED and absf(chapter.DROP - view_x) < radius:
+		var y: float = chapter.floor_y(chapter.DROP)
+		_ellipse(Vector2(chapter.DROP, y - 4), Vector2(26, 5), Color(0.82, 0.77, 0.61, 0.39))
+		_photo_prop(Vector2(chapter.DROP, y - 10), 0.63)
 
 
-func _yard_dog(at: Vector2, age: float, rushing: bool, member: int) -> void:
-	var stride := sin(age * 27 + member) * (5.0 if rushing else 1.0)
-	var fur: Color = [Color("544239"), Color("9c775d"), Color("6a625b")][member]
-	_ellipse(at + Vector2(0, 3), Vector2(16, 3), Color(0.18, 0.2, 0.28, 0.4))
-	for x: int in [-6, 8]:
-		line([at + Vector2(x, -8), at + Vector2(x + stride * signf(x), 2)], fur.darkened(0.21), 3)
-	_ellipse(at + Vector2(2, -8 + stride * 0.24), Vector2(12, 5), fur)
-	_ellipse(at + Vector2(-9, -12), Vector2(6, 5), fur)
-	polygon([at + Vector2(-11, -14), at + Vector2(-9, -21), at + Vector2(-6, -15)], fur.darkened(0.25))
-	box(at.x - 16, at.y - 12, 5, 3, Color("373138"))
-	line([at + Vector2(11, -10), at + Vector2(19, -14 + stride)], fur, 3)
+func _kirovsk_patroller(i: int, x: float) -> void:
+	var facing: float = chapter.patrol_facing[i]
+	var running: bool = chapter.patrol_chase[i] > 0
+	var alert: bool = chapter.patrol_alert[i] > 0
+	var coat := Color("523940") if i == 0 else Color("48564b")
+	var stride := sin(chapter.yard_time * (24 if running else 11)) * (7 if running else 4)
+	if alert:
+		stride = 0
+	_ellipse(Vector2(x, 292), Vector2(23, 5), Color("5f6878"))
+	draw_set_transform(Vector2(x, 292), 0.0, Vector2(facing, 1.0))
+	for side: int in [-1, 1]:
+		line([Vector2(side * 2, -14), Vector2(side * (4 + stride), -1)], STREET_INK, 4)
+		box(side * (4 + stride) - 1, -2, 6, 2, STREET_INK)
+	polygon([Vector2(-8, -10), Vector2(-6, -23), Vector2(-2, -31), Vector2(8, -31),
+		Vector2(9, -18), Vector2(8, -13)], coat)
+	polygon([Vector2(-5, -29), Vector2(-6, -37), Vector2(1, -40), Vector2(10, -36),
+		Vector2(8, -29)], coat.darkened(0.25))
+	box(3, -35, 5, 5, Color("a58c82"))
+	box(4, -35, 5, 1, STREET_INK)
+	line([Vector2(-1, -27), Vector2(4 + stride * 0.6, -18)], coat.lightened(0.23), 4)
+	draw_set_transform(Vector2.ZERO)
+	if alert or running:
+		var cue := Color("ffc470") if alert else Color("d66e62")
+		box(x - 1, 242, 3, 7, cue)
+		box(x - 1, 251, 3, 3, cue)
+
+
+func _yard_dog(at: Vector2, age: float, running: bool, returning: bool, member: int) -> void:
+	var cell := Vector2(48, 32)
+	var frame := posmod(int(age * (29 if running else 12)), 8)
+	var row := member + (3 if running else 0)
+	if returning:
+		draw_set_transform(at, 0.0, Vector2(-1.0, 1.0))
+		at = Vector2.ZERO
+	draw_texture_rect_region(DOG_SPRITES, Rect2(at - Vector2(24, 24), cell),
+		Rect2(Vector2(frame, row) * cell, cell))
+	if returning:
+		draw_set_transform(Vector2.ZERO)
 
 
 func _photo_prop(at: Vector2, lean: float) -> void:
@@ -1082,27 +1311,50 @@ func _photo_prop(at: Vector2, lean: float) -> void:
 
 func _arena_approach(width: int) -> void:
 	_open_sky(width)
-	for x: int in [282, 417, 1185, 1248]:
-		_panel_block(x, 207 + x % 23, 58, 48 - x % 16, 5, 4, Color("838899"))
+	for x: int in [43, 176, 284, 1290]:
+		_panel_block(x, 231 - x % 7, 46, 34, 3, 5, Color("787f8c"))
 	_arena_plaza(width)
+	# The road runs along the south edge. The walk crosses the planted forecourt.
+	polygon([Vector2(0, 288), Vector2(254, 279), Vector2(483, 267),
+		Vector2(545, 272), Vector2(249, 314), Vector2(0, 332)], Color("52565e"))
+	line([Vector2(0, 290), Vector2(252, 280), Vector2(485, 268)], Color("bfc2c2"), 3)
+	for x: int in range(22, 441, 65):
+		line([Vector2(x, 307 - x * 0.064), Vector2(x + 32, 305 - x * 0.064)],
+			Color("dadbd5"), 2)
+	polygon([Vector2(384, 299), Vector2(512, 267), Vector2(674, 269),
+		Vector2(636, 287), Vector2(535, 308)], Color("7e8980"))
+	line([Vector2(384, 299), Vector2(535, 308), Vector2(636, 287)], Color("b5b9aa"), 2)
+	for x: int in [463, 546, 622, 1194]:
+		_bare_tree(x, 281 - x % 6, 31 + x % 19, Color("637068"))
+		_snow_bank(x + 8, 282, 10)
 	_arena_front(chapter.ARENA_FRONT)
-	for x: int in [143, 412, 705, 1235]:
-		_avenue_lamp(x, 287, 86)
-	# Open sightline across the carriageway and parking apron on Лукашевича.
-	polygon([Vector2(0, 280), Vector2(497, 272), Vector2(602, 287),
-		Vector2(0, 346)], Color("555e6d"))
-	line([Vector2(0, 311), Vector2(534, 280), Vector2(683, 289)], Color("9097a0"), 2)
-	for x: int in range(24, 496, 56):
-		line([Vector2(x, 313 - x * 0.055), Vector2(x + 30, 311 - x * 0.055)],
-			Color("e0dfd6"), 2)
-	for x: int in [420, 470, 553, 594]:
-		box(x, 271, 29, 5, Color("876764"))
-		_snow_bank(x + 4, 271, 10)
-	box(542, 228, 50, 41, Color("444d5b"))
-	box(546, 233, 42, 24, Color("67788c"))
-	line([Vector2(540, 228), Vector2(595, 228)], CEMENT, 3)
-	_wayfinding("УЛИЦА ЛУКАШЕВИЧА", 115, 235)
-
+	# Low glazed checkpoint beside the arena and the diagonal zebra from the approach.
+	polygon([Vector2(652, 217), Vector2(714, 198), Vector2(771, 211),
+		Vector2(771, 220), Vector2(652, 228)], Color("373e45"))
+	box(659, 224, 101, 51, Color("444b53"))
+	box(670, 237, 74, 35, Color("842f37"))
+	_kirovsk_windows(674, 240, 4, 17, 14, 30)
+	sign_text("ТКП", Rect2(661, 223, 54, 13), 8, LIGHT)
+	for i: int in 9:
+		var x: float = 454 + i * 10.0
+		polygon([Vector2(x, 306), Vector2(x+5, 306), Vector2(x+42, 279),
+			Vector2(x+36, 279)], Color("d6c38e") if i % 2 else Color("d5d7d2"))
+	# Path from the pavement into the glass entrance recess.
+	var door: float = chapter.ARENA_DOOR
+	polygon([Vector2(door - 62, 288), Vector2(door + 35, 288),
+		Vector2(door + 102, 345), Vector2(door - 165, 345)], Color("8a8285"))
+	for y: int in [295, 304, 316, 330, 344]:
+		var spread: float = (y - 288) * 1.1
+		line([Vector2(door - 57 - spread, y), Vector2(door + 33 + spread, y)],
+			Color("aea5a2"), 1)
+	for x: int in [556, 655, 731, 1184, 1257]:
+		_avenue_lamp(x, 281, 78)
+	for x: int in [842, 882, 1160, 1200]:
+		box(x, 289, 3, 11, Color("373d49"))
+		box(x, 290, 3, 2, LIGHT)
+	box(327, 237, 65, 29, Color("3e4957"))
+	box(331, 242, 56, 18, Color("657888"))
+	line([Vector2(324, 236), Vector2(394, 236)], CEMENT, 3)
 
 func _arena_plaza(width: int) -> void:
 	band(265, 296, Color("4e4656"))
@@ -1138,11 +1390,13 @@ func _arena_front(center: float) -> void:
 	shell.append_array([Vector2(250, 275), Vector2(-253, 275)])
 	polygon(shell, Color("41424d"))
 	_arena_front_glass()
-	var visor: Array[Vector2] = crown.slice(1, 12)
-	visor.append_array([Vector2(220, 173), Vector2(186, 151), Vector2(145, 143), Vector2(87, 140),
-		Vector2(11, 143), Vector2(-68, 149), Vector2(-129, 154), Vector2(-178, 168),
-		Vector2(-213, 190), Vector2(-240, 221)])
-	polygon(visor, Color("b9b6b7"))
+	var visor: Array[Vector2] = [Vector2(-244, 185), Vector2(-219, 136), Vector2(-170, 114),
+		Vector2(-94, 104), Vector2(-15, 100), Vector2(65, 96), Vector2(131, 96),
+		Vector2(177, 108), Vector2(211, 136), Vector2(224, 155), Vector2(186, 144),
+		Vector2(145, 148), Vector2(87, 155),
+		Vector2(11, 165), Vector2(-68, 180), Vector2(-129, 196), Vector2(-178, 211),
+		Vector2(-213, 228), Vector2(-240, 250)]
+	polygon(visor, Color("adb0b6"))
 	line(crown.slice(2, 11), Color("e1d9d1"), 2.8)
 	for x: int in range(-185, 202, 16):
 		var t := absf(x / 235.0)
@@ -1150,7 +1404,7 @@ func _arena_front(center: float) -> void:
 		var bottom := 144.0 + 32.0 * pow(t, 3.0)
 		line([Vector2(x, top), Vector2(x + 8, bottom)], Color("96939e"), 0.65)
 	polygon([Vector2(-250, 265), Vector2(-241, 191), Vector2(-203, 160), Vector2(-166, 151),
-		Vector2(-207, 199), Vector2(-229, 270)], Color("83828e"))
+		Vector2(-207, 199), Vector2(-229, 270)], Color("8d818c"))
 	polygon([Vector2(146, 143), Vector2(210, 140), Vector2(237, 183), Vector2(255, 263),
 		Vector2(222, 268), Vector2(190, 210)], Color("93929a"))
 	line([Vector2(-232, 222), Vector2(-195, 177), Vector2(-144, 156), Vector2(4, 144),
@@ -1226,14 +1480,17 @@ func _arena_media_screen(center: float) -> void:
 
 
 func _arena_screen_marks() -> void:
-	polygon([Vector2(-126, 171), Vector2(-110, 168), Vector2(-103, 171), Vector2(-112, 172),
-		Vector2(-118, 181), Vector2(-119, 174), Vector2(-125, 178)], Color("fce8de"))
-	var badge := Vector2(-90, 173)
-	draw_circle(badge, 8.0, Color("eddbdd"), true, -1, true)
-	draw_circle(badge, 6.0, Color("50436c"), true, -1, true)
-	for i: int in 6:
-		var spoke := Vector2.from_angle(i * TAU / 6.0)
-		line([badge, badge + spoke * 4.5], Color("ebdce5"))
+	polygon([Vector2(-136, 162), Vector2(-122, 169), Vector2(-115, 159),
+		Vector2(-109, 169), Vector2(-95, 162), Vector2(-106, 174), Vector2(-115, 181),
+		Vector2(-125, 175)], Color("fce8de"))
+	line([Vector2(-124, 171), Vector2(-116, 175), Vector2(-105, 170)], Color("812c3c"), 1.7)
+	var badge := Vector2(-115, 195)
+	draw_circle(badge, 10.0, Color("f0efe8"))
+	draw_circle(badge, 8.0, Color("186444"))
+	polygon([badge + Vector2(-7, -3), badge + Vector2(-3, -5), badge + Vector2(3, -4),
+		badge + Vector2(7, 0), badge + Vector2(3, 4), badge + Vector2(1, 1),
+		badge + Vector2(-4, 3), badge + Vector2(-6, 1)], Color("f9f4e4"))
+	box(badge.x + 3, badge.y - 1, 2, 1, Color("276b4f"))
 
 
 func _arena_ground_doors(center: float) -> void:
@@ -1291,3 +1548,9 @@ func _arena_foyer(width: int) -> void:
 	_polished_floor(width)
 	_glazed_door(284, 171, 76, 103, "G-DRIVE АРЕНА")
 	_glow_at(322, 226, 88)
+	for x: int in [91, 216, 385, 503]:
+		box(x, 126, 21, 157, Color("8c8e90"))
+		box(x + 2, 126, 5, 157, Color("b0a6a0"))
+	for x: int in [87, 146, 205, 413, 472, 531]:
+		box(x, 142, 44, 4, Color("e8d9bb"))
+	box(493, 255, 114, 14, Color("6b2535"))

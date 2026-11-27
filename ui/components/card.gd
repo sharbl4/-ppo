@@ -51,6 +51,12 @@ func _draw() -> void:
 		draw_style_box(get_theme_stylebox(&"focus", &"Button"), Rect2(Vector2.ZERO, size))
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_SCROLL_BEGIN and _held:
+		_held = false
+		_animate_scale(false)
+
+
 func _gui_input(event: InputEvent) -> void:
 	if not interactive:
 		return

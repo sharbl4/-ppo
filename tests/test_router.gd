@@ -54,11 +54,47 @@ func run() -> void:
 	await test_interrupt_curtain()
 	await test_reduced_motion()
 	await test_instant()
+	await test_route_resources()
 
 	settings.reduce_motion = false
 	print("Итого провалов: ", failed)
 	user_dir.cleanup()
 	quit(1 if failed > 0 else 0)
+
+
+func test_route_resources() -> void:
+	var arena := "res://assets/sprites/performance/chapter_05-07.png"
+	var metro := "res://assets/sprites/performance/chapter_06-05.png"
+	var events: Array[String] = []
+	router.route_resource_event.connect(func(phase: String, path: String, _time: int, _ready: bool) -> void:
+		events.append(phase + path))
+	var owner := Node.new()
+	root.add_child(owner)
+	router.prepare_stage(owner, arena)
+	router.prepare_stage(owner, arena)
+	check(events.count("request" + arena) == 1, "повтор запроса ресурса не создаёт вторую загрузку")
+	owner.free()
+	owner = Node.new()
+	root.add_child(owner)
+	router.prepare_stage(owner, metro)
+	for i: int in 500:
+		if "ready" + metro in events:
+			break
+		OS.delay_msec(1)
+		await process_frame
+	var texture: Texture2D = router.take_stage(owner, metro)
+	check(texture != null, "роутер выдаёт готовый ресурс актуального этапа")
+	check(router.take_stage(owner, arena) == null, "ресурс вышедшей сцены не достаётся новой")
+	check(router.take_stage(owner, metro) == null, "роутер отдаёт ссылку один раз")
+	var next: String = "res://levels/story/chapter_02.tscn"
+	router.prepare_stage(owner, next, "PackedScene")
+	for i: int in 500:
+		if "ready" + next in events:
+			break
+		OS.delay_msec(1)
+		await process_frame
+	check(router.take_stage(owner, next) is PackedScene, "роутер подготавливает следующую главу как PackedScene")
+	owner.free()
 
 
 func check(ok: bool, text: String) -> void:

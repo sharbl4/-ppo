@@ -311,6 +311,12 @@ func _on_settings_changed() -> void:
 	_level_time.visible = Settings.show_timer and _timer_allowed
 
 
+func set_chase_countdown(active: bool) -> void:
+	_margin.visible = not active
+	_debug_speed.self_modulate.a = 0.0 if active else 1.0
+	_fps_counter.self_modulate.a = _debug_speed.self_modulate.a
+
+
 func set_timer_allowed(allowed: bool) -> void:
 	_timer_allowed = allowed
 	_on_settings_changed()

@@ -78,6 +78,9 @@ var _ambient: AudioStreamPlayer
 var _sounds: Dictionary = {}
 
 
+var _hud_state: Array = []
+
+
 func _ready() -> void:
 	ground.clear()
 	ground.set_cell(Vector2i(0, 19), 0, Vector2i(1, 1))
@@ -215,6 +218,10 @@ func _button(caption: String, key: Key, callback: Callable) -> GameButton:
 
 func _set_place(next: Place, spawn: float) -> void:
 	place = next
+	if place == Place.PORCH:
+		UiRouter.prepare_stage(self, Levels.CHAPTER_FOUR, "PackedScene")
+	else:
+		UiRouter.clear_stage()
 	clock = 0.0
 	var width: int = WIDTHS[place]
 	_build_geometry(width)
@@ -222,6 +229,11 @@ func _set_place(next: Place, spawn: float) -> void:
 	player.fall_limit_y = 367
 	player.footstep_pitch = 0.76 if _has_stairs() else (0.90 if place == Place.PORCH else 1.0)
 	_move(Vector2(spawn, floor_at(spawn) - FEET))
+	Sfx.music.zone(self, &"")
+	if place == Place.FLOOR4:
+		Sfx.music.speaker(&"university", player, Vector2(725, 247), 300.0)
+	else:
+		Sfx.music.remove_speaker(&"university", true)
 	GameState.set_checkpoint(player.global_position)
 	var ambience: StringName = &"fan" if place == Place.LAB else (&"porch" if place == Place.PORCH else &"hum")
 	_ambient.stream = _clip(ambience)
@@ -321,6 +333,11 @@ func _travel(next: Place, spawn: float, turn: float = 0.0) -> void:
 	_switching = false
 
 
+func _process(_delta: float) -> void:
+	if not UiRouter.is_busy() and place in [Place.EXAM_ROOM, Place.LAB, Place.LOBBY]:
+		_foreground.queue_redraw()
+
+
 func _physics_process(delta: float) -> void:
 	if _busy or _switching or UiRouter.is_busy():
 		return
@@ -343,9 +360,7 @@ func _physics_process(delta: float) -> void:
 		_finish()
 	if place == Place.FLOOR4 and not _queue_seen and _near(EXAM_DOOR - 42, 78) and not _voice.playing:
 		_sound(&"murmur")
-	if place in [Place.EXAM_ROOM, Place.LAB, Place.LOBBY]:
-		_foreground.queue_redraw()
-	_refresh_hud()
+	_sync_hud()
 
 
 func gate_state(index: int) -> int:
@@ -421,7 +436,20 @@ func _action() -> String:
 	return ""
 
 
+func _sync_hud() -> void:
+	var action := _action()
+	var gate := gate_state(gates_cleared) if place == Place.LOBBY and gates_cleared < GATES.size() else -1
+	var state := [place, action, exam_passed, exam.phase, exam.has_piece, manual_check,
+		gates_cleared, side_open, gate, complete]
+	if state != _hud_state:
+		_refresh_hud()
+
+
 func _refresh_hud() -> void:
+	var action := _action()
+	var gate := gate_state(gates_cleared) if place == Place.LOBBY and gates_cleared < GATES.size() else -1
+	_hud_state = [place, action, exam_passed, exam.phase, exam.has_piece, manual_check,
+		gates_cleared, side_open, gate, complete]
 	match place:
 		Place.FLOOR4:
 			goal = "Выйти из Политеха" if exam_passed else "Найти аудиторию пересдачи"
@@ -448,18 +476,18 @@ func _refresh_hud() -> void:
 	if place != Place.EXAM_ROOM:
 		_hud.set_boss_meter("", 0, 3)
 	_goal_line.text = goal
-	var action: String = _action()
 	if _act.text != action:
 		_act.text = action
 	_act.visible = not action.is_empty()
 
 
 func interact() -> void:
-	if _busy or _switching or UiRouter.is_busy() or _action().is_empty():
+	var action := _action()
+	if _busy or _switching or UiRouter.is_busy() or action.is_empty():
 		return
 	match place:
 		Place.FLOOR4:
-			if _near(EXAM_DOOR):
+			if action == "В аудиторию":
 				GameState.set_checkpoint(Vector2(EXAM_DOOR - 31, FLOOR - FEET))
 				if not _queue_seen:
 					_queue_seen = true
@@ -473,7 +501,7 @@ func interact() -> void:
 				await _travel(Place.EXAM_ROOM, 94, 1.0)
 				await _say([[CAST.TEACHER, "Зачётку сюда. Начнём с производной."],
 					["Гена", "Кажется, линия на доске только что шевельнулась."]])
-			elif _near(LAB_DOOR):
+			elif action == "Г‑415Г":
 				_sound(&"doors")
 				_travel(Place.LAB, 115, 1.0)
 			elif exam_passed:
@@ -581,6 +609,8 @@ func _freeze(active: bool) -> void:
 	player.set_physics_process(not active)
 	$TouchControls.visible = not active
 	_buttons.visible = not active
+	if not active:
+		_sync_hud()
 
 
 func _say(lines: Array, final_caption: String = "Готово", dismiss_caption: String = "") -> bool:

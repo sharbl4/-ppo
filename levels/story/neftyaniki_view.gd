@@ -26,8 +26,14 @@ const GATE_COLORS: Array[Color] = [Color("e78e83"), Color("f3c784"), Color("9eda
 const MIRA_ASPHALT := Color("596a74")
 const MIRA_JOIN_ASPHALT := Color("55646e")
 const GATE_SIGN: String = "ОМСКИЙ НЕФТЕПЕРЕРАБАТЫЮЩИЙ ЗАВОД"
+const BUS_CROWD_PATH := "res://assets/sprites/performance/bus-crowd.png"
 
+enum StreetLayer { BASE, AMBIENCE, SNOWBALL }
+var street_layer := StreetLayer.BASE
+var visual_time := 0.0
 var _background_only: bool = false
+var baking_bus_crowd := false
+static var _bus_crowd: Texture2D
 var _background_viewport: SubViewport
 var _background_painter: Node2D
 var _background_bounds: Rect2i
@@ -37,13 +43,23 @@ var _background_scale: int = 1
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	if not _background_only:
-		get_viewport().size_changed.connect(refresh_background)
+	if not _background_only and bus73_bake.is_empty():
+		if _is_live_overlay():
+			Settings.graphics_changed.connect(queue_redraw)
+		else:
+			get_viewport().size_changed.connect(refresh_background)
+			Settings.graphics_changed.connect(refresh_background.bind(true))
 
 
-func refresh_background() -> void:
+func _is_live_overlay() -> bool:
+	return street_layer != StreetLayer.BASE
+
+
+func refresh_background(force: bool = false) -> void:
 	var stage: int = chapter.place
-	if not _uses_static_background(stage) or DisplayServer.get_name() == "headless":
+	var cabin_ready: bool = chapter.scene_file_path == "res://levels/story/chapter_02.tscn" \
+		and stage == chapter.Place.BUS and _bus73_asset("shell") != null
+	if cabin_ready or _prepared_background() != null or not _uses_static_background(stage) or DisplayServer.get_name() == "headless":
 		if _background_viewport != null:
 			_background_viewport.queue_free()
 			_background_viewport = null
@@ -58,7 +74,9 @@ func refresh_background() -> void:
 	var bounds := Rect2i(origin, far_edge - origin)
 	# Keep sign text sharp at the default 2x window scale without allocating ultra-wide render targets at 2x.
 	var raster_scale: int = 2 if maxi(bounds.size.x, bounds.size.y) <= 2048 else 1
-	if _background_stage == stage and _background_bounds == bounds and _background_scale == raster_scale:
+	if AuroraPerformance.world_profile == "720":
+		raster_scale = 1
+	if not force and _background_stage == stage and _background_bounds == bounds and _background_scale == raster_scale:
 		queue_redraw()
 		return
 	_background_stage = stage
@@ -84,58 +102,108 @@ func refresh_background() -> void:
 
 
 func _uses_static_background(stage: int) -> bool:
-	return (stage == chapter.Place.BUS or stage == chapter.Place.TERMINAL or stage == chapter.Place.CAMPUS
-		or stage == chapter.Place.COURT or _is_omgtu_interior(stage))
+	return (_still_streets() or stage in [chapter.Place.BUS, chapter.Place.TERMINAL,
+		chapter.Place.CAMPUS, chapter.Place.COURT] or _is_omgtu_interior(stage))
+
+
+func _still_streets() -> bool:
+	return not Settings.background_animations and Settings.decorative_effects == 0
+
+
+func needs_live_redraw() -> bool:
+	var stage: int = chapter.place
+	if _is_omgtu_interior(stage):
+		return false
+	return (not _still_streets() or stage in [chapter.Place.REFINERY, chapter.Place.BUS,
+		chapter.Place.COURT, chapter.Place.MIRA] or not chapter.shot.is_empty())
 
 
 func _is_omgtu_interior(stage: int) -> bool:
 	return stage == chapter.Place.LOBBY or stage >= chapter.Place.FLOOR2
 
 
+func has_cached_background(stage: int) -> bool:
+	return _background_viewport != null and _background_stage == stage
+
+
+func _draw_cached_background(stage: int) -> bool:
+	if not has_cached_background(stage):
+		return false
+	draw_texture_rect(_background_viewport.get_texture(), Rect2(_background_bounds), false)
+	return true
+
+
 func _draw() -> void:
+	if bus73_bake == "shell":
+		_paz_shell()
+		return
+	if baking_bus_crowd:
+		draw_set_transform(Vector2(0, -224))
+		_seated_passengers(0, 1.6, 0)
+		draw_set_transform(Vector2(0, -144))
+		_standing_passengers(0, 1.6, 0)
+		draw_set_transform(Vector2.ZERO)
+		return
 	var stage: int = chapter.place
 	var width: int = chapter.WIDTHS[stage]
 	var indoors: bool = _is_omgtu_interior(stage)
+	if street_layer == StreetLayer.AMBIENCE:
+		if Settings.background_animations and Settings.decorative_effects > 0 and stage != chapter.Place.BUS and not indoors:
+			var time: float = ambient_time(visual_time)
+			_sky_flock(width, time, stage, chapter.camera.get_screen_center_position().x)
+			_snow_haze(width, time)
+		return
+	if street_layer == StreetLayer.SNOWBALL:
+		if not chapter.shot.is_empty():
+			var snowball: Vector2 = chapter.snowball_position()
+			draw_circle(snowball, 5, SHADE)
+			draw_circle(snowball - Vector2(0, 1), 4, PALE)
+		return
 	if _background_only:
 		_draw_static_background(stage, width)
 		return
 	var sky_time: float = ambient_time(chapter.clock)
-	if _uses_static_background(stage):
-		if _background_viewport != null and _background_stage == stage:
-			draw_texture_rect(_background_viewport.get_texture(), Rect2(_background_bounds), false)
-		else:
+	var cabin := _bus73_asset("shell") if stage == chapter.Place.BUS and not baking_background else null
+	if cabin != null:
+		_draw_background_texture(cabin, -30)
+	var prepared := cabin != null or _draw_prepared_background()
+	if prepared or _uses_static_background(stage):
+		if not prepared and not _draw_cached_background(stage):
 			_draw_static_background(stage, width)
-		if not indoors and stage != chapter.Place.BUS:
+		if Settings.background_animations and not indoors and stage != chapter.Place.BUS:
 			_winter_clouds(width, sky_time, 3.0)
 		match stage:
 			chapter.Place.BUS: _saloon()
-			chapter.Place.TERMINAL: _terminal_motion(width)
-			chapter.Place.CAMPUS: _campus_motion(width)
+			chapter.Place.TERMINAL:
+				if not _still_streets(): _terminal_motion(width)
+			chapter.Place.CAMPUS:
+				if not _still_streets(): _campus_motion(width)
 			chapter.Place.COURT: _campus_court_motion()
+		if _still_streets():
+			match stage:
+				chapter.Place.REFINERY: _refinery_bird()
+				chapter.Place.MIRA: _ice_awning()
 	else:
-		_street(width, sky_time)
-		match stage:
-			chapter.Place.REFINERY: _refinery_stop()
-			chapter.Place.NEFTE: _nefte()
-			chapter.Place.APRIL: _april()
-			chapter.Place.KHIMIK: _khimik()
-			chapter.Place.KOROLEV: _korolev()
-			chapter.Place.ZAOZERNAYA: _zaozernaya()
-			chapter.Place.CROSSING: _crossing()
-			chapter.Place.TELECENTER: _telecenter()
-			chapter.Place.MIRA: _mira()
-			chapter.Place.MIRA_GLIDE: _mira_glide()
-			chapter.Place.MIRA_FLIGHT: _mira_flight()
-			chapter.Place.SIBADI: _sibadi()
-			chapter.Place.FOOD: _food()
-			chapter.Place.MED: _medical()
-	if stage != chapter.Place.BUS and not indoors:
-		_sky_flock(width, sky_time, stage, chapter.camera.get_screen_center_position().x)
-		_snow_haze(width, sky_time)
-	if not chapter.shot.is_empty():
-		var snowball: Vector2 = chapter.snowball_position()
-		draw_circle(snowball, 5, SHADE)
-		draw_circle(snowball - Vector2(0, 1), 4, PALE)
+		_draw_street_scene(stage, width, sky_time)
+
+
+func _draw_street_scene(stage: int, width: int, sky_time: float) -> void:
+	_street(width, sky_time)
+	match stage:
+		chapter.Place.REFINERY: _refinery_stop()
+		chapter.Place.NEFTE: _nefte()
+		chapter.Place.APRIL: _april()
+		chapter.Place.KHIMIK: _khimik()
+		chapter.Place.KOROLEV: _korolev()
+		chapter.Place.ZAOZERNAYA: _zaozernaya()
+		chapter.Place.CROSSING: _crossing()
+		chapter.Place.TELECENTER: _telecenter()
+		chapter.Place.MIRA: _mira()
+		chapter.Place.MIRA_GLIDE: _mira_glide()
+		chapter.Place.MIRA_FLIGHT: _mira_flight()
+		chapter.Place.SIBADI: _sibadi()
+		chapter.Place.FOOD: _food()
+		chapter.Place.MED: _medical()
 
 
 func _draw_static_background(stage: int, width: int) -> void:
@@ -146,9 +214,14 @@ func _draw_static_background(stage: int, width: int) -> void:
 			_street(width)
 			if stage == chapter.Place.CAMPUS:
 				_campus()
+				if _still_streets(): _campus_motion(width)
 			else:
 				_terminal()
+				if _still_streets(): _terminal_motion(width)
 		_:
+			if not _is_omgtu_interior(stage):
+				_draw_street_scene(stage, width, 0.0)
+				return
 			var floor_no: int = 1 if stage == chapter.Place.LOBBY else stage - chapter.Place.FLOOR2 + 2
 			_main_interior(width, floor_no)
 
@@ -201,7 +274,9 @@ func _bus_window(pane: Rect2, scroll: float, kristall: float, refinery: float, u
 	var y: float = pane.position.y
 	var w: float = pane.size.x
 	var h: float = pane.size.y
-	_window_view(x, y, w, h, scroll + x, 0.65)
+	_bus73_window(x, y, scroll + x, 0.65)
+	if _bus73_mode == "off":
+		return
 	if university > 0.0:
 		_window_facade(FACADES.MAIN, pane, 113 - fposmod(scroll, 340.0), 0.67, university)
 	if kristall > 0.0:
@@ -240,13 +315,18 @@ func _saloon() -> void:
 	var glimpse: float = smoothstep(0.56, 0.94, age) * (1.0 - smoothstep(1.65, 2.22, age)) if phantom else 0.0
 	var university: float = (1.0 - smoothstep(0.10, 0.72, age)) if phantom else float(ride == chapter.Ride.REQUEST)
 	var refinery: float = smoothstep(1.90, 2.75, age) if phantom else float(arrived)
+	var frame := _bus73_asset("frame")
 	for x: int in [57, 227, 397]:
 		var pane: Rect2 = Rect2(x + 4, 143 + bump, 140, 74)
-		box(x, 139 + bump, 148, 82, INK)
+		if frame == null:
+			box(x, 139 + bump, 148, 82, INK)
 		_bus_window(pane, chapter.bus_window_offset, glimpse, refinery, university)
-		box(x + 58, 141 + bump, 3, 77, GLASS)
-		box(x + 4, 144 + bump, 140, 2, Color(0.9, 0.96, 1, 0.22))
-		box(x + 123, 149 + bump, 4, 2, Color("6a6f67"))
+		if frame != null:
+			draw_texture(frame, Vector2(x, 139 + bump))
+		else:
+			box(x + 58, 141 + bump, 3, 77, GLASS)
+			box(x + 4, 144 + bump, 140, 2, Color(0.9, 0.96, 1, 0.22))
+			box(x + 123, 149 + bump, 4, 2, Color("6a6f67"))
 	if phantom and age > 1.20 and age < 1.95:
 		_penguin(469 - (age - 1.20) * 37, 207, 2, chapter.clock, -1)
 	if phantom and age < 1.62:
@@ -258,9 +338,13 @@ func _saloon() -> void:
 		_reflection(300, 197 + bump, ride == chapter.Ride.SEAT or (ride == chapter.Ride.HOLD and age < 1.0))
 	for x: int in [120, 205, 300, 392, 472]:
 		_paz_seat(x, 8.0 if x == 300 else 0.0)
-	for i: int in 4:
-		var seat: Vector2 = [Vector2(117, 289), Vector2(202, 290), Vector2(385, 287), Vector2(465, 290)][i]
-		_bus_passenger(seat, i, sin(crowd_time * 2.0 + i) * crowd_sway + brake_lean, true)
+	if _still_streets() and _bus_crowd == null and ResourceLoader.exists(BUS_CROWD_PATH):
+		_bus_crowd = load(BUS_CROWD_PATH)
+	var prepared_crowd := _still_streets() and _bus_crowd != null and not arrived and brake_lean == 0.0
+	if prepared_crowd:
+		draw_texture_rect_region(_bus_crowd, Rect2(0, 224, 500, 80), Rect2(0, 0, 500, 80))
+	else:
+		_seated_passengers(crowd_time, crowd_sway, brake_lean)
 	_paz_door(chapter.bus_door)
 	for x: int in [43, 213, 310, 382, 551]:
 		_paz_rail(x)
@@ -277,10 +361,10 @@ func _saloon() -> void:
 	if not chapter.player.visible:
 		_seated_hero(chapter.BUS_SEAT, F, chapter.player.facing,
 			age / chapter.STAND_TIME if ride == chapter.Ride.HOLD else 0.0)
-	for i: int in 3:
-		var feet: Vector2 = [Vector2(65, 300), Vector2(235, 303), Vector2(358, 299)][i]
-		var rail: float = [43.0, 213.0, 382.0][i]
-		_bus_passenger(feet, i + 4, sin(crowd_time * 2.0 + i + 0.7) * crowd_sway + brake_lean, false, rail)
+	if prepared_crowd:
+		draw_texture_rect_region(_bus_crowd, Rect2(0, 224, 500, 80), Rect2(0, 80, 500, 80))
+	else:
+		_standing_passengers(crowd_time, crowd_sway, brake_lean)
 	for i: int in 3:
 		var px: float = chapter.RIDER_SHELTERS[i]
 		if ride == chapter.Ride.EVADE and i == chapter.hidden_count:
@@ -290,6 +374,19 @@ func _saloon() -> void:
 			sin(crowd_time * 2.0 + i + 1.4) * crowd_sway + brake_lean, false)
 	if ride >= chapter.Ride.APPROACH and ride < chapter.Ride.ARRIVED:
 		_draw_controller()
+
+
+func _seated_passengers(time: float, sway: float, lean: float) -> void:
+	for i: int in 4:
+		var seat: Vector2 = [Vector2(117, 289), Vector2(202, 290), Vector2(385, 287), Vector2(465, 290)][i]
+		_bus_passenger(seat, i, sin(time * 2.0 + i) * sway + lean, true)
+
+
+func _standing_passengers(time: float, sway: float, lean: float) -> void:
+	for i: int in 3:
+		var feet: Vector2 = [Vector2(65, 300), Vector2(235, 303), Vector2(358, 299)][i]
+		var rail: float = [43.0, 213.0, 382.0][i]
+		_bus_passenger(feet, i + 4, sin(time * 2.0 + i + 0.7) * sway + lean, false, rail)
 
 
 func _bus_passenger(at: Vector2, style: int, sway: float, seated: bool, rail: float = 0.0) -> void:
@@ -371,6 +468,8 @@ func _hero_pose(at: Vector2, facing: float, tint: Color, sit: bool = false) -> v
 
 func _factory(x: float, base: float) -> void:
 	sprite(FACADES.ONPZ, x, base)
+	if not Settings.background_animations or Settings.decorative_effects == 0:
+		return
 	var time: float = ambient_time(chapter.clock)
 	var top: float = base - FACADES.ONPZ.get_height()
 	draw_stack_smoke(self, Vector2(x + 106, top + 29), time, 1.19)
@@ -394,12 +493,17 @@ func _refinery_stop() -> void:
 	box(575, 208, 4, 70, CHARCOAL)
 	box(731, 208, 4, 70, CHARCOAL)
 	box(641, 221, 45, 17, INK)
-	sign_text("1 мин", Rect2(641, 221, 45, 17), 10, GOLD if int(chapter.bird_age) % 2 == 0 else Color("ead592"))
+	sign_text("1 мин", Rect2(641, 221, 45, 17), 10, GOLD if not Settings.background_animations or int(chapter.bird_age) % 2 == 0 else Color("ead592"))
 	_branch_sign("Омский НПЗ", 595, 181)
 	_drift(567, F, 49, 10)
 	_winter_walker(753, 884, 267, chapter.clock, 0.7, Color("6d7064"))
 	box(695, 245, 12, 10, DUSK)
 	box(696, 245, 10, 2, SNOW)
+	if not _background_only:
+		_refinery_bird()
+
+
+func _refinery_bird() -> void:
 	if chapter.bird == chapter.Bird.THIEF:
 		var t: float = clampf(chapter.bird_age / 1.10, 0.0, 1.0)
 		_magpie(Vector2(449, 176).lerp(Vector2(641, 201), t) - Vector2(0, 55 * sin(t * PI)))
@@ -768,7 +872,8 @@ func _mira() -> void:
 	_winter_walker(924, 1245, 250, chapter.clock, 0.81, Color("6b6a84"))
 	_residential_entrance(971, 245, 42)
 	_shelter(386, "Проспект Мира")
-	_ice_awning()
+	if not _background_only:
+		_ice_awning()
 	_stepanych_mark(HAZARDS.MIRA_HOLE)
 	_branch_sign("К СибАДИ", 1298)
 
@@ -877,8 +982,8 @@ func _shelter(x: float, nameplate: String) -> void:
 
 
 func _traffic(w: float, seed: float) -> void:
-	var west: float = fposmod(seed * 91 + chapter.clock * 54.0, w + 100.0)
-	var east: float = fposmod(seed * 44 + chapter.clock * 36.0, w + 100.0)
+	var west: float = fposmod(seed * 91 + ambient_time(chapter.clock) * 54.0, w + 100.0)
+	var east: float = fposmod(seed * 44 + ambient_time(chapter.clock) * 36.0, w + 100.0)
 	var front: bool = _on_facade_side()
 	_street_car(west - 50, 316 if front else 262, Color("556978"), 1)
 	_street_car(w + 50 - east, 347 if front else 272, Color("847779"), -1)
@@ -1045,11 +1150,12 @@ func _belyashi(x: float) -> void:
 
 
 func _belyashi_motion(x: float) -> void:
-	var phase: float = fposmod(chapter.clock * 0.6, 1.0)
-	for i: int in 4:
-		var t: float = fposmod(phase + i * 0.25, 1.0)
-		box(x + 38 + roundf(t * 9.0), 235 - roundf(t * 22.0), 3 + roundf(t * 4.0), 2,
-			Color(0.94, 0.95, 0.93, 0.23 * (1.0 - t)))
+	var phase: float = fposmod(ambient_time(chapter.clock) * 0.6, 1.0)
+	if Settings.background_animations and Settings.decorative_effects > 0:
+		for i: int in 4:
+			var t: float = fposmod(phase + i * 0.25, 1.0)
+			box(x + 38 + roundf(t * 9.0), 235 - roundf(t * 22.0), 3 + roundf(t * 4.0), 2,
+				Color(0.94, 0.95, 0.93, 0.23 * (1.0 - t)))
 	_winter_walker(x - 25, x + 33, 281, chapter.clock * 0.63, 0.32, Color("812f42"))
 	_winter_walker(x + 51, x + 59, 284, chapter.clock * 0.14, 0.27, Color("666072"))
 	_winter_walker(x + 129, x + 152, 281, chapter.clock * 0.11, 0.42, Color("53636a"))

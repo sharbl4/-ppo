@@ -32,10 +32,52 @@ func run() -> void:
 	router = root.get_node("UiRouter")
 	store = root.get_node("SaveStore")
 	await start_ignores_old_stop()
+	await countdown_pause_and_restart()
 	await chapter(true, true)
 	await chapter(false, false)
 	user_dir.cleanup()
 	quit(int(failures > 0))
+
+
+func countdown_pause_and_restart() -> void:
+	await load_chapter()
+	check(not level._chase_countdown.visible, "в комнате отсчёта нет")
+	level._set_place(level.Place.GARAGES, 284)
+	level._begin_chase()
+	level._begin_chase()
+	check(level._chase_countdown.text == "3" and not level.chase and not level.vityok.active,
+		"перед погоней один отсчёт, Витёк стоит")
+	var before: float = state.level_time
+	await shot("countdown-3")
+	state.pause_game()
+	var left: float = level._countdown_left
+	await frames(80)
+	check(is_equal_approx(level._countdown_left, left) and is_equal_approx(state.level_time, before),
+		"пауза останавливает отсчёт, а таймер главы ждёт")
+	await shot("countdown-pause")
+	state.resume_game()
+	var digits := ["3"]
+	for i in 265:
+		await physics_frame
+		if not level._chase_countdown.visible:
+			break
+		var digit: String = level._chase_countdown.text
+		if digit != digits.back():
+			digits.append(digit)
+			await shot("countdown-" + digit)
+	check(digits == ["3", "2", "1", "0"] and level.chase and level.vityok.active,
+		"3, 2, 1, 0, затем старт")
+	level.chase = false
+	level.vityok.active = false
+	level._begin_chase()
+	state.pause_game()
+	state.restart_level()
+	await wait_for_scene("res://levels/story/chapter_01.tscn")
+	await frames(9)
+	level = current_scene
+	check(not level._chase_countdown.visible and not level.chase and not state.timer_held,
+		"рестарт на паузе отменяет отсчёт")
+	await shot("countdown-restart")
 
 
 func start_ignores_old_stop() -> void:
@@ -243,19 +285,17 @@ func chapter(with_keys: bool, extra_checks: bool) -> void:
 		await walk_to(388)
 		await action(&"Interact", KEY_E)
 		check(level.cassette_seen, "кассета Летова")
-		if ResourceLoader.exists(level.CASSETTE_PATH):
-			var audio_player: AudioStreamPlayer = level._audio
-			check(audio_player.playing and audio_player.stream is AudioStreamMP3
-				and audio_player.stream.resource_path == level.CASSETTE_PATH,
-				"кассета воспроизводит загруженный MP3")
-			await finish_dialogues()
-			check(not audio_player.playing, "после осмотра песня останавливается")
-		else:
-			await finish_dialogues()
+		var music: Node = root.get_node("Sfx").music
+		var cassette: AudioStreamPlayer2D = music._speakers[&"letov"].player
+		check(cassette.playing and cassette.stream.resource_path.ends_with("/23_letov_cassette.mp3"),
+			"кассетник у стены воспроизводит новый MP3")
+		await finish_dialogues()
+		check(cassette.playing, "кассетник продолжает играть после осмотра")
 		await shot("04_letov")
 		await walk_to(1330)
 		check(state.level_tokens - level.course_tokens == 3, "у стены Летова можно собрать три жетона")
 		await use_at(1450)
+		check(not music.has_speaker(&"letov"), "выход со стены отключает кассетник")
 		check(level.place == level.Place.KOSMOS and absf(hero.position.x - level.WALL_ENTRANCE) < 34,
 			"дальний выход со стены возвращает к указателю на проспекте")
 		await use_at(level.WALL_ENTRANCE)

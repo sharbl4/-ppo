@@ -55,6 +55,7 @@ func cleanup() -> void:
 
 
 func _redirect(tree: SceneTree) -> void:
+	tree.root.get_node("UiRouter").allow_level_fixtures = true
 	var save_store: Node = tree.root.get_node("SaveStore")
 	save_store.save_path = path(SAVE_FILE)
 	save_store.reload()

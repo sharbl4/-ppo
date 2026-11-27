@@ -1,9 +1,12 @@
 extends "res://levels/template/level.gd"
 
+const ROUTE_BACKGROUND := "res://assets/sprites/performance/chapter_05-07.png"
 const OBSTACLES = preload("res://levels/story/story_obstacles.gd")
 const ART = preload("res://levels/story/demons_art.gd")
 const TALK = preload("res://levels/story/chapter_dialogue.gd")
 const AUDIO = preload("res://levels/story/white_nights_audio.gd")
+const BALL_CREAK: AudioStreamWAV = preload("res://assets/sounds/sfx/derzhava-creak.wav")
+const BALL_SLAM: AudioStreamWAV = preload("res://assets/sounds/sfx/derzhava-slam.wav")
 const THEME: Theme = preload("res://ui/theme/game_theme.tres")
 const FONT: Font = preload("res://assets/fonts/RussoOne-Regular.ttf")
 const SELECT := "res://ui/menus/level_select.tscn"
@@ -11,6 +14,9 @@ const DESTINATION := "САНКТ-ПЕТЕРБУРГ"
 const CARRIAGE := "07"
 const SEAT := "36"
 const DEPARTURE := 23 * 60 + 48
+
+signal interaction_zone_changed
+signal objective_changed
 
 enum Place { STATION, HALL, PLATFORM, GATE, RIVER, BRIDGE, KIROVSK, ARENA, FOYER, RIDE }
 
@@ -26,7 +32,7 @@ const ROUTE_OBSTACLES: Dictionary = {
 enum Photo { ABSENT, HELD, STOLEN, DROPPED, RECOVERED }
 enum Wind { CALM, WARNING, GUST }
 
-const WIDTHS: Array[int] = [640, 1000, 960, 810, 1910, 3850, 2470, 1320, 640, 640]
+const WIDTHS: Array[int] = [640, 1000, 960, 810, 1910, 3850, 4080, 1320, 640, 640]
 const TITLES: Array[String] = [
 	"Омск-Пассажирский · привокзальная площадь", "Омск-Пассажирский · зал ожидания",
 	"Омск-Пассажирский · выход на перрон", "Омск-Пассажирский · выход на площадь",
@@ -58,13 +64,31 @@ const BRIDGE_GAPS: Array[Vector2] = [Vector2(810, 847), Vector2(1160, 1200), Vec
 const WIND_PERIOD := 5.15
 const WIND_WARNING := 2.86
 const WIND_GUST := 4.20
-const YARD_TURN := 297.0
-const YARD_SHELTERS := [Vector2(405, 470), Vector2(795, 835), Vector2(1040, 1080)]
-const DOG_RUNS := [Vector2(968, 766), Vector2(1260, 1070)]
-const PATROL_ROUTES := [Vector2(485, 727), Vector2(1022, 1210)]
-const THEFT := 1286.0
-const DROP := 2115.0
-const MARAT := 2240.0
+const VOLODARSKOGO_TURN := 920.0
+const DIMITROVA_TURN := 1750.0
+const PROF_INTERSECTION := 2780.0
+const ADMIN_APPROACH := 3240.0
+const WORKSHOP_TURN := 3550.0
+const THEFT := 3440.0
+const DROP := 3670.0
+const MARAT := 3750.0
+const MARAT_SPEAKER_RADIUS := 290.0
+const KIROVSK_STOP := 3990.0
+const KIROVSK_PROFILE: Array[Vector2] = [
+	Vector2(0, 296), Vector2(720, 296), Vector2(837, 292), Vector2(970, 294),
+	Vector2(1120, 296), Vector2(2210, 296), Vector2(2330, 284), Vector2(2435, 284),
+	Vector2(2570, 296), Vector2(3500, 296), Vector2(3580, 291), Vector2(3800, 291),
+	Vector2(3880, 296), Vector2(4080, 296),
+]
+const KIROVSK_CHECKPOINTS := [82.0, 1060.0, 1790.0, 3190.0, 3565.0]
+const YARD_SHELTERS := [Vector2(142, 178), Vector2(415, 454), Vector2(1368, 1414)]
+const DOG_RUNS := [Vector2(336, 197), Vector2(1600, 1420)]
+const DOG_WARNING := 1.12
+const DOG_ATTACK := 1.08
+const DOG_STAGGER := 0.12
+const DOG_MEMBERS := 3
+const DOG_REST := 2.8
+const PATROL_ROUTES := [Vector2(496, 665), Vector2(1500, 1688)]
 const ARENA_FRONT := 972.0
 const ARENA_DOOR := 1072.0
 const ARENA_ENTRANCE := "3"
@@ -73,8 +97,6 @@ const ARENA_ENTRANCE := "3"
 const SNOW_PILES: Array[Rect2] = [Rect2(226, 281, 32, 15), Rect2(425, 275, 43, 21)]
 const RIVER_OBSTACLES: Array[Rect2] = [Rect2(707, 278, 33, 18), Rect2(1080, 272, 41, 24),
 	Rect2(1448, 277, 35, 19)]
-const YARD_OBSTACLES: Array[Rect2] = [Rect2(562, 280, 30, 16), Rect2(918, 272, 43, 24),
-	Rect2(1455, 277, 34, 19), Rect2(1740, 274, 41, 22)]
 
 var place: Place = Place.STATION
 var photo: Photo = Photo.ABSENT
@@ -97,24 +119,29 @@ var ball_finished := false
 var wind_age := 0.0
 var wind := Wind.CALM
 var left_checkpoint := false
-var yard_entered := false
 var runner_x := THEFT
 var marat_spoken := false
 var yard_time := 0.0
-var patrol_x: Array[float] = [525.0, 1130.0]
+var patrol_x: Array[float] = [565.0, 1630.0]
+var patrol_facing: Array[float] = [-1.0, -1.0]
 var patrol_alert: Array[float] = [0.0, 0.0]
 var patrol_chase: Array[float] = [0.0, 0.0]
 var patrol_cooldown: Array[float] = [0.0, 0.0]
-var dog_cycle: Array[int] = [-1, -1]
+var dog_elapsed: Array[float] = [-1.0, -1.0]
 var yard_checkpoint_photo := Photo.HELD
 var yard_checkpoint_x := 0.0
-var captain_seen := false
+var yard_section := 0
 var ride_caption := ""
 
 var _geometry: Node2D
 var _obstacles: Node2D
 var _scenery: ART
 var _actors: ART
+var _yard_decor: ART
+var _yard_decor_age := 0.0
+var _yard_print_dirty := false
+var _legacy_yard_decor := OS.get_environment("OMSK_KIROVSK_DECOR") == "legacy"
+var _painted_print: float = INF
 var _layer: CanvasLayer
 var _title: Label
 var _hint: Label
@@ -129,8 +156,12 @@ var _gate: StaticBody2D
 var _busy := false
 var _announcement_in := 1.4
 var _last_print := 0.0
+var _stone_art: Sprite2D
+var _fresco_art: Sprite2D
 var _cue := ""
 var _cue_time := 0.0
+var _ui_zone := -1
+var _ui_story: Array = []
 var _sound_cache: Dictionary = {}
 
 
@@ -154,24 +185,38 @@ func _ready() -> void:
 	_actors = ART.new()
 	_actors.chapter = self
 	_actors.actors = true
+	_actors.yard_decor_inline = _legacy_yard_decor
 	_actors.z_index = 1
 	add_child(_actors)
-	get_viewport().size_changed.connect(_scenery.queue_redraw)
+	_yard_decor = ART.new()
+	_yard_decor.chapter = self
+	_yard_decor.actors = true
+	_yard_decor.yard_decor = true
+	_yard_decor.z_index = 1
+	add_child(_yard_decor)
+	Settings.graphics_changed.connect(_refresh_yard_decor)
+	_stone_art = Sprite2D.new()
+	_stone_art.texture = ART.STONE_SPRITE
+	_stone_art.centered = false
+	_stone_art.offset = Vector2(-44, -40)
+	_actors.add_child(_stone_art)
+	_fresco_art = Sprite2D.new()
+	_fresco_art.texture = ART.FRESCO_SPRITE
+	_stone_art.add_child(_fresco_art)
 	player.respawned.connect(_retry)
 	_ambient = _audio_player(-22)
 	_voice = _audio_player(-10)
+	_voice.finished.connect(Sfx.music.duck.bind(&"station_announcement", 0.0))
 	_effects = _audio_player(-13)
 	_build_ui()
+	interaction_zone_changed.connect(_refresh_ui)
+	objective_changed.connect(_refresh_ui)
 	var payload := GameState.take_chapter_handoff(Levels.CHAPTER_FIVE)
 	if payload.has("yard_photo"):
 		photo = int(payload["yard_photo"]) as Photo
-		yard_entered = true
 		marat_spoken = payload.get("marat_spoken", false)
 		var spawn: float = payload["yard_x"]
 		_set_place(Place.KIROVSK, spawn)
-		_release_gate()
-		_yard_checkpoint(spawn, photo)
-		_reset_yard_threats()
 		return
 	var entrance: Vector2 = payload.get("position", Vector2(222.0, FLOOR - FEET))
 	if payload.has("ambience"):
@@ -179,7 +224,6 @@ func _ready() -> void:
 	_set_place(Place.STATION, entrance.x, float(payload.get("facing", 1.0)),
 		float(payload.get("ambience_position", 0.0)))
 	if not payload.is_empty():
-		_hud.animate_entrance = false
 		clock = float(payload.get("clock", 0.0))
 		reach_progress = 1.0
 		reaching_ticket = true
@@ -259,6 +303,15 @@ func _fit_labels() -> void:
 
 
 func _set_place(next: Place, spawn: float, facing: float = 1.0, ambience_position: float = 0.0) -> void:
+	var prepared: Texture2D
+	var route_entry := place == Place.RIDE and next == Place.ARENA
+	if route_entry:
+		prepared = UiRouter.take_stage(self, ROUTE_BACKGROUND) as Texture2D
+	elif next != Place.RIDE and not (place == Place.ARENA and next == Place.FOYER):
+		UiRouter.clear_stage()
+	_scenery.route_background = prepared
+	_scenery.route_background_path = ROUTE_BACKGROUND if route_entry \
+		and OS.get_environment("OMSK_ROUTE_PREFETCH") != "off" else ""
 	place = next
 	clock = 0.0
 	prints.clear()
@@ -271,6 +324,8 @@ func _set_place(next: Place, spawn: float, facing: float = 1.0, ambience_positio
 	var width: int = WIDTHS[place]
 	if place == Place.BRIDGE:
 		_add_bridge_floor()
+	elif place == Place.KIROVSK:
+		_floor_section(0, width, KIROVSK_PROFILE)
 	else:
 		_solid(Rect2(0, FLOOR, width, 130), _geometry)
 	_solid(Rect2(-24, -80, 24, 520), _geometry)
@@ -282,8 +337,9 @@ func _set_place(next: Place, spawn: float, facing: float = 1.0, ambience_positio
 		Place.RIVER:
 			_add_obstacles(RIVER_OBSTACLES)
 		Place.KIROVSK:
-			_add_obstacles(YARD_OBSTACLES)
-			_gate = _solid(Rect2(340, 0, 10, FLOOR), _obstacles)
+			_reset_yard_threats()
+			yard_section = _kirovsk_section(spawn)
+			_yard_checkpoint(spawn, photo, false)
 	OBSTACLES.add_to(_obstacles, ROUTE_OBSTACLES.get(place, []), floor_y)
 	player.fall_limit_y = 390
 	player.facing = facing
@@ -298,8 +354,10 @@ func _set_place(next: Place, spawn: float, facing: float = 1.0, ambience_positio
 	camera.frame_world(Rect2i(0, 0, width, 360))
 	camera.snap_to_player()
 	_checkpoint(spawn)
+	_update_music()
 	_ambient.stop()
 	if place == Place.ARENA:
+		UiRouter.prepare_stage(self, Levels.CHAPTER_SIX, "PackedScene")
 		var chant: AudioStreamWAV = preload("res://assets/sounds/sfx/arena_chant.wav").duplicate()
 		chant.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		chant.loop_end = roundi(chant.get_length() * chant.mix_rate)
@@ -326,10 +384,53 @@ func _set_place(next: Place, spawn: float, facing: float = 1.0, ambience_positio
 		_ambient.play()
 	if place not in [Place.HALL, Place.PLATFORM]:
 		_voice.stop()
-	_scenery.queue_redraw()
+	_scenery.refresh_background()
+	_update_ball_art()
 	_actors.queue_redraw()
+	_refresh_yard_decor()
 	_fit_labels()
 	_refresh_ui()
+
+
+func _update_music() -> void:
+	Sfx.music.chase(false)
+	Sfx.music.cancel_cue()
+	Sfx.music.duck(&"station_announcement", 0.0)
+	Sfx.music.duck(&"marat_speaker", 0.0, true)
+	Sfx.music.duck(&"ticket_scan", 0.0, true)
+	if place != Place.KIROVSK:
+		Sfx.music.remove_speaker(&"tire_shop", true)
+	if place == Place.FOYER and Sfx.music.has_speaker(&"arena_entry"):
+		Sfx.music.speaker(&"arena_entry", player, player.position + Vector2(-35, -20), 960.0)
+	if place != Place.ARENA:
+		Sfx.music.remove_speaker(&"arena_entry", place != Place.FOYER)
+	match place:
+		Place.STATION, Place.HALL, Place.PLATFORM, Place.GATE:
+			Sfx.music.zone(self, &"station")
+			Sfx.music.prepare(&"station_cue")
+		Place.KIROVSK:
+			Sfx.music.zone(self, &"kirovsk")
+			Sfx.music.speaker(&"tire_shop", player, _marat_speaker_position(), MARAT_SPEAKER_RADIUS)
+			_update_marat_music()
+		Place.ARENA:
+			Sfx.music.zone(self, &"")
+			Sfx.music.speaker(&"arena_entry", player, Vector2(ARENA_DOOR, FLOOR - 45), 960.0)
+		Place.FOYER:
+			Sfx.music.zone(self, &"arena_warmup", player, Vector2(320, FLOOR - 45), 850.0)
+		_:
+			Sfx.music.zone(self, &"")
+			if place == Place.RIVER:
+				Sfx.music.prepare(&"chase")
+
+
+func _marat_speaker_position() -> Vector2:
+	return Vector2(MARAT, floor_y(MARAT) - 38)
+
+
+func _update_marat_music() -> void:
+	var speaker_audible := Sfx.music.has_speaker(&"tire_shop") \
+			and player.global_position.distance_to(_marat_speaker_position()) < MARAT_SPEAKER_RADIUS
+	Sfx.music.duck(&"marat_speaker", -80.0 if speaker_audible else 0.0, true)
 
 
 func _solid(rect: Rect2, parent: Node2D) -> StaticBody2D:
@@ -353,14 +454,14 @@ func _add_obstacles(rects: Array[Rect2]) -> void:
 func _add_bridge_floor() -> void:
 	var left := 0.0
 	for gap: Vector2 in BRIDGE_GAPS:
-		_bridge_floor_section(left, gap.x)
+		_floor_section(left, gap.x, BRIDGE_PROFILE)
 		left = gap.y
-	_bridge_floor_section(left, WIDTHS[Place.BRIDGE])
+	_floor_section(left, WIDTHS[Place.BRIDGE], BRIDGE_PROFILE)
 
 
-func _bridge_floor_section(left: float, right: float) -> void:
+func _floor_section(left: float, right: float, profile: Array[Vector2]) -> void:
 	var outline := PackedVector2Array([Vector2(left, floor_y(left))])
-	for point: Vector2 in BRIDGE_PROFILE:
+	for point: Vector2 in profile:
 		if point.x > left and point.x < right:
 			outline.append(point)
 	outline.append(Vector2(right, floor_y(right)))
@@ -375,11 +476,12 @@ func _bridge_floor_section(left: float, right: float) -> void:
 
 
 func floor_y(x: float) -> float:
-	if place == Place.BRIDGE:
-		for i: int in range(1, BRIDGE_PROFILE.size()):
-			var right: Vector2 = BRIDGE_PROFILE[i]
+	if place in [Place.BRIDGE, Place.KIROVSK]:
+		var profile := BRIDGE_PROFILE if place == Place.BRIDGE else KIROVSK_PROFILE
+		for i: int in range(1, profile.size()):
+			var right: Vector2 = profile[i]
 			if x <= right.x:
-				var left: Vector2 = BRIDGE_PROFILE[i - 1]
+				var left: Vector2 = profile[i - 1]
 				return lerpf(left.y, right.y, clampf(inverse_lerp(left.x, right.x, x), 0, 1))
 	return FLOOR
 
@@ -403,8 +505,46 @@ func _physics_process(delta: float) -> void:
 	snow_sweep = move_toward(snow_sweep, 0, delta * 1.5)
 	if not _busy and not complete:
 		_advance(delta)
-	_actors.queue_redraw()
-	_refresh_ui()
+	_update_ui_state()
+
+
+func _process(delta: float) -> void:
+	if UiRouter.is_busy():
+		return
+	if place == Place.RIVER:
+		_update_ball_art()
+	if Settings.background_animations or _last_print != _painted_print \
+			or place not in [Place.RIVER, Place.ARENA]:
+		_painted_print = _last_print
+		_actors.queue_redraw()
+	if not _yard_decor.visible:
+		return
+	var view := _yard_camera_rect()
+	var old := _yard_decor.yard_view
+	_yard_decor_age += delta / maxf(Engine.time_scale, 0.001)
+	# Refill the drawn margin before a camera snap, resize or turn exposes a new strip.
+	var margin_exposed := not old.encloses(view.grow(12.0)) or old.size != view.grow(72.0).size
+	var interval := 1.0 / 18.0 if Settings.world_resolution == 0 else 0.0
+	var snow_in_motion := Settings.background_animations and Settings.decorative_effects > 0
+	if margin_exposed or (_yard_decor_age >= interval and (_yard_print_dirty or snow_in_motion)):
+		_refresh_yard_decor()
+
+
+func _yard_camera_rect() -> Rect2:
+	var extent := get_viewport_rect().size / camera.zoom
+	return Rect2(camera.get_screen_center_position() - extent * 0.5, extent)
+
+
+func _refresh_yard_decor() -> void:
+	_yard_decor.visible = place == Place.KIROVSK and not _legacy_yard_decor and (
+		Settings.decorative_effects > 0)
+	if not _yard_decor.visible:
+		return
+	_yard_decor.yard_view = _yard_camera_rect().grow(72.0)
+	_yard_decor.yard_snow_time = clock
+	_yard_decor_age = 0.0
+	_yard_print_dirty = false
+	_yard_decor.queue_redraw()
 
 
 func _advance(delta: float) -> void:
@@ -426,15 +566,14 @@ func _advance(delta: float) -> void:
 			_update_yard(delta, x)
 		Place.ARENA:
 			_ambient.volume_db = lerpf(-30, -11, clampf(x / ARENA_DOOR, 0, 1))
-			if x >= ARENA_DOOR - 49 and not captain_seen:
-				captain_seen = true
-				_show_cue("За стеклом — Дамир Шарипзянов. Билет под зажимом планшетки.", 4.0)
 			if x >= ARENA_DOOR and player.position.y > FLOOR - 34:
 				_finish()
 	x = player.position.x
-	if player.is_on_floor() and absf(x - _last_print) > 10 and place not in [Place.HALL, Place.PLATFORM, Place.FOYER]:
+	if Settings.decorative_effects > 0 and player.is_on_floor() and absf(x - _last_print) > 10 \
+			and place not in [Place.HALL, Place.PLATFORM, Place.FOYER]:
 		_last_print = x
 		prints.append(Vector2(x, floor_y(x) + 2))
+		_yard_print_dirty = true
 		if prints.size() > 55:
 			prints.pop_front()
 
@@ -447,6 +586,7 @@ func _update_announcements(delta: float) -> void:
 	_announcement_in = 9.0
 	_voice.stream = preload("res://assets/sounds/sfx/delayed_departure.wav")
 	_voice.play()
+	Sfx.music.duck(&"station_announcement", -8.0)
 	_show_cue("Время отправления изменено · %s" % departure_time(), 4.0)
 
 
@@ -457,16 +597,22 @@ func departure_time() -> String:
 
 
 func _update_ball(delta: float, x: float) -> void:
+	if x > 1845:
+		_set_place(Place.BRIDGE, 75)
+		if ball_started:
+			Sfx.music.cue(&"bridge")
+		Sfx.play(&"checkpoint")
+		return
 	if ball_finished:
-		if x > 1845:
-			_set_place(Place.BRIDGE, 75)
-			Sfx.play(&"checkpoint")
 		return
 	if not ball_started:
 		if x >= BALL_START:
 			ball_started = true
+			Sfx.music.chase(true)
+			Sfx.music.prepare(&"bridge")
 			_checkpoint(BALL_START - 36, true)
-			_effect(&"creak")
+			_effects.stream = BALL_CREAK
+			_effects.play()
 		return
 	if ball_drop < 1.0:
 		ball_drop = minf(1.0, ball_drop + delta / 0.76)
@@ -476,11 +622,22 @@ func _update_ball(delta: float, x: float) -> void:
 	ball_x = minf(BALL_END, ball_x + 179 * delta)
 	if ball_x >= BALL_END:
 		ball_finished = true
-		_effect(&"slam")
+		Sfx.music.chase(false)
+		_effects.stream = BALL_SLAM
+		_effects.play()
 		_checkpoint(BALL_END + 60, true)
 		_show_cue("Шар ударился об ограждение. К тротуару моста через площадь →", 4.0)
 	elif x + BALL_RADIUS + 8 > previous and x - BALL_RADIUS - 8 < ball_x:
 		player.hurt()
+
+
+func _update_ball_art() -> void:
+	_stone_art.visible = place == Place.RIVER
+	if not _stone_art.visible:
+		return
+	var height: float = lerpf(BALL_MOUNT, FLOOR, ball_drop) - BALL_RADIUS
+	_stone_art.position = Vector2(ball_x, height + (4.0 if ball_finished else 0.0))
+	_fresco_art.rotation = (ball_x - BALL_PEDESTAL) / BALL_RADIUS
 
 
 func bridge_wind_at(x: float) -> Wind:
@@ -518,39 +675,64 @@ func _update_bridge(delta: float, x: float) -> void:
 
 
 func _update_yard(delta: float, x: float) -> void:
-	if yard_entered:
-		if x > 420 and yard_checkpoint_x < 425:
-			_yard_checkpoint(430, Photo.HELD)
-		_update_yard_threats(delta, x)
-	if yard_entered and photo == Photo.HELD and x >= THEFT:
-		photo = Photo.STOLEN
+	var section := _kirovsk_section(x)
+	if section != yard_section:
+		yard_section = section
+		match section:
+			1: _show_cue("С кольца на Володарского →", 2.6)
+			2: _show_cue("Поворот на Димитрова · дальше путепровод →", 3.0)
+			4: _show_cue("Поворот с Сибирской на Профинтерна →", 3.0)
+			5: _show_cue("Через Кошевого к площади перед администрацией →", 3.0)
+			6: _show_cue("По проезду на площадку шиномонтажа →", 3.0)
+	for point: float in KIROVSK_CHECKPOINTS:
+		if x >= point and point > yard_checkpoint_x:
+			_yard_checkpoint(point, photo)
+	_update_yard_threats(delta, x)
+	if photo == Photo.HELD and x >= THEFT:
+		_set_yard_photo(Photo.STOLEN)
 		runner_x = THEFT + 17
-		_yard_checkpoint(THEFT - 57, Photo.HELD)
 		_effect(&"creak")
 		_show_cue("Парень выхватил фотографию. За ним!", 2.1)
 	if photo == Photo.STOLEN:
-		runner_x = minf(DROP, runner_x + delta * 182)
+		runner_x = minf(DROP, runner_x + delta * 212)
 		if runner_x >= DROP:
-			photo = Photo.DROPPED
+			_set_yard_photo(Photo.DROPPED)
 			_effect(&"ice")
-			_show_cue("Фотография упала у шиномонтажа.", 2.8)
-	if marat_spoken and x > 2405:
-		_set_place(Place.ARENA, 72)
+			_show_cue("Фотография на площадке у ворот.", 2.8)
+	_update_marat_music()
+	if marat_spoken and x >= KIROVSK_STOP:
+		_ride(Place.ARENA, 72, "СТАРЫЙ КИРОВСК → ХК «АВАНГАРД»")
 
 
-func _yard_checkpoint(x: float, stage: Photo) -> void:
+func _kirovsk_section(x: float) -> int:
+	var turns := [VOLODARSKOGO_TURN, DIMITROVA_TURN, 2330.0, PROF_INTERSECTION,
+		ADMIN_APPROACH, WORKSHOP_TURN, 3850.0]
+	for i: int in turns.size():
+		if x < turns[i]:
+			return i
+	return turns.size()
+
+
+func _set_yard_photo(stage: Photo) -> void:
+	photo = stage
 	yard_checkpoint_photo = stage
+
+
+func _yard_checkpoint(x: float, stage: Photo, announce: bool = true) -> void:
+	_set_yard_photo(stage)
 	yard_checkpoint_x = x
-	_checkpoint(x, true)
+	_checkpoint(x, announce)
 
 
 func _reset_yard_threats() -> void:
 	yard_time = 0
-	patrol_x.assign([525.0, 1130.0])
+	patrol_x.assign([565.0, 1630.0])
+	patrol_facing.fill(-1.0)
 	patrol_alert.fill(0.0)
 	patrol_chase.fill(0.0)
 	patrol_cooldown.fill(0.0)
-	dog_cycle.fill(-1)
+	dog_elapsed.fill(-1.0)
+	runner_x = THEFT + 17
 
 
 func _yard_sheltered(x: float) -> bool:
@@ -560,22 +742,22 @@ func _yard_sheltered(x: float) -> bool:
 	return false
 
 
-func dog_age(index: int) -> float:
-	return fposmod(yard_time + index * 3.4, 8.0)
-
-
 func dog_position(index: int, member: int) -> float:
 	var path: Vector2 = DOG_RUNS[index]
-	return lerpf(path.x, path.y, clampf((dog_age(index) - 1.05 - member * 0.14) / 1.32, 0, 1))
+	var rush := dog_elapsed[index] - DOG_WARNING - member * DOG_STAGGER
+	if rush <= DOG_ATTACK:
+		return lerpf(path.x, path.y, clampf(rush / DOG_ATTACK, 0, 1))
+	return lerpf(path.y, path.x, clampf((rush - DOG_ATTACK) / 1.25, 0, 1))
 
 
 func _update_yard_threats(delta: float, x: float) -> void:
 	yard_time += delta
 	var sheltered := _yard_sheltered(x)
-	var low := player.position.y > FLOOR - 33.0
+	var low := player.position.y > floor_y(x) - 33.0
 	for i: int in patrol_x.size():
 		var path: Vector2 = PATROL_ROUTES[i]
-		var patrol_target := lerpf(path.x, path.y, 0.5 - 0.5 * cos((yard_time + i * 3.9) * TAU / 8.0))
+		var previous := patrol_x[i]
+		var patrol_target := lerpf(path.x, path.y, 0.5 + 0.5 * cos(yard_time * TAU / 7.2))
 		patrol_cooldown[i] = maxf(0, patrol_cooldown[i] - delta)
 		if patrol_chase[i] > 0:
 			patrol_chase[i] -= delta
@@ -583,36 +765,40 @@ func _update_yard_threats(delta: float, x: float) -> void:
 				patrol_chase[i] = 0
 				patrol_cooldown[i] = 1.65
 			else:
-				patrol_x[i] = move_toward(patrol_x[i], clampf(x, path.x - 35, path.y + 32), 112 * delta)
+				patrol_x[i] = move_toward(patrol_x[i], clampf(x, path.x - 22, path.y + 24), 130 * delta)
 				if low and absf(patrol_x[i] - x) < 18:
 					player.hit_by_enemy(patrol_x[i])
 					patrol_chase[i] = 0
 					patrol_cooldown[i] = 1.65
-		elif patrol_cooldown[i] <= 0 and not sheltered and absf(patrol_x[i] - x) < 73:
+		elif patrol_cooldown[i] <= 0 and not sheltered and absf(patrol_x[i] - x) < 84:
 			if is_zero_approx(patrol_alert[i]):
 				_show_cue("Патруль заметил Гену · можно отойти в проезд", 1.25)
 			patrol_alert[i] += delta
-			if patrol_alert[i] >= 0.85:
+			if patrol_alert[i] >= 0.55:
 				patrol_alert[i] = 0
 				patrol_chase[i] = 2.0
 		else:
 			patrol_alert[i] = 0
-			patrol_x[i] = move_toward(patrol_x[i], patrol_target, 98 * delta)
+			patrol_x[i] = move_toward(patrol_x[i], patrol_target, 74 * delta)
+		if not is_equal_approx(previous, patrol_x[i]):
+			patrol_facing[i] = signf(patrol_x[i] - previous)
 	for i: int in DOG_RUNS.size():
 		var path: Vector2 = DOG_RUNS[i]
-		if x < path.y - 70 or x > path.x + 85:
+		if dog_elapsed[i] < 0.0:
+			if x >= path.y - 72 and x <= path.x + 24:
+				dog_elapsed[i] = 0.0
+				_effect(&"bark", 0.8)
+				_show_cue("Лай · собаки у открытых ворот", DOG_WARNING)
 			continue
-		var age := dog_age(i)
-		var cycle := floori((yard_time + i * 3.4) / 8.0)
-		if age < 1.05 and dog_cycle[i] != cycle:
-			dog_cycle[i] = cycle
-			_effect(&"bark", 0.8)
-			_show_cue("Лай справа · стая выходит из-за ограды", 1.05)
+		dog_elapsed[i] += delta
+		if dog_elapsed[i] >= DOG_WARNING + DOG_ATTACK + DOG_REST:
+			dog_elapsed[i] = -1.0
+			continue
 		if sheltered or not low:
 			continue
-		for member: int in 3:
-			var rush_age := age - member * 0.14
-			if rush_age >= 1.05 and rush_age < 2.37 and absf(dog_position(i, member) - x) < 17:
+		for member: int in DOG_MEMBERS:
+			var rush_age := dog_elapsed[i] - DOG_WARNING - member * DOG_STAGGER
+			if rush_age >= 0 and rush_age < DOG_ATTACK and absf(dog_position(i, member) - x) < 17:
 				player.hit_by_enemy(dog_position(i, member))
 				break
 
@@ -621,6 +807,8 @@ func _ride(next: Place, spawn: float, caption: String) -> void:
 	_freeze(true)
 	ride_caption = caption
 	_set_place(Place.RIDE, 320)
+	if next == Place.ARENA and OS.get_environment("OMSK_ROUTE_PREFETCH") != "off":
+		UiRouter.prepare_stage(self, ROUTE_BACKGROUND)
 	await get_tree().create_timer(2.6, false, true).timeout
 	_set_place(next, spawn)
 	_freeze(false)
@@ -633,6 +821,7 @@ func restart_checkpoint() -> Dictionary:
 
 
 func _retry() -> void:
+	Sfx.music.chase(false)
 	match place:
 		Place.RIVER:
 			if not ball_finished:
@@ -649,7 +838,6 @@ func _retry() -> void:
 			_reset_yard_threats()
 			if yard_checkpoint_x > 0:
 				photo = yard_checkpoint_photo
-				runner_x = THEFT
 				_show_cue("Чекпоинт · патрули и стаи вернулись на исходные места", 2.8)
 	camera.snap_to_player.call_deferred()
 
@@ -657,6 +845,7 @@ func _retry() -> void:
 func _show_cue(message: String, seconds: float) -> void:
 	_cue = message
 	_cue_time = seconds
+	objective_changed.emit()
 
 
 func _action() -> String:
@@ -680,8 +869,6 @@ func _action() -> String:
 			if shovelfuls < 3 and _near(SNOW_GATE, 40):
 				return "Расчистить калитку  %d/3" % shovelfuls
 		Place.KIROVSK:
-			if not yard_entered and _near(YARD_TURN, 45):
-				return "Свернуть во двор"
 			if photo == Photo.DROPPED and _near(DROP, 37):
 				return "Поднять фотографию"
 			if photo == Photo.RECOVERED and not marat_spoken and _near(MARAT, 45):
@@ -710,13 +897,6 @@ func interact() -> void:
 		"На улицу":
 			_set_place(Place.GATE, 91)
 			_say([["Ильдар", "Я снег к калитке сгребал. Теперь она не открывается. Поможешь?"]], "Помочь")
-		"Свернуть во двор":
-			yard_entered = true
-			_release_gate()
-			_show_cue("Через двор, мимо самокатов и «Газелей» →", 3.0)
-			_scenery.queue_redraw()
-			_reset_yard_threats()
-			_yard_checkpoint(YARD_TURN, Photo.HELD)
 		"Поднять фотографию":
 			photo = Photo.RECOVERED
 			Sfx.play(&"ui_tick")
@@ -754,6 +934,7 @@ func _freeze(active: bool) -> void:
 	player.set_physics_process(not active and not complete)
 	$TouchControls.visible = not active and not complete
 	_buttons.visible = not active
+	objective_changed.emit()
 
 
 func _say(lines: Array, caption: String = "Готово") -> void:
@@ -768,6 +949,7 @@ func _say(lines: Array, caption: String = "Готово") -> void:
 func _scan_ticket() -> void:
 	_freeze(true)
 	ticket_scanned = true
+	Sfx.music.duck(&"ticket_scan", -68.0, true)
 	ticket_visible = true
 	Sfx.play(&"ui_tick")
 	await get_tree().create_timer(0.55, false).timeout
@@ -775,17 +957,19 @@ func _scan_ticket() -> void:
 		ticket_text = DESTINATION.left(length)
 		await get_tree().create_timer(0.10, false).timeout
 	ticket_text = "ОМСК"
+	Sfx.music.cue(&"station_cue")
 	await _say([
 		["Гена", "Вагон тот же. Место то же. Почему до Омска?"],
 		["Гена", "И на бумаге тоже. Нужно спросить в бюро находок."],
 	], "К бюро находок")
 	ticket_visible = false
+	Sfx.music.duck(&"ticket_scan", 0.0, true)
 
 
 func _lost_found() -> void:
 	photo_visible = true
 	await _say([
-		["Бюро находок", "У Политеха нашли выцветший билет. Принесли фотографию и оставили адрес гаражей в Старом Кировске."],
+		["Бюро находок", "У Политеха нашли выцветший билет. Принесли фотографию и оставили адрес шиномонтажа в Старом Кировске."],
 		["Гена", "Тридцать шестое. Как у меня. Это билет Двойника."],
 	], "Забрать фото")
 	photo_visible = false
@@ -799,9 +983,10 @@ func _marat() -> void:
 		["Марат", "Говорит, с ним прёт. Ты у него после матча спроси."],
 		["Гена", "У меня поезд до конца матча."],
 		["Марат", "Ну тогда до матча."],
-		["Марат", "Беги по Левобережью к Лукашевича. Через площадь к зрительскому входу G-Drive Арены."],
+		["Марат", "Дойди до остановки и садись до ХК «Авангард». Оттуда через площадь к зрительскому входу."],
 	], "К арене")
 	marat_spoken = true
+	_yard_checkpoint(MARAT, Photo.RECOVERED, false)
 
 
 func _finish() -> void:
@@ -839,18 +1024,57 @@ func _objective() -> String:
 			if player.position.x > LEFT_BANK: return "По спуску на левый берег Иртыша →"
 			return "Дождись паузы и перепрыгни разрыв →"
 		Place.KIROVSK:
-			if not yard_entered: return "Тротуар занят · сверни во двор"
 			if photo == Photo.STOLEN: return "Догони парня с фотографией →"
 			if photo == Photo.DROPPED: return "Подбери фотографию у шиномонтажа"
-			if marat_spoken: return "Пешком к Лукашевича и зрительскому входу →"
+			if marat_spoken: return "К остановке «Администрация Кировского округа» →"
 			if photo == Photo.RECOVERED: return "Марат ждёт у шиномонтажа →"
-			return "Через дворы к гаражам →"
+			return ["По Суворова к кольцу →", "По Володарского до Димитрова →",
+				"Через Граничную к путепроводу →", "С Торговой на Сибирскую →",
+				"По Профинтерна до Кошевого →", "Вдоль площади к шиномонтажу →",
+				"На площадку шиномонтажа →", "К остановке →"][yard_section]
 		Place.ARENA: return "Через площадь к зрительскому входу № 3 →"
 		Place.FOYER: return "Бесы · глава пройдена"
 	return ""
 
 
+# The same point/radius tests as interact() define the zone boundaries,
+# including the height along the sloped floor and overlapping actions.
+func _interaction_zone() -> int:
+	var x := player.position.x
+	match place:
+		Place.STATION: return int(_near(HALL_DOOR, 45))
+		Place.HALL:
+			return int(_near(LOST_FOUND, 44)) | (int(_near(913, 53)) << 1) \
+				| (int(_near(112, 48)) << 2) | (int(x < 168) << 3)
+		Place.PLATFORM: return int(_near(READER, 42)) | (int(_near(102, 51)) << 1)
+		Place.GATE: return int(_near(SNOW_GATE, 40))
+		Place.RIVER: return int(x > 595)
+		Place.BRIDGE:
+			return int(x < BRIDGE_DECK) | (int(x > LEFT_BANK) << 1) \
+				| (int(x >= PARK_TURN) << 2) | (int(x >= SUVOROV_APPROACH) << 3)
+		Place.KIROVSK:
+			if photo == Photo.DROPPED:
+				return int(_near(DROP, 37))
+			if photo == Photo.RECOVERED and not marat_spoken:
+				return int(_near(MARAT, 45)) << 1
+		Place.ARENA: return int(x < 575)
+	return 0
+
+
+func _objective_state() -> Array:
+	return [place, photo, ticket_scanned, shovelfuls, ball_started, ball_finished,
+		left_checkpoint, yard_section, marat_spoken, wind, _cue_time > 0.0, _busy, complete]
+
+func _update_ui_state() -> void:
+	if _interaction_zone() != _ui_zone:
+		interaction_zone_changed.emit()
+	elif _objective_state() != _ui_story:
+		objective_changed.emit()
+
+
 func _refresh_ui() -> void:
+	_ui_zone = _interaction_zone()
+	_ui_story = _objective_state()
 	var title := TITLES[place]
 	if place == Place.HALL and player.position.x < 168:
 		title = "Омск-Пассажирский · тамбур"
@@ -858,8 +1082,10 @@ func _refresh_ui() -> void:
 		title = "Иртышская набережная" if not ball_finished else "Ленинградская площадь"
 	elif place == Place.BRIDGE and player.position.x >= PARK_TURN:
 		title = "Левый берег · к Старому Кировску" if player.position.x < SUVOROV_APPROACH else "Улица Суворова"
-	elif place == Place.KIROVSK and player.position.x > 1110:
-		title = "Старый Кировск · гаражи"
+	elif place == Place.KIROVSK:
+		title = ["Улица Суворова", "Улица Володарского", "Димитрова · Граничная",
+			"Карбышево-1 · Торговая", "Улица Профинтерна", "Профинтерна, 15",
+			"Шиномонтаж Марата", "Улица Бетховена"][yard_section]
 	if _title.text != title:
 		_title.text = title
 	_title.visible = place != Place.ARENA or player.position.x < 575

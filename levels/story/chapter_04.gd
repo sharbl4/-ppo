@@ -86,6 +86,9 @@ var prints: Array[Vector2] = []
 var _geometry: Node2D
 var _scenery: ART
 var _actors: ART
+var _decor: ART
+var _decor_age := 0.0
+var _painted_print_x := INF
 var _layer: CanvasLayer
 var _title: Label
 var _goal_line: Label
@@ -102,6 +105,9 @@ var _lyuba_met: bool = false
 var _stepanych_met: bool = false
 var _last_gate: Gate = Gate.REST
 var _last_print: float
+var _actor_pose: Array = []
+var _ride_background := ""
+var _ui_state: Array = []
 var _loop_wait: float = 0.0
 var _ice_window_used: bool = false
 
@@ -122,13 +128,19 @@ func _ready() -> void:
 	_scenery.chapter = self
 	_scenery.z_index = -2
 	add_child(_scenery)
+	_decor = ART.new()
+	_decor.chapter = self
+	_decor.street_decor = true
+	_decor.z_index = -1
+	add_child(_decor)
+	Settings.graphics_changed.connect(_refresh_decor)
 	_actors = ART.new()
 	_actors.chapter = self
 	_actors.actors = true
 	_actors.z_index = 1
 	add_child(_actors)
-	get_viewport().size_changed.connect(_scenery.queue_redraw)
 	_voice = _audio_player(-8.0)
+	_voice.finished.connect(Sfx.music.duck.bind(&"gate_bell", 0.0))
 	_ambient = _audio_player(-21.0)
 	_build_ui()
 	_set_place(Place.PORCH, 408.0, -1.0)
@@ -146,6 +158,7 @@ func _sound(kind: StringName) -> void:
 	if not _sounds.has(kind):
 		var duration: float = 1.2 if kind == &"bell" else 0.58
 		_sounds[kind] = AUDIO.clip(kind, duration)
+	Sfx.music.duck(&"gate_bell", -10.0 if kind == &"bell" else 0.0)
 	_voice.stream = _sounds[kind]
 	_voice.play()
 
@@ -217,6 +230,12 @@ func _button(caption: String, key: Key, callback: Callable) -> GameButton:
 
 
 func _set_place(next: Place, spawn: float, facing: float = 1.0) -> void:
+	_scenery.route_background = null
+	_scenery.route_background_path = ""
+	if place == Place.RIDE and next != Place.RIDE and not _ride_background.is_empty():
+		_scenery.route_background = UiRouter.take_stage(self, _ride_background) as Texture2D
+		_scenery.route_background_path = _ride_background
+		_ride_background = ""
 	place = next
 	clock = 0
 	prints.clear()
@@ -244,6 +263,7 @@ func _set_place(next: Place, spawn: float, facing: float = 1.0) -> void:
 	player.facing = facing
 	player.body.scale.x = facing
 	_move(spawn)
+	_update_music()
 	player.visible = place != Place.RIDE
 	GameState.set_checkpoint(player.position)
 	_title.text = TITLES[place]
@@ -257,9 +277,29 @@ func _set_place(next: Place, spawn: float, facing: float = 1.0) -> void:
 		_last_gate = Gate.REST
 	else:
 		_ambient.volume_db = -21.0
-	_scenery.queue_redraw()
+	_scenery.refresh_background()
+	_actor_pose.clear()
 	_actors.queue_redraw()
+	_refresh_decor()
 	_refresh_ui()
+
+
+func _update_music() -> void:
+	var track: StringName = &""
+	if place in [Place.EAST, Place.CROSSING, Place.WEST, Place.ASCENT, Place.THEATRE, Place.TARA, Place.GATE]:
+		track = &"lyubochka"
+	elif place == Place.STATION:
+		track = &"station"
+	Sfx.music.zone(self, track)
+	if place == Place.EAST:
+		Sfx.music.prepare(&"lyubochka_cue")
+	if track != &"lyubochka":
+		Sfx.music.cancel_cue()
+		Sfx.music.duck(&"gate_bell", 0.0)
+	if place == Place.ASCENT:
+		Sfx.music.speaker(&"shop", player, Vector2(LOOP_START, 204), 245.0)
+	else:
+		Sfx.music.remove_speaker(&"shop", true)
 
 
 func _solid(rect: Rect2) -> void:
@@ -309,11 +349,50 @@ func _physics_process(delta: float) -> void:
 		_follow_route()
 	if place == Place.GATE and not complete:
 		_tick_gate(delta)
-	_actors.queue_redraw()
-	_refresh_ui()
+	_sync_ui()
+
+
+func _process(delta: float) -> void:
+	if UiRouter.is_busy():
+		return
+	if place in [Place.RIDE, Place.ASCENT, Place.GATE] or (Settings.background_animations
+			and place in [Place.CROSSING, Place.STATION]) or phone_up:
+		_actors.queue_redraw()
+	else:
+		var pose := [lyuba_pose, lyuba_walk, phone_up, stepanych_pose, mitten_returned,
+			ticket_closeup, reaching_ticket, reach_progress]
+		var print_x: float = prints.back().x if not prints.is_empty() else INF
+		if pose != _actor_pose or (Settings.decorative_effects > 0 and print_x != _painted_print_x):
+			_actor_pose = pose
+			_painted_print_x = print_x
+			_actors.queue_redraw()
+	if not _decor.visible:
+		return
+	_decor_age += delta / maxf(Engine.time_scale, 0.001)
+	var view := _decor_view()
+	var interval := 1.0 / 18.0 if Settings.world_resolution == 0 else 0.0
+	if not _decor.street_decor_view.encloses(view.grow(12.0)) or (
+			Settings.background_animations and _decor_age >= interval):
+		_refresh_decor()
+
+
+func _decor_view() -> Rect2:
+	var extent := get_viewport_rect().size / camera.zoom
+	return Rect2(camera.get_screen_center_position() - extent * 0.5, extent)
+
+
+func _refresh_decor() -> void:
+	_decor.visible = place == Place.EAST or (Settings.background_animations
+		and Settings.decorative_effects > 0 and place not in [Place.RIDE, Place.CROSSING])
+	_decor_age = 0.0
+	_decor.street_decor_view = _decor_view().grow(72.0)
+	_decor.street_decor_time = clock
+	_decor.queue_redraw()
 
 
 func _remember_prints() -> void:
+	if Settings.decorative_effects == 0:
+		return
 	var x: float = player.position.x
 	if place == Place.CROSSING or not player.is_on_floor() or absf(x - _last_print) < 17:
 		return
@@ -360,6 +439,10 @@ func _walk_ascent(x: float) -> void:
 	if x < 23:
 		_set_place(Place.WEST, PLAZA_EXIT - 27, -1.0)
 		return
+	if not (flyer or crowd_passed) and x >= PROMOTER - 43 \
+			and absf(player.velocity.x) > 1.0 and _can_join_crowd():
+		crowd_passed = true
+		Sfx.play(&"ui_tick")
 	if crowd_passed and x > THEATRE_EXIT:
 		_set_place(Place.THEATRE, 100)
 		return
@@ -405,6 +488,7 @@ func _repeat_plaza() -> void:
 	_loop_wait = 0.5
 	prints.clear()
 	_move(LOOP_START)
+	Sfx.music.reset_speaker(&"shop")
 	_sound(&"stage")
 	if leaflet_loops == 1:
 		_say([["Гена", "Опять сцена. Я ведь только что вышел с площади."]])
@@ -496,7 +580,6 @@ func _action() -> String:
 			if mitten_held and _near(MANHOLE, 47): return "Вернуть рукавицу"
 		Place.ASCENT:
 			if not (mitten_held or mitten_returned) and _near(MITTEN, 28): return "Поднять рукавицу"
-			if not (flyer or crowd_passed) and _can_join_crowd(): return "Влиться в группу"
 		Place.GATE:
 			if (ice_seen and not gate_opened and not _ice_window_used
 					and gate_state() == Gate.OPEN and _near(ICE, 34)):
@@ -516,9 +599,6 @@ func interact() -> void:
 			mitten_returned = true
 			_say([["Степаныч", "Спасибо. Дальше мимо театра. За изгибом Ленина сверни на Тарскую, к фонтану."],
 				["Степаныч", "У ворот жди зелёного сигнала у фонаря. Заслышишь колокол — отойди назад."]])
-		"Влиться в группу":
-			crowd_passed = true
-			Sfx.play(&"ui_tick")
 		"Сбить наледь":
 			ice_break_x = player.position.x
 			gate_opened = true
@@ -551,7 +631,23 @@ func _gate_cue() -> String:
 		_: return "ЗАКРЫТО"
 
 
+func _story_ui_state() -> Array:
+	var gate_ui: Array = []
+	if place == Place.GATE:
+		gate_ui = [gate_state(), gate_opened, gate_latch >= 1.85, ice_seen, _ice_window_used,
+			player.position.x < GATE_START, _near(ICE, 34),
+			ceili(GATE_WARN_AT - gate_age) if gate_state() == Gate.OPEN and not gate_opened else 0]
+	return [place, _busy, _dialogue != null, _action(), _can_take_flyer(), ticket_inside,
+		_stepanych_met, flyer, crowd_passed, player.position.x > LOOP_START - 70, gate_ui]
+
+
+func _sync_ui() -> void:
+	if _story_ui_state() != _ui_state:
+		_refresh_ui()
+
+
 func _refresh_ui() -> void:
+	_ui_state = _story_ui_state()
 	var hint: String = ""
 	var cue: String = ""
 	match place:
@@ -601,6 +697,7 @@ func _say(lines: Array, caption: String = "Готово") -> void:
 	_freeze(true)
 	_dialogue = TALK.new()
 	_dialogue.play(_layer, lines, {}, caption)
+	_sync_ui()
 	await _dialogue.closed
 	_dialogue = null
 	_freeze(false)
@@ -615,6 +712,7 @@ func _meet_lyuba() -> void:
 	_freeze(true)
 	await _beat(0.36)
 	_sound(&"creak")
+	Sfx.music.cue(&"lyubochka_cue")
 	await create_tween().tween_property(self, ^"lyuba_pose", 1.0, 0.62).finished
 	await _beat(0.21)
 	await create_tween().tween_property(self, ^"lyuba_walk", 1.0, 0.93).finished
@@ -648,9 +746,14 @@ func _ride(next: Place, spawn: float) -> void:
 	_freeze(true)
 	ride_to_station = next == Place.STATION
 	_set_place(Place.RIDE, 320)
+	if not Settings.background_animations and Settings.decorative_effects == 0 \
+			and OS.get_environment("OMSK_ROUTE_PREFETCH") != "off":
+		_ride_background = "res://assets/sprites/performance/chapter_04-%02d.png" % next
+		UiRouter.prepare_stage(self, _ride_background)
 	await _beat(2.15)
 	_set_place(next, spawn)
 	if next == Place.STATION:
+		UiRouter.prepare_stage(self, Levels.CHAPTER_FIVE, "PackedScene")
 		await _arrival()
 	else:
 		_freeze(false)
@@ -688,4 +791,4 @@ func _arrival() -> void:
 		"ambience_position": _ambient.get_playback_position(),
 	}
 	GameState.finish_level(level_path)
-	GameState.change_level(Levels.CHAPTER_FIVE, true)
+	GameState.change_level(Levels.CHAPTER_FIVE)
