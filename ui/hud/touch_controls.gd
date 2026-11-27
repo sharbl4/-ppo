@@ -55,6 +55,9 @@ func bind_story_actions(buttons: HFlowContainer, primary: GameButton, secondary:
 	buttons.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	buttons.minimum_size_changed.connect(_fit_story_actions)
 	for button: Control in buttons.get_children():
+		if button is GameButton and (button == _primary or button in _secondary):
+			button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			button.icon_name = &"action-a" if button == _primary else &"action-b"
 		button.visibility_changed.connect(_fit_story_actions)
 		button.minimum_size_changed.connect(_fit_story_actions)
 	_fit_story_actions()

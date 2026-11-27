@@ -40,6 +40,12 @@ unique_name_in_owner = true
 layout_mode = 2
 title = "Выбор уровня"
 
+[node name="PortraitTopGap" type="Control" parent="Margin/Layout"]
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
 [node name="Stage" type="HBoxContainer" parent="Margin/Layout"]
 layout_mode = 2
 size_flags_vertical = 3
@@ -81,3 +87,9 @@ size_flags_horizontal = 4
 text = "Играть"
 script = ExtResource("8_button")
 icon_name = &"play"
+
+[node name="PortraitBottomGap" type="Control" parent="Margin/Layout"]
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2

@@ -429,6 +429,8 @@ func _animate(delta: float, fall_speed: float) -> void:
 
 ## Облачко пыли у ног. Кладём в уровень, чтобы осталось на месте
 func _spawn_dust() -> void:
+	if Settings.decorative_effects == 0:
+		return
 	var dust: Node2D = DUST_SCENE.instantiate()
 	get_parent().add_child(dust)
 	dust.global_position = Vector2(global_position.x, _bottom_y())

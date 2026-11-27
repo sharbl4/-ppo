@@ -180,6 +180,7 @@ func reset_hints() -> void:
 func reset() -> void:
 	records = {}
 	story_items = {}
+	SaveStore.data.erase("story_checkpoint")
 	_completed_levels = {}
 	_held_tokens = 0
 	wallet_tokens = 0

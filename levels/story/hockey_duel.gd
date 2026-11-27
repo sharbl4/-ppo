@@ -15,7 +15,6 @@ const LANES := [237.0, 278.0]
 const GOAL_HALF := 16.0
 const SHOT_SPEED := 445.0
 const ICE_DRAG := 54.0
-const AIM_ANGLES := [0.0, -0.25, -0.43, 0.25, 0.43]
 const WINDUP_TIME := 1.65
 const MAX_PICKUP_SPEED := 195.0
 
@@ -51,7 +50,6 @@ var trial_braked := false
 var received_rebound := false
 var last_reason := ""
 var aim_direction := Vector2.RIGHT
-var aim_slot := 0
 var damir_state: StringName = &"idle"
 var damir_stick_angle := 0.0
 var skater_facing := 1.0
@@ -92,7 +90,6 @@ func reset(next_phase: int, training: bool = false) -> void:
 	trial_shot = false
 	trial_braked = false
 	received_rebound = false
-	aim_slot = 0
 	aim_direction = Vector2.RIGHT
 	damir_state = &"idle"
 	damir_stick_angle = 0
@@ -126,33 +123,24 @@ func pick() -> bool:
 	owner = "gena"
 	puck_velocity = Vector2.ZERO
 	trial_picked = true
-	aim_slot = 0
-	aim_direction = Vector2.RIGHT
 	_place_held_puck()
 	sound.emit(&"pickup")
 	return true
 
 
-func change_aim() -> void:
-	if active and held:
-		aim_slot = (aim_slot + 1) % AIM_ANGLES.size()
-		aim_direction = Vector2.from_angle(AIM_ANGLES[aim_slot])
-		_place_held_puck()
-
-
-func release() -> bool:
-	if not active or not held:
-		return false
-	held = false
-	owner = "loose"
-	pickup_delay = 0.18
-	puck_velocity = Vector2(speed, speed_y) * 0.3
-	return true
+func look_towards(input_direction: Vector2) -> void:
+	if input_direction.length_squared() > 0.01:
+		aim_direction = input_direction.normalized()
+		if absf(input_direction.x) > 0.1:
+			skater_facing = signf(input_direction.x)
 
 
 func shoot() -> bool:
+	if not held:
+		pick()
 	if not active or not held:
 		return false
+	_place_held_puck()
 	held = false
 	owner = "gena"
 	trial_shot = true
@@ -189,10 +177,6 @@ func _tick(dt: float, axis_x: float, switch_lane: bool, axis_y: float) -> void:
 	elapsed += dt
 	pickup_delay = maxf(0, pickup_delay - dt)
 	goal_y = _goal_at(elapsed)
-	if phase == 2:
-		var distance := maxf(0, GOAL_LINE + RADIUS - (skater.x + 14)) / aim_direction.x
-		var duration := (SHOT_SPEED - sqrt(maxf(0, SHOT_SPEED * SHOT_SPEED - 2 * ICE_DRAG * distance))) / ICE_DRAG
-		next_goal_y = _goal_at(elapsed + duration)
 	if switch_lane:
 		lane = 1 - lane
 		lane_target = true
@@ -202,6 +186,11 @@ func _tick(dt: float, axis_x: float, switch_lane: bool, axis_y: float) -> void:
 	if lane_target:
 		var distance: float = LANES[lane] - skater.y
 		target_y = clampf(distance * 8.0, -123.0, 123.0)
+	look_towards(Vector2(axis_x, axis_y))
+	if phase == 2:
+		var distance := maxf(0, GOAL_LINE + RADIUS - (skater.x + aim_direction.x * 14)) / maxf(aim_direction.x, 0.1)
+		var duration := (SHOT_SPEED - sqrt(maxf(0, SHOT_SPEED * SHOT_SPEED - 2 * ICE_DRAG * distance))) / ICE_DRAG
+		next_goal_y = _goal_at(elapsed + duration)
 	speed_y = move_toward(speed_y, target_y, 460.0 * dt)
 	var prior := speed
 	var braking := is_zero_approx(axis_x) or axis_x * speed < 0
@@ -210,8 +199,6 @@ func _tick(dt: float, axis_x: float, switch_lane: bool, axis_y: float) -> void:
 	skater = skater.clamp(Vector2(LEFT + 12, TOP + 9), Vector2(GOAL_LINE - 20, BOTTOM - 9))
 	if not lane_target:
 		lane = 0 if skater.y < 258 else 1
-	if absf(speed) > 10:
-		skater_facing = signf(speed)
 	trial_slid = trial_slid or absf(speed) > 52 or absf(speed_y) > 48
 	trial_braked = trial_braked or (trial_slid and braking and absf(prior) > 28 and absf(speed) < absf(prior))
 	if held:
@@ -222,6 +209,9 @@ func _tick(dt: float, axis_x: float, switch_lane: bool, axis_y: float) -> void:
 		return
 	_move_puck(dt, previous_goal)
 	if not active:
+		return
+	if pick():
+		idle = 0.0
 		return
 	idle = idle + dt if puck_velocity.length() < 8 else 0.0
 	if not practice and (idle > 13 or elapsed > 75):
@@ -259,7 +249,7 @@ func _update_damir(dt: float) -> bool:
 
 	var guard := Vector2(408, goal_y)
 	var gap := damir.distance_to(skater)
-	went_around = went_around or (bank_return and skater.x > damir.x + 18)
+	went_around = went_around or skater.x > damir.x + 18
 	if not held or gap > 105:
 		poke_timer = 0
 		damir_state = &"guard"
@@ -270,7 +260,9 @@ func _update_damir(dt: float) -> bool:
 	damir_stick_angle = -minf(0.8, poke_timer * 1.8)
 	damir = damir.move_toward(skater, dt * (95 if poke_timer > 0.30 else 45))
 	if damir.distance_to(puck) < 17 and poke_timer > 0.30:
-		release()
+		held = false
+		owner = "loose"
+		pickup_delay = 0.18
 		puck_velocity = Vector2(-145, -45)
 		poke_timer = 0
 		sound.emit(&"board")
@@ -326,6 +318,9 @@ func _move_puck(dt: float, previous_goal: float) -> void:
 			var crossing_y := lerpf(previous.y, puck.y, crossing)
 			var crossing_goal := lerpf(previous_goal, goal_y, (i + crossing) / steps)
 			if absf(crossing_y - crossing_goal) < GOAL_HALF - RADIUS - POST_RADIUS:
+				if not practice and phase == 3 and not (bank_return and went_around):
+					retry("Обойди Дамира и используй отскок от борта")
+					return
 				active = false
 				goal_scored.emit(phase)
 				return

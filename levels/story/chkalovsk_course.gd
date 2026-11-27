@@ -131,7 +131,8 @@ func _ready() -> void:
 		_smoke_layer = Node2D.new()
 		_smoke_layer.draw.connect(_draw_chimneys)
 		add_child(_smoke_layer)
-	set_process(_smoke_layer != null)
+	Settings.graphics_changed.connect(_apply_smoke_settings)
+	_apply_smoke_settings()
 	queue_redraw()
 
 
@@ -388,6 +389,17 @@ func _draw_canopy(surface: Rect2) -> void:
 		draw_line(Vector2(x+rib,y+3), Vector2(x+rib-3,y+10), ART.GLASS, 2)
 	draw_rect(Rect2(x,y,w,3), ART.SNOW)
 
+
+
+func _apply_smoke_settings() -> void:
+	if _smoke_layer == null:
+		set_process(false)
+		return
+	_smoke_layer.visible = Settings.decorative_effects > 0
+	set_process(_smoke_layer.visible and Settings.background_animations)
+	if not Settings.background_animations:
+		_smoke_phase = 0.0
+		_smoke_layer.queue_redraw()
 
 
 func _process(delta: float) -> void:

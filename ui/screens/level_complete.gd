@@ -89,7 +89,9 @@ func _fill_rows() -> void:
 	if index >= 0:
 		_level_title.text = Levels.LIST[index]["title"]
 	else:
-		_level_title.text = GameState.last_level_path.get_file().get_basename()
+		_level_title.text = Levels.archived_title(GameState.last_level_path)
+		if _level_title.text.is_empty():
+			_level_title.text = GameState.last_level_path.get_file().get_basename()
 
 	var record: Dictionary = Progress.get_record(GameState.last_level_path)
 	var time_text: String = "Время: " + GameState.format_time(GameState.last_level_time)
@@ -141,17 +143,17 @@ func _add_row(label_name: String, icon: StringName, text: String, is_record: boo
 
 ## «Дальше», «Финал» или «К уровням» — смотря что за уровень пройден
 func _setup_next_button() -> void:
-	var index: int = Levels.find(GameState.last_level_path)
-	if index >= 0 and Levels.LIST[index]["kind"] != "main" and GameState.last_next_level.is_empty():
-		_next_button.text = "К уровням"
-		_next_target = LEVEL_SELECT
-	elif GameState.last_next_level != "":
+	var next := GameState.last_next_level
+	if not next.is_empty() and (UiRouter.allow_level_fixtures or not Levels.is_retired(next)):
 		_next_button.text = "Дальше"
-		_next_target = GameState.last_next_level
-	else:
+		_next_target = next
+	elif GameState.last_level_path == Levels.CHAPTER_SIX:
 		_next_button.text = "Финал"
 		_next_button.icon_name = &"trophy"
 		_next_target = FINAL_SCENE
+	else:
+		_next_button.text = "К уровням"
+		_next_target = LEVEL_SELECT
 
 
 ## Строки по очереди, кнопки — в конце. Под шторкой — ждём, пока она поднимется

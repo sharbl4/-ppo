@@ -34,6 +34,11 @@ var max_share: float = UiTokens.SHEET_MAX_HEIGHT:
 	set(value):
 		max_share = value
 		_layout()
+## Желаемая ширина до учёта безопасной области.
+var preferred_width: float = UiTokens.SHEET_WIDTH:
+	set(value):
+		preferred_width = value
+		_layout()
 ## Высота всегда max_share экрана, а не по содержимому (вкладки разной длины — шторка
 ## не прыгает при переключении)
 var fixed_height: bool = false:
@@ -115,7 +120,7 @@ func _init() -> void:
 	bottom_bar.child_entered_tree.connect(func(_child: Node) -> void: bottom_bar.visible = true)
 	bottom_bar.minimum_size_changed.connect(_layout)
 
-	_scroll = ScrollContainer.new()
+	_scroll = preload("res://ui/components/drag_scroll.gd").new()
 	# Содержимое прокручивается при крайней тесноте и не расширяет панель за safe area.
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -202,7 +207,7 @@ func _layout() -> void:
 		return
 	_safe_insets = SafeArea.viewport_insets(get_viewport())
 	var safe_width: float = maxf(size.x - _safe_insets.x - _safe_insets.z, 0.0)
-	_panel.size = Vector2(minf(UiTokens.SHEET_WIDTH, safe_width), sheet_height())
+	_panel.size = Vector2(minf(preferred_width, safe_width), sheet_height())
 	_place()
 
 

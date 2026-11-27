@@ -12,13 +12,27 @@ const GLASS_DUSK: Color = Color("536a85")
 
 var dynamic: bool = false
 var cctv: bool = false
-var animate_porch: bool = false
+var animate_porch: bool = false:
+	set(value):
+		animate_porch = value
+		if is_node_ready():
+			_apply_graphics()
 var _record_time: float = 0.0
 var _porch_phase: float = 0.0
 
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	Settings.graphics_changed.connect(_apply_graphics)
+	_apply_graphics()
+
+
+func _apply_graphics() -> void:
+	queue_redraw()
+	set_process(dynamic or (animate_porch and Settings.background_animations))
+	if animate_porch and not Settings.background_animations:
+		_porch_phase = 0.0
+		queue_redraw()
 
 
 func _process(delta: float) -> void:
@@ -42,6 +56,8 @@ func _draw() -> void:
 			chapter.Place.EXAM_ROOM: _exam_chalk()
 			chapter.Place.LAB: _lab_motion()
 			chapter.Place.LOBBY: _gate_motion()
+		return
+	if _draw_prepared_background():
 		return
 	match chapter.place:
 		chapter.Place.FLOOR4: _fourth_floor(width)

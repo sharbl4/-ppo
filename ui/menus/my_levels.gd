@@ -24,6 +24,7 @@ var _edit_button: GameButton
 
 
 func _ready() -> void:
+	Sfx.music.zone(self, &"menu")
 	_detail_scroll.get_v_scroll_bar().custom_minimum_size.x = UiTokens.SPACE_2
 	header.back_pressed.connect(go_back)
 	create_button.pressed.connect(_show_create_sheet)

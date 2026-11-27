@@ -77,7 +77,7 @@ horizontal_alignment = 1
 [node name="Role" type="Label" parent="Margin/Layout/Center/Card/Lines/People/August"]
 layout_mode = 2
 theme_type_variation = &"LabelCaption"
-text = "код"
+text = "бэкенд и редактор уровней"
 horizontal_alignment = 1
 
 [node name="Anton" type="VBoxContainer" parent="Margin/Layout/Center/Card/Lines/People"]
@@ -92,7 +92,7 @@ horizontal_alignment = 1
 [node name="Role" type="Label" parent="Margin/Layout/Center/Card/Lines/People/Anton"]
 layout_mode = 2
 theme_type_variation = &"LabelCaption"
-text = "графика"
+text = "левел-дизайн и фронтенд"
 horizontal_alignment = 1
 
 [node name="University" type="Label" parent="Margin/Layout/Center/Card/Lines"]

@@ -33,6 +33,7 @@ var _dragging: bool = false
 var _press_x: float = 0.0
 var _drag_from: float = 0.0
 var _drag_speed: float = 0.0
+var _pan_steps := 0.0
 # Рисунок самой карусели — маска, поэтому рамка фокуса рисуется отдельно.
 var _frame: Control = Control.new()
 
@@ -55,6 +56,8 @@ func add_item(item: Control) -> void:
 	item.custom_minimum_size = card_size
 	item.size = card_size
 	item.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for child: Control in item.find_children("*", "Control", true, false):
+		child.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# Подписи с переносом пересчитывают высоту, когда узнают ширину, — подгоняем размер
 	item.minimum_size_changed.connect(_place, CONNECT_DEFERRED)
 	_items.append(item)
@@ -187,6 +190,8 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		accept_event()
 		if event.pressed:
+			if _tween != null:
+				_tween.kill()
 			_pressed = true
 			_dragging = false
 			_press_x = event.position.x
@@ -207,6 +212,18 @@ func _gui_input(event: InputEvent) -> void:
 			var limit: float = UiTokens.CAROUSEL_OVERSCROLL
 			_shown = clampf(_drag_from - shift / step(), -limit, _items.size() - 1 + limit)
 			_drag_speed = event.velocity.x
+	elif event is InputEventMouseButton and event.pressed and event.button_index in [
+			MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_RIGHT, MOUSE_BUTTON_WHEEL_DOWN]:
+		var backwards: bool = event.button_index in [MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_UP]
+		select(current + (-1 if backwards else 1))
+		accept_event()
+	elif event is InputEventPanGesture and absf(event.delta.x) >= absf(event.delta.y):
+		_pan_steps += event.delta.x
+		var step_count := int(_pan_steps)
+		if step_count != 0:
+			_pan_steps -= float(step_count)
+			select(current + step_count)
+		accept_event()
 	elif event.is_action_pressed("ui_left"):
 		accept_event()
 		select(current - 1)

@@ -96,7 +96,15 @@ var campus_pass: bool = false
 var _checkpoint_place: Place = Place.NEFTE
 var _checkpoint_x: float = 90.0
 var double: DOUBLE
-var goal: String = ""
+var goal: String = "":
+	set(value):
+		if goal == value:
+			return
+		goal = value
+		if is_instance_valid(_goal):
+			_goal.text = goal
+var _button_labels: Dictionary[GameButton, String] = {}
+var _throw_count := -1
 var complete: bool = false
 var door_open: float = 0.0
 
@@ -104,6 +112,11 @@ var _solids: Node2D
 var _side_tokens: Dictionary[SIDE_ROUTE.Style, bool] = {}
 var _hazards: HAZARDS
 var _view: Node2D
+var _street_ambience: Node2D
+var _snowball_art: Node2D
+var _snowball_drawn := false
+var _ambience_age := 0.0
+var _ambience_view := Rect2()
 var _layer: CanvasLayer
 var _dialogue: TALK
 var _title: Label
@@ -147,6 +160,17 @@ func _ready() -> void:
 	_view.chapter = self
 	_view.z_index = -2
 	add_child(_view)
+	_street_ambience = ART.new()
+	_street_ambience.chapter = self
+	_street_ambience.street_layer = ART.StreetLayer.AMBIENCE
+	_street_ambience.z_index = _view.z_index
+	add_child(_street_ambience)
+	_snowball_art = ART.new()
+	_snowball_art.chapter = self
+	_snowball_art.street_layer = ART.StreetLayer.SNOWBALL
+	_snowball_art.z_index = _view.z_index
+	add_child(_snowball_art)
+	Settings.graphics_changed.connect(_refresh_ambience)
 	_voice = AudioStreamPlayer.new()
 	_voice.bus = &"SFX"
 	_voice.volume_db = -8
@@ -263,6 +287,7 @@ func _set_place(next: Place, spawn: float, carry_walk: bool = false) -> void:
 	player.fall_limit_y = 368
 	player.speed = _normal_speed
 	_move(spawn, not carry_walk)
+	_update_music()
 	door_open = 0.0
 	if place == Place.COURT and not campus_pass:
 		double.reset()
@@ -275,7 +300,13 @@ func _set_place(next: Place, spawn: float, carry_walk: bool = false) -> void:
 	_title_motion = create_tween()
 	_title_motion.tween_interval(3.0)
 	_title_motion.tween_property(_title, ^"modulate:a", 0.0, 0.3)
+	if place == Place.FLOOR4:
+		UiRouter.prepare_stage(self, Levels.CHAPTER_THREE, "PackedScene")
+	else:
+		UiRouter.clear_stage()
 	_view.refresh_background()
+	_refresh_ambience()
+	_snowball_art.queue_redraw()
 	match place:
 		Place.BUS:
 			ride = Ride.SEAT
@@ -297,6 +328,20 @@ func _set_place(next: Place, spawn: float, carry_walk: bool = false) -> void:
 		Place.COURT:
 			goal = "Покажи пропуск у двери" if campus_pass else ROUTE.DESTINATIONS[&"COURT"]
 		_: goal = ROUTE.DESTINATIONS[_place_key()]
+	_update_buttons()
+
+
+func _update_music() -> void:
+	if place == Place.BUS:
+		Sfx.music.zone(self, &"bus73", player, Vector2(486, 250), 520.0)
+		return
+	var leg := ROUTE.LEGS.find(_place_key())
+	var track: StringName = &""
+	if place == Place.REFINERY or (leg >= 0 and leg < ROUTE.LEGS.find(&"COURT")):
+		track = &"neftyaniki"
+	elif place == Place.COURT:
+		track = &"double"
+	Sfx.music.zone(self, track)
 
 
 func _place_key() -> StringName:
@@ -375,6 +420,7 @@ func _travel(next: Place, spawn: float, carry_walk: bool = false) -> void:
 
 func _say(lines: Array) -> void:
 	_busy = true
+	_buttons.hide()
 	_release()
 	player.set_physics_process(false)
 	_dialogue = TALK.new()
@@ -383,6 +429,8 @@ func _say(lines: Array) -> void:
 	_dialogue = null
 	_busy = false
 	player.set_physics_process(true)
+	_update_buttons()
+	_buttons.show()
 
 
 func _sound(kind: StringName) -> void:
@@ -392,10 +440,40 @@ func _sound(kind: StringName) -> void:
 	_voice.play()
 
 
+func _process(delta: float) -> void:
+	if UiRouter.is_busy():
+		return
+	if _view.needs_live_redraw():
+		_view.queue_redraw()
+	var airborne := not shot.is_empty()
+	if airborne or _snowball_drawn:
+		_snowball_art.queue_redraw()
+	_snowball_drawn = airborne
+	if not _street_ambience.visible:
+		return
+	var view := _street_camera_view()
+	_ambience_age += delta / maxf(Engine.time_scale, 0.001)
+	var interval := 1.0 / 24.0 if Settings.decorative_effects == 1 else 0.0
+	if _ambience_age >= interval or not _ambience_view.encloses(view.grow(12.0)):
+		_refresh_ambience()
+
+
+func _street_camera_view() -> Rect2:
+	var extent := get_viewport_rect().size / camera.zoom
+	return Rect2(camera.get_screen_center_position() - extent * 0.5, extent)
+
+
+func _refresh_ambience() -> void:
+	_street_ambience.visible = place != Place.BUS and not _view._is_omgtu_interior(place) \
+		and Settings.background_animations and Settings.decorative_effects > 0
+	_ambience_age = 0.0
+	_ambience_view = _street_camera_view().grow(72.0)
+	_street_ambience.visual_time = clock
+	_street_ambience.queue_redraw()
+
+
 func _physics_process(delta: float) -> void:
 	clock += delta
-	if place != Place.LOBBY and place < Place.FLOOR2:
-		_view.queue_redraw()
 	if _busy or _traveling or _phone != null or UiRouter.is_busy():
 		_buttons.hide()
 		return
@@ -470,6 +548,9 @@ func _near(x: float, radius: float = 38) -> bool:
 
 
 func _refresh(button: GameButton, label: String, key: String) -> void:
+	if _button_labels.get(button, "") == label and _button_labels.has(button):
+		return
+	_button_labels[button] = label
 	button.visible = not label.is_empty()
 	button.text = label + (" · " + key if not OS.has_feature("mobile") else "")
 
@@ -478,9 +559,13 @@ func _update_buttons() -> void:
 	_refresh(_act, _action(), "E")
 	_refresh(_alt, _alternative(), "Q")
 	var throwing: bool = (place == Place.REFINERY and bird == Bird.THIEF) or (place == Place.COURT and double.phase == DOUBLE.Phase.ICE)
-	_refresh(_throw, "Снежок %d" % snow if throwing else "", "F")
-	_throw.disabled = snow == 0 or not shot.is_empty()
-	_goal.text = goal
+	var count := snow if throwing else -1
+	if count != _throw_count or not _button_labels.has(_throw):
+		_throw_count = count
+		_refresh(_throw, "Снежок %d" % snow if throwing else "", "F")
+	var disabled := snow == 0 or not shot.is_empty()
+	if _throw.disabled != disabled:
+		_throw.disabled = disabled
 
 
 func _action() -> String:

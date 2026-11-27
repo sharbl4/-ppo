@@ -15,11 +15,12 @@ run/main_scene="res://ui/menus/splash.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 boot_splash/bg_color=Color(0.909804, 0.929412, 0.941176, 1)
 boot_splash/show_image=false
-config/icon="res://icon.svg"
+config/icon="res://assets/ui/branding/launcher-icon.png"
 
 [autoload]
 
 SaveStore="*res://autoload/save_store.gd"
+AuroraPerformance="*res://autoload/aurora_performance.gd"
 Settings="*res://autoload/settings.gd"
 Progress="*res://autoload/progress.gd"
 GameState="*res://autoload/game_state.gd"

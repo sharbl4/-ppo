@@ -39,6 +39,7 @@ func run() -> void:
 	test_old_save()
 	test_broken_save()
 	test_round_trip()
+	test_graphics()
 	test_apply_screen_and_sound()
 	await test_touch_and_hud()
 	await test_reduce_flashes()
@@ -59,6 +60,33 @@ func check(ok: bool, text: String) -> void:
 	else:
 		failed += 1
 		print("  ПРОВАЛ: ", text)
+
+
+func test_graphics() -> void:
+	var presets: Dictionary = settings.GraphicsPreset
+	write_save({"settings": {"music": 0.25, "world_resolution": 0, "background_animations": true}})
+	save_store.reload()
+	check(settings.graphics_preset == presets.CUSTOM and settings.world_resolution == 0
+			and settings.background_animations and settings.music_volume == 0.25,
+			"ручная графика мигрирует, звук сохраняется")
+	settings.set_graphics_preset(presets.PERFORMANCE)
+	check(settings.world_resolution == 0 and not settings.background_animations and settings.decorative_effects == 0,
+			"профиль производительности применяет три параметра")
+	settings.set_background_animations(true)
+	save_store.save()
+	save_store.reload()
+	check(settings.graphics_preset == presets.CUSTOM and settings.world_resolution == 0 and settings.background_animations,
+			"анимации включаются независимо от разрешения и сохраняются")
+	write_save({"settings": {"graphics_preset": presets.BALANCED, "world_resolution": 2,
+		"decorative_effects": 45, "background_animations": false}})
+	save_store.reload()
+	check(settings.graphics_preset == presets.BALANCED and settings.world_resolution == 2
+			and settings.decorative_effects == 1 and not settings.background_animations,
+			"при старте валидные ручные поля сохранены, испорченное поле восстановлено по пресету")
+	settings.set_graphics_preset(presets.BALANCED)
+	check(settings.world_resolution == 1 and settings.decorative_effects == 1, "баланс применяет средние параметры")
+	settings.set_graphics_preset(presets.QUALITY)
+	check(settings.world_resolution == 2 and settings.decorative_effects == 2, "качество применяет полные параметры")
 
 
 func frames(count: int) -> void:

@@ -102,6 +102,8 @@ func _snow_haze(w: float, t: float, count: int = 27) -> void:
 
 func _street_steam(x: float, base: float, t: float, strength: float = 1.0) -> void:
 	box(x - 3, base - 1, 6, 2, Color("768b8e"))
+	if not Settings.background_animations or Settings.decorative_effects == 0:
+		return
 	for i: int in 4:
 		var age: float = fposmod(t * 0.54 + i * 0.25 + x * 0.013, 1.0)
 		var drift: float = age * age * 13.0 + sin(age * TAU) * 1.8

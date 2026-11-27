@@ -20,21 +20,101 @@ const CINEMA: Texture2D = preload("res://assets/sprites/chkalovsk/kosmos_cinema.
 const LETOV: Texture2D = preload("res://assets/sprites/chkalovsk/letov_wall.svg")
 const BUS: Texture2D = preload("res://assets/sprites/chkalovsk/bus_73.svg")
 const HERO: Texture2D = preload("res://assets/sprites/characters/hero/student/idle.png")
+const BUS_WINDOW_PATH := "res://assets/sprites/performance/bus-window-city.png"
 
 var chapter: Node
 var chapter_two: bool = false
+var street_decor_only := false
+var district_decor_view := Rect2()
+var district_decor_clock := 0.0
+var baking_background := false
+var baking_bus_window := false
+var bus73_bake := ""
+static var _bus73_assets: Dictionary[String, Texture2D] = {}
+var _bus73_mode := OS.get_environment("OMSK_BUS73_BACKGROUND")
+static var _bus_window_city: Texture2D
+var route_background: Texture2D
+var route_background_path := ""
+var _prepared_path := ""
+var _prepared_texture: Texture2D
 var _palette: Array[Color] = [Color("9aabb5"), Color("a9b7be"), Color("8c9fab")]
 
 
 func _ready() -> void:
 	get_viewport().size_changed.connect(queue_redraw)
+	Settings.graphics_changed.connect(queue_redraw)
+
+
+func _prepared_background() -> Texture2D:
+	if baking_background or Settings.background_animations or Settings.decorative_effects != 0:
+		return null
+	var scene: String = chapter.scene_file_path.get_file().get_basename()
+	if scene == "chapter_03" and chapter.place == chapter.Place.FLOOR4 and chapter.exam_passed:
+		return null
+	var path := "res://assets/sprites/performance/%s-%02d.png" % [scene, chapter.place]
+	if route_background_path == path:
+		return route_background
+	if _prepared_path != path:
+		_prepared_path = path
+		_prepared_texture = load(path) if ResourceLoader.exists(path, "Texture2D") else null
+	return _prepared_texture
+
+
+func _draw_prepared_background() -> bool:
+	var texture := _prepared_background()
+	if texture == null:
+		return false
+	var scene: String = chapter.scene_file_path.get_file().get_basename()
+	var top: int = {"chapter_01": -25, "chapter_02": -30, "chapter_03": -30}.get(scene, 0)
+	if scene == "chapter_01" and chapter.place == chapter.Place.KOSMOS:
+		top = -90
+	_draw_background_texture(texture, top)
+	return true
+
+
+func _draw_background_texture(texture: Texture2D, top: int = 0) -> void:
+	draw_texture(texture, Vector2(0, top))
+	var size := texture.get_size()
+	var camera: Camera2D = chapter.camera
+	var left := minf(0, camera.limit_left)
+	var right := maxf(size.x, camera.limit_right)
+	var extra_sky := maxf(0, top - camera.limit_top)
+	var extra_floor := maxf(0, camera.limit_bottom - top - size.y)
+	_extend_background_vertically(texture, Rect2(0, top, size.x, size.y), 0, size.x, extra_sky, extra_floor)
+	if left < 0:
+		var side := Rect2(left, top, -left, size.y)
+		draw_texture_rect_region(texture, side, Rect2(0, 0, 1, size.y))
+		_extend_background_vertically(texture, side, 0, 1, extra_sky, extra_floor)
+	if right > size.x:
+		var side := Rect2(size.x, top, right - size.x, size.y)
+		draw_texture_rect_region(texture, side, Rect2(size.x - 1, 0, 1, size.y))
+		_extend_background_vertically(texture, side, size.x - 1, 1, extra_sky, extra_floor)
+
+
+func _extend_background_vertically(texture: Texture2D, area: Rect2, source_x: float, source_width: float,
+		extra_sky: float, extra_floor: float) -> void:
+	if extra_sky > 0:
+		draw_texture_rect_region(texture, Rect2(area.position.x, area.position.y - extra_sky, area.size.x, extra_sky),
+			Rect2(source_x, 0, source_width, 1))
+	if extra_floor > 0:
+		draw_texture_rect_region(texture, Rect2(area.position.x, area.end.y, area.size.x, extra_floor),
+			Rect2(source_x, area.size.y - 1, source_width, 1))
 
 
 func _draw() -> void:
+	if not bus73_bake.is_empty():
+		_draw_bus73_bake()
+		return
+	if baking_bus_window:
+		_window_view(0, 0, 217, 74, -16, 0.0)
+		return
 	if chapter_two:
 		draw_bus(true, true, chapter.window_time)
 		return
 	var stage: int = chapter.place
+	if street_decor_only:
+		_draw_street_decor(stage)
+		return
 	var w: int = chapter.WIDTHS[stage]
 	var t: float = chapter._clock
 	if stage == chapter.Place.BUS:
@@ -47,26 +127,44 @@ func _draw() -> void:
 		_coffee()
 		return
 	var sky_time: float = ambient_time(t)
-	_winter(w, stage, sky_time)
+	var prepared := _draw_prepared_background()
+	if not prepared:
+		_winter(w, stage, sky_time)
+	if baking_background:
+		if stage == chapter.Place.VALYA:
+			_valya_background()
+		return
 	_sky_flock(w, sky_time, stage, chapter.camera.get_screen_center_position().x, 79.0)
 	match stage:
 		chapter.Place.COURT: _court(t, sky_time)
 		chapter.Place.KOSMOS: _kosmos()
 		chapter.Place.GARAGES: _garages(t)
 		chapter.Place.PRIVATE: _private(t, sky_time)
-		chapter.Place.VALYA: _valya(t, sky_time)
+		chapter.Place.VALYA:
+			if not prepared:
+				_valya_background()
+			_valya(t, sky_time)
 		chapter.Place.STOP: _bus_stop()
 		chapter.Place.LETOV: _letov(w)
 		chapter.Place.DEAD_END: _dead_end()
-	if stage == chapter.Place.KOSMOS:
-		_street_car(fposmod(t * 43.0 + 180, w + 136) - 68.0, 260, Color("667b88"), 1)
-		_winter_walker(479, 688, 258, sky_time, 0.61, Color("746354"))
-	elif stage == chapter.Place.STOP:
-		_winter_walker(174, 367, 272, sky_time, 0.3, Color("5f6873"))
 	if not chapter._shot.is_empty():
 		var shot: Vector2 = chapter.snowball_position()
 		draw_circle(shot, 5, SHADE)
 		draw_circle(shot - Vector2(0, 1), 4, PALE)
+
+
+func _draw_street_decor(stage: int) -> void:
+	var time := ambient_time(district_decor_clock)
+	if stage == chapter.Place.KOSMOS:
+		var width: int = chapter.WIDTHS[stage]
+		var car_x := fposmod(time * 43.0 + 180.0, width + 136) - 68.0
+		if car_x >= district_decor_view.position.x - 80.0 and car_x <= district_decor_view.end.x + 80.0:
+			_street_car(car_x, 260, Color("667b88"), 1)
+		if district_decor_view.end.x > 449.0 and district_decor_view.position.x < 718.0:
+			_winter_walker(479, 688, 258, time, 0.61, Color("746354"))
+	elif stage == chapter.Place.STOP:
+		if district_decor_view.end.x > 144.0 and district_decor_view.position.x < 397.0:
+			_winter_walker(174, 367, 272, time, 0.3, Color("5f6873"))
 
 
 func box(x: float, y: float, w: float, h: float, color: Color) -> void:
@@ -124,7 +222,7 @@ func sprite(asset: Texture2D, x: float, bottom_y: float, factor: float = 1) -> v
 
 ## Общая фаза фоновых эффектов. При уменьшении движения остаётся неподвижный кадр.
 static func ambient_time(time: float) -> float:
-	return 0.0 if UiMotion.reduced() else time
+	return time if Settings.background_animations and not UiMotion.reduced() else 0.0
 
 
 func _winter_clouds(w: int, time: float, height: float = 47.0) -> void:
@@ -157,6 +255,8 @@ func _sky_flock(w: int, time: float, seed: int, camera_x: float, height: float =
 
 ## Шлейф поднимается от устья трубы, расширяется и постепенно рассеивается.
 static func draw_stack_smoke(target: CanvasItem, mouth: Vector2, time: float, size: float = 1.0) -> void:
+	if not Settings.background_animations or Settings.decorative_effects == 0:
+		return
 	for index: int in 6:
 		var age: float = fposmod(time * 0.19 + index / 6.0 + mouth.x * 0.003, 1.0)
 		var drift: float = 12.0 * age + 68.0 * age * age
@@ -384,6 +484,7 @@ func _winter_walker(left: float, right: float, base: float, t: float, offset: fl
 	const SCALE: float = 0.63
 	const STRIDE: float = 22.0
 	const TURN: float = 8.0
+	t = ambient_time(t)
 	var length: float = right - left
 	var distance: float = fposmod(t * 25.0 + length * offset * 2.0, length * 2.0)
 	var along: float = pingpong(distance, length)
@@ -395,7 +496,7 @@ func _winter_walker(left: float, right: float, base: float, t: float, offset: fl
 	var facing: float = 1.0 if distance < length else -1.0
 	var traveled: float = x - left if facing > 0.0 else length * 2.0 - (x - left)
 	var phase: float = fposmod(traveled / (STRIDE * SCALE), 1.0)
-	var stride: float = smoothstep(0.0, 4.0, eased) if not UiMotion.reduced() else 0.0
+	var stride: float = smoothstep(0.0, 4.0, eased) if Settings.background_animations and not UiMotion.reduced() else 0.0
 	var bob: float = roundf(absf(cos(phase * TAU)) * stride * 2.0)
 	draw_set_transform(Vector2(roundf(x), base), 0.0, Vector2(SCALE * facing, SCALE))
 	box(-10, -1, 21, 2, Color(0.27, 0.34, 0.36, 0.30))
@@ -464,7 +565,7 @@ func _garages(t: float) -> void:
 	_fence(1093, 199, 94, false)
 	_fence(1233, 199, 47, false)
 	_branch_sign("Гаражный тупик", chapter.ALLEY_ENTRANCE)
-	var pos: Vector2 = chapter.vityok.position if chapter.chase else Vector2(284.0, F - 3)
+	var pos: Vector2 = chapter.vityok.position if chapter.chase or chapter._countdown_left > 0.0 else Vector2(284.0, F - 3)
 	var stride: float = sin(chapter.vityok.stride * 0.10) * 5 if chapter.chase else 0
 	if chapter.chase and not chapter.vityok.is_on_floor():
 		stride = 3
@@ -581,19 +682,24 @@ func _ice_gate(x: float, opened: bool) -> void:
 		box(x + 6, 245, 6, 8, PALE)
 
 
-func _valya(t: float, sky_time: float) -> void:
+func _valya_background() -> void:
 	_house(89, 283, Color("a18876"))
 	_house(613, 278, Color("8f9b8b"))
-	draw_stack_smoke(self, Vector2(198, 145), sky_time, 1.13)
 	_fence(3, 216, 792, false)
 	_fence(841, 208, 55, true)
 	_tree(280, 255, 111)
 	_tree(703, 255, 98)
+	for i: int in 9:
+		_log(368 + i % 3 * 11, 281 - floorf(i / 3.0) * 8)
+	box(696, 278, 20, 18, WOOD)
+	box(696, 276, 20, 4, GOLD.darkened(0.31))
+
+
+func _valya(t: float, sky_time: float) -> void:
+	draw_stack_smoke(self, Vector2(198, 145), sky_time, 1.13)
 	_person(747 if chapter.battle < chapter.Battle.PIES else 789, F,
 		Color("834e5c"), Color("bd736e"), 0)
 	_ice_gate(815, chapter.boss_ice_hit)
-	for i: int in 9:
-		_log(368 + i % 3 * 11, 281 - floorf(i / 3.0) * 8)
 	for x: float in chapter._logs:
 		_log(x, F - 7)
 	if chapter.battle == chapter.Battle.LOGS and not chapter.carrying_log and chapter.returned_logs == 0:
@@ -602,8 +708,6 @@ func _valya(t: float, sky_time: float) -> void:
 		_log(511, 287)
 	if chapter.carrying_log:
 		_log(chapter.player.position.x + chapter.player.facing * 10, chapter.player.position.y + 2)
-	box(696, 278, 20, 18, WOOD)
-	box(696, 276, 20, 4, GOLD.darkened(0.31))
 	if chapter.battle == chapter.Battle.AXE:
 		_snowpile(576)
 		line([Vector2(704, 276), Vector2(717, 245 + sin(t * 11) * 4)], GOLD.darkened(0.2), 3)
@@ -709,7 +813,82 @@ func _stop_sign(x: float, y: float) -> void:
 	sign_text(chapter.STOP_NAME, Rect2(x + 29, y + 2, 129, 21), 12)
 
 
+# The pane clips both portions of the period at the seam.
+func _bus73_window(x: float, y: float, travel: float, tint: float, use_diagnostics: bool = true) -> void:
+	if use_diagnostics and _bus73_mode == "off":
+		box(x, y, 140, 74, Color("a2bbc9"))
+		return
+	var strip := _bus73_asset("street", use_diagnostics)
+	if strip == null:
+		_window_view(x, y, 140, 74, travel, tint)
+		return
+	_draw_periodic_strip(strip, Rect2(x, y, 140, 74), travel)
+	box(x, y, 140, 74, Color(0.17, 0.32, 0.39, 0.10 * tint))
+	box(x + 3, y + 3, 134, 2, Color(0.85, 0.94, 0.99, 0.23))
+
+
+func _draw_periodic_strip(strip: Texture2D, window: Rect2, travel: float) -> void:
+	var period := float(strip.get_width())
+	var source_x := fposmod(floorf(travel), period)
+	var origin := window.position
+	while origin.x < window.end.x:
+		var width := minf(window.end.x - origin.x, period - source_x)
+		var size := Vector2(width, window.size.y)
+		draw_texture_rect_region(strip, Rect2(origin, size), Rect2(Vector2(source_x, 0), size))
+		origin.x += width
+		source_x = 0.0
+
+func _bus73_asset(layer: String, use_diagnostics: bool = true) -> Texture2D:
+	if use_diagnostics and _bus73_mode == "legacy":
+		return null
+	if not _bus73_assets.has(layer):
+		var path := "res://assets/sprites/performance/bus73-%s.png" % layer
+		_bus73_assets[layer] = load(path) as Texture2D if ResourceLoader.exists(path, "Texture2D") else null
+	return _bus73_assets[layer]
+
+
+func _draw_bus73_bake() -> void:
+	match bus73_bake:
+		"street":
+			box(0, 0, 156, 74, Color("a2bbc9"))
+			box(0, 74 * 0.71, 156, 74 * 0.29, Color("beced4"))
+			for i: int in 7:
+				var x := i * 31 % 156 - 16
+				var roof := 74.0 * (0.28 + i % 4 * 0.055)
+				for shift: int in [-156, 0, 156]:
+					var left := x + shift
+					box(left, roof, 24, 74 * 0.82 - roof, Color("859ca6").lightened(i % 3 * 0.047))
+					box(left, roof, 24, 2, SNOW)
+					for row: int in 4:
+						for column: int in 4:
+							box(left + 4 + column * 5, roof + 5 + row * 6, 2, 3, Color("526c79"))
+			box(0, 67, 156, 7, Color("d6e1e5"))
+		"cabin": _bus_73_cabin(0.0, false)
+		"frame":
+			box(0, 0, 148, 4, INK)
+			box(0, 78, 148, 4, INK)
+			box(0, 4, 4, 74, INK)
+			box(144, 4, 4, 74, INK)
+			box(58, 2, 3, 77, GLASS)
+			box(4, 5, 140, 2, Color(0.9, 0.96, 1, 0.22))
+			box(123, 10, 4, 2, Color("6a6f67"))
+
+
 func _window_view(x: float, y: float, w: float, h: float, travel: float, tint: float) -> void:
+	if not Settings.background_animations and is_equal_approx(h, 74.0) and not baking_bus_window:
+		if _bus_window_city == null and ResourceLoader.exists(BUS_WINDOW_PATH):
+			_bus_window_city = load(BUS_WINDOW_PATH)
+		if _bus_window_city != null:
+			var period := float(_bus_window_city.get_width())
+			var start := fposmod(floorf(travel), period)
+			var first := minf(w, period - start)
+			draw_texture_rect_region(_bus_window_city, Rect2(x, y, first, h), Rect2(start, 0, first, h))
+			if first < w:
+				draw_texture_rect_region(_bus_window_city, Rect2(x + first, y, w - first, h),
+					Rect2(0, 0, w - first, h))
+			box(x, y, w, h, Color(0.17, 0.32, 0.39, 0.10 * tint))
+			box(x + 3, y + 3, w - 6, 2, Color(0.85, 0.94, 0.99, 0.23))
+			return
 	box(x, y, w, h, Color("a2bbc9"))
 	box(x, y + h * 0.71, w, h * 0.29, Color("beced4"))
 	for i: int in 7:
@@ -729,7 +908,8 @@ func _window_view(x: float, y: float, w: float, h: float, travel: float, tint: f
 					box(x + pane, roof + 5 + row * 6, 2, 3, Color("526c79"))
 	box(x, y + h - 7, w, 7, Color("d6e1e5"))
 	box(x, y, w, h, Color(0.17, 0.32, 0.39, 0.10 * tint))
-	box(x + 3, y + 3, w - 6, 2, Color(0.85, 0.94, 0.99, 0.23))
+	if not baking_bus_window:
+		box(x + 3, y + 3, w - 6, 2, Color(0.85, 0.94, 0.99, 0.23))
 
 
 func _paz_shell() -> void:
@@ -827,18 +1007,30 @@ func _hero_region(at: Vector2, facing: float, rise: float, height: float, source
 
 
 func draw_bus(turned: bool, reflected: bool, t: float) -> void:
+	var cabin: Texture2D = null if baking_background else _bus73_asset("cabin")
+	if cabin != null:
+		_draw_background_texture(cabin, -25)
+		for x: int in [57, 227, 397]:
+			_bus73_window(x + 4, 143, (t * 17 if Settings.background_animations else 0.0) + x, 1.0)
+			box(x + 58, 141, 3, 76, GLASS)
+	elif not _draw_prepared_background():
+		_bus_73_cabin(t if Settings.background_animations else 0.0)
+	if not chapter_two and not baking_background:
+		_hero_region(Vector2(300, 202), -1.0 if reflected else 1.0, 32, 32, 32, Color(0.62, 0.82, 0.9, 0.52))
+		_seated_hero(300, 296, -1.0 if turned else 1.0)
+
+
+func _bus_73_cabin(t: float, show_street: bool = true) -> void:
 	_paz_shell()
 	for x: int in [57, 227, 397]:
 		box(x, 139, 148, 82, INK)
-		_window_view(x + 4, 143, 140, 74, t * 17 + x, 1.0)
+		if show_street:
+			_window_view(x + 4, 143, 140, 74, t * 17 + x, 1.0)
 		box(x + 58, 141, 3, 76, GLASS)
 	for x: int in [120, 202, 300, 392, 472]:
 		_paz_seat(x, 8.0 if x == 300 else 0.0)
 	for x: int in [43, 213, 383, 552]:
 		_paz_rail(x)
 	_paz_door(0.0)
-	if not chapter_two:
-		_hero_region(Vector2(300, 202), -1.0 if reflected else 1.0, 32, 32, 32, Color(0.62, 0.82, 0.9, 0.52))
-		_seated_hero(300, 296, -1.0 if turned else 1.0)
 	box(244, 110, 112, 19, Color("29373e"))
 	sign_text("73 · Стрельникова", Rect2(244, 110, 112, 19), 8, GOLD)

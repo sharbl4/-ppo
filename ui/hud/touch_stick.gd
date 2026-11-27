@@ -79,6 +79,10 @@ func reset() -> void:
 	_update_stick(Vector2.ZERO)
 
 
+func vertical_axis() -> float:
+	return signf(_offset.y) * clampf((absf(_offset.y) - DEAD_ZONE) / (TRAVEL - DEAD_ZONE), 0.0, 1.0)
+
+
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED:

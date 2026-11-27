@@ -24,6 +24,9 @@ const VARIED: Array[StringName] = [&"jump", &"step", &"token", &"land", &"stomp"
 const UI_SOUNDS: Array[StringName] = [&"click", &"ui_focus", &"ui_press", &"ui_back", &"ui_open",
 		&"ui_close", &"ui_toggle", &"ui_tick", &"ui_success", &"ui_error", &"ui_purchase"]
 
+const STORY_MUSIC = preload("res://autoload/story_music.gd")
+
+var music: STORY_MUSIC
 var players: Array[AudioStreamPlayer] = []
 # Какой звук у какого плеера: плеер -> имя
 var player_ids: Dictionary = {}
@@ -35,6 +38,9 @@ var _streams: Dictionary = {}
 
 
 func _ready() -> void:
+	music = STORY_MUSIC.new()
+	music.name = "StoryMusic"
+	add_child(music)
 	for i in POOL_SIZE:
 		var player: AudioStreamPlayer = AudioStreamPlayer.new()
 		player.bus = &"SFX"

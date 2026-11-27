@@ -17,15 +17,46 @@ const TUNNEL_COATS: Array[Color] = [Color("272838"), Color("4b303d"), Color("334
 const TUNNEL_HAIR: Array[Color] = [Color("262331"), Color("ac485f"), Color("456f77"),
 	Color("b6a189"), Color("27232d"), Color("6054a0"), Color("5b3a39")]
 const GUITARS: Array[Color] = [Color("b95655"), Color("dbc087"), Color("709286"), Color("876ba0")]
-const TOURIST_COATS: Array[Color] = [Color("53777b"), Color("896757"), Color("6c627f"),
-	Color("7c6572"), Color("536a86")]
+const TOURIST_SPRITES: Texture2D = preload("res://assets/sprites/central/lenina-tourists.png")
 
 var actors: bool = false
+var street_decor := false
+var bake_ride_layer := ""
+var _ride_textures: Dictionary[String, Texture2D] = {}
+var street_decor_view := Rect2()
+var street_decor_time := 0.0
+
+
+func _is_live_overlay() -> bool:
+	return actors or street_decor
 
 
 func _draw() -> void:
+	if not bake_ride_layer.is_empty():
+		draw_set_transform(Vector2(0, -110))
+		if bake_ride_layer == "lights":
+			_ride_lights(0.0, true)
+		else:
+			_ride_buildings(0.0, bake_ride_layer == "houses", true)
+		draw_set_transform(Vector2.ZERO)
+		return
+	if street_decor:
+		if chapter.place == chapter.Place.EAST:
+			var span: float = chapter.WIDTHS[chapter.place] + 240.0
+			var distance: float = ambient_time(street_decor_time) * 172.0
+			var blue := fposmod(distance, span) - 120.0
+			var gray := fposmod(distance + span * 0.5, span) - 120.0
+			if blue + 90.0 >= street_decor_view.position.x and blue - 90.0 <= street_decor_view.end.x:
+				_passing_car(blue, Color("72818a"))
+			if gray + 90.0 >= street_decor_view.position.x and gray - 90.0 <= street_decor_view.end.x:
+				_passing_car(gray, Color("8f6668"))
+		if chapter.place not in [chapter.Place.RIDE, chapter.Place.CROSSING]:
+			_snowfall(street_decor_time)
+		return
 	if actors:
 		_moving_layer()
+		return
+	if _draw_prepared_background() or _draw_cached_background(chapter.place):
 		return
 	var width: int = chapter.WIDTHS[chapter.place]
 	match chapter.place:
@@ -39,6 +70,11 @@ func _draw() -> void:
 		chapter.Place.TARA: _tara_walk(width)
 		chapter.Place.GATE: _gate_plaza(width)
 		chapter.Place.STATION: _station_plaza(width)
+
+
+func _uses_static_background(stage: int) -> bool:
+	return stage in [chapter.Place.EAST, chapter.Place.WEST, chapter.Place.CROSSING,
+		chapter.Place.ASCENT, chapter.Place.GATE, chapter.Place.THEATRE, chapter.Place.TARA]
 
 
 func _evening(width: int) -> void:
@@ -81,7 +117,10 @@ func _snow_bank(x: float, y: float, width: float) -> void:
 
 
 func _glow_at(x: float, y: float, radius: float) -> void:
-	for ring: int in range(6, 0, -1):
+	var stride: int = [0, 2, 1][Settings.decorative_effects]
+	if stride == 0:
+		return
+	for ring: int in range(6, 0, -stride):
 		draw_circle(Vector2(x, y), radius * ring / 6.0, Color(1, 0.72, 0.42, 0.027 * (7 - ring)))
 
 
@@ -539,10 +578,6 @@ func _moving_layer() -> void:
 			_underpass_people()
 			return
 		chapter.Place.EAST:
-			var span: float = chapter.WIDTHS[chapter.place] + 240.0
-			var distance: float = chapter.clock * 172
-			_passing_car(fposmod(distance, span) - 120, Color("72818a"))
-			_passing_car(fposmod(distance + span * 0.5, span) - 120, Color("8f6668"))
 			_lyuba()
 		chapter.Place.WEST:
 			_stepanych()
@@ -554,11 +589,11 @@ func _moving_layer() -> void:
 			_gate_motion()
 		chapter.Place.STATION:
 			_station_people()
-	for mark: Vector2 in chapter.prints:
-		_ellipse(mark, Vector2(7, 2), Color("6c7e94"))
-		var upper := Color(0.81, 0.87, 0.93, 0.65)
-		box(mark.x - 3, mark.y - 1, 3, 1, upper)
-	_snowfall()
+	if Settings.decorative_effects > 0:
+		for mark: Vector2 in chapter.prints:
+			box(mark.x - 3.5, mark.y - 1, 7, 2, Color("6c7e94"))
+			var upper := Color(0.81, 0.87, 0.93, 0.65)
+			box(mark.x - 3, mark.y - 1, 3, 1, upper)
 	if chapter.phone_up:
 		_phone_in_hand()
 	if chapter.ticket_closeup:
@@ -686,26 +721,22 @@ func _plaza_people() -> void:
 		box(x - 31, 269, 9, 1, Color("9a6a79"))
 	draw_set_transform(Vector2.ZERO)
 	var lead: float = chapter.crowd_x()
+	var camera_x: float = chapter.camera.get_screen_center_position().x
+	var half_width: float = get_viewport_rect().size.x / (chapter.camera.zoom.x * 2.0) + 56.0
 	for i: int in chapter.CROWD_FOLLOWERS:
 		var xx: float = lead - i * chapter.CROWD_SPACING
-		_tourist(xx, chapter.floor_y(xx) - 5 - (i % 2) * 4, i)
+		if absf(xx - camera_x) <= half_width:
+			_crowd_sprite(Vector2(xx, chapter.floor_y(xx) - 5 - (i % 2) * 4), i, chapter.clock * 21.0)
 	var tail: float = lead - chapter.CROWD_FOLLOWERS * chapter.CROWD_SPACING
-	_flyer_penguin(tail, chapter.floor_y(tail) - 4)
+	if absf(tail - camera_x) <= half_width:
+		_crowd_sprite(Vector2(tail, chapter.floor_y(tail) - 4), 5, chapter.clock * 19.0)
 
 
-func _tourist(x: float, y: float, index: int) -> void:
-	_coat_walker(x, y, TOURIST_COATS[index], chapter.clock + index * 0.28)
-	if index == 0:
-		line([Vector2(x + 7, y - 15), Vector2(x + 12, y - 48)], Color("c1b9b1"), 1)
-		var flag: float = sin(chapter.clock * 11.0) * 2.4
-		polygon([Vector2(x + 12, y - 47), Vector2(x + 23, y - 45 + flag),
-			Vector2(x + 12, y - 40)], Color("e5a569"))
-	else:
-		box(x - 9, y - 24, 6, 12, TOURIST_COATS[index].lightened(0.22))
-		box(x - 9, y - 18, 6, 1, SIGN.darkened(0.25))
-	if index == 2:
-		box(x + 1, y - 21, 8, 5, STREET_INK)
-		draw_circle(Vector2(x + 6, y - 18.5), 1.6, Color("91aabd"))
+func _crowd_sprite(feet: Vector2, row: int, phase: float) -> void:
+	var cell := Vector2(64, 64)
+	var frame := posmod(int(phase * 8.0 / TAU), 8)
+	draw_texture_rect_region(TOURIST_SPRITES, Rect2(feet - Vector2(24, 52), cell),
+		Rect2(Vector2(frame, row) * cell, cell))
 
 
 func _coat_walker(x: float, floor_y: float, coat: Color, time: float) -> void:
@@ -721,21 +752,6 @@ func _coat_walker(x: float, floor_y: float, coat: Color, time: float) -> void:
 	box(x - 6, floor_y - 34, 12, 5, coat.darkened(0.25))
 	box(x + 3, floor_y - 28, 3, 1, STREET_INK)
 	box(x - 5, floor_y - 23, 12, 3, coat.lightened(0.26))
-
-
-func _flyer_penguin(x: float, y: float) -> void:
-	var bob: float = sin(chapter.clock * 19) * 1.3
-	_ellipse(Vector2(x, y + 1), Vector2(25, 4), Color(0.24, 0.28, 0.34, 0.44))
-	_ellipse(Vector2(x, y - 17 + bob), Vector2(23, 32), STREET_INK)
-	_ellipse(Vector2(x + 3, y - 15 + bob), Vector2(15, 24), SNOW_LIT)
-	_ellipse(Vector2(x + 3, y - 29 + bob), Vector2(9, 11), SNOW_LIT)
-	box(x + 5, y - 31 + bob, 2, 2, STREET_INK)
-	box(x + 7, y - 28 + bob, 7, 3, Color("d19c66"))
-	box(x - 8, y - 2, 8, 3, Color("d19c66"))
-	box(x + 3, y - 3, 8, 3, Color("d19c66"))
-	line([Vector2(x - 6, y - 22 + bob), Vector2(x + 6, y - 15 + bob)], Color("404659"), 4)
-	for i: int in 3:
-		box(x + 4, y - 19 + bob + i * 2, 12, 2, SIGN.darkened(i * 0.12))
 
 
 func _gate_motion() -> void:
@@ -792,13 +808,17 @@ func _gate_leaf(hinge: float, side: int, span: float, lift: float) -> void:
 	draw_circle(Vector2(edge - side * 3, 250), 1.6, LAMP_GOLD)
 
 
-func _snowfall() -> void:
+func _snowfall(visual_time: float = -1.0) -> void:
+	if not Settings.background_animations or Settings.decorative_effects == 0:
+		return
 	var extent: Vector2 = get_viewport_rect().size / chapter.camera.zoom
 	var origin: Vector2 = chapter.camera.get_screen_center_position() - extent * 0.5
-	var t: float = chapter.clock
+	var t: float = chapter.clock if visual_time < 0.0 else visual_time
 	var gust: float = chapter.snow_sweep
 	var camera_left: float = floorf(origin.x / 160.0) * 160.0
 	var count: int = ceili(extent.x / 16.0) + 10
+	if Settings.decorative_effects == 1:
+		count = ceili(count * 0.55)
 	for i: int in count:
 		var seed: int = i + int(camera_left / 16) * 7
 		var drift: float = fposmod(seed * 111.7 - t * (13 + i % 6 * 4), extent.x + 170)
@@ -847,28 +867,68 @@ func _ticket_detail() -> void:
 		box(x + i % 4 - 3, y, i % 4 + 2, 2, Color("f9f0d0"))
 
 
-func _ride_view(caption: String, low_rise: bool = false) -> void:
-	var t: float = chapter.clock
+func _ride_texture(layer: String) -> Texture2D:
+	if layer not in _ride_textures:
+		var path := "res://assets/sprites/performance/ride-%s.png" % layer
+		_ride_textures[layer] = load(path) as Texture2D if ResourceLoader.exists(path, "Texture2D") else null
+	return _ride_textures[layer]
+
+
+func _ride_buildings(offset: float, low_rise: bool, bake: bool = false) -> void:
 	for i: int in 18:
-		var x: float = fposmod(i * 83.0 - t * 237, 660) - 26
-		var top: float = 137 + i % 4 * 14
-		if low_rise:
-			var roof_y: float = 184 + posmod(i * 13, 23)
-			box(x + 5, roof_y + 12, 57, 241 - roof_y, Color("4b526b"))
-			polygon([Vector2(x - 2, roof_y + 14), Vector2(x + 14, roof_y),
-				Vector2(x + 51, roof_y + 1), Vector2(x + 67, roof_y + 14)], Color("7c889c"))
-			box(x + 15, roof_y + 23, 7, 6, LAMP_GOLD.darkened(0.21))
-			box(x + 42, roof_y + 23, 6, 6, LAMP_GOLD.darkened(0.26))
-			continue
-		box(x, top, 59, 251 - top, Color("3e4963"))
-		box(x + 5, top - 3, 51, 3, SNOW_SHADE.darkened(0.16))
-		for offset: int in [12, 24, 36, 48]:
-			box(x + offset, top + 12, 5, 6, LAMP_GOLD.darkened(i % 3 * 0.18))
+		var left := fposmod(i * 83.0 - offset, 660.0)
+		if bake:
+			_ride_building(left - 660.0, i, low_rise)
+			_ride_building(left + 660.0, i, low_rise)
+		_ride_building(left if bake else left - 26.0, i, low_rise)
+
+
+func _ride_building(x: float, i: int, low_rise: bool) -> void:
+	var top: float = 137 + i % 4 * 14
+	if low_rise:
+		var roof_y: float = 184 + posmod(i * 13, 23)
+		box(x + 5, roof_y + 12, 57, 241 - roof_y, Color("4b526b"))
+		polygon([Vector2(x - 2, roof_y + 14), Vector2(x + 14, roof_y),
+			Vector2(x + 51, roof_y + 1), Vector2(x + 67, roof_y + 14)], Color("7c889c"))
+		box(x + 15, roof_y + 23, 7, 6, LAMP_GOLD.darkened(0.21))
+		box(x + 42, roof_y + 23, 6, 6, LAMP_GOLD.darkened(0.26))
+		return
+	box(x, top, 59, 251 - top, Color("3e4963"))
+	box(x + 5, top - 3, 51, 3, SNOW_SHADE.darkened(0.16))
+	for offset: int in [12, 24, 36, 48]:
+		box(x + offset, top + 12, 5, 6, LAMP_GOLD.darkened(i % 3 * 0.18))
+
+
+func _ride_lights(offset: float, bake: bool = false) -> void:
 	for i: int in 9:
-		var x: float = fposmod(i * 111.0 - t * 411, 660) - 12
-		box(x, 147, 3, 98, STREET_INK)
-		_glow_at(x, 149, 26)
-		box(x - 3, 146, 12, 5, LAMP_GOLD)
+		var x := fposmod(i * 111.0 - offset, 660.0)
+		if bake:
+			_ride_light(x - 660.0)
+			_ride_light(x + 660.0)
+		_ride_light(x if bake else x - 12.0)
+
+
+func _ride_light(x: float) -> void:
+	box(x, 147, 3, 98, STREET_INK)
+	_glow_at(x, 149, 26)
+	box(x - 3, 146, 12, 5, LAMP_GOLD)
+
+
+func _ride_view(caption: String, low_rise: bool = false) -> void:
+	var t: float = ambient_time(chapter.clock)
+	var buildings := _ride_texture("houses" if low_rise else "buildings")
+	var lights := _ride_texture("lights")
+	var left := minf(0.0, chapter.camera.limit_left)
+	var width := maxf(640.0, chapter.camera.limit_right) - left
+	var view := Rect2(left, 110, width, 144)
+	if buildings != null:
+		_draw_periodic_strip(buildings, view, t * 237.0 + 26.0 + left)
+	else:
+		_ride_buildings(t * 237.0, low_rise)
+	if lights != null:
+		_draw_periodic_strip(lights, view, t * 411.0 + 12.0 + left)
+	else:
+		_ride_lights(t * 411.0)
 	band(241, 256, Color("9ba5b4"))
 	band(254, 258, Color("c2c2bd"))
 	for x: int in [31, 211, 419, 593]:
@@ -881,8 +941,9 @@ func _ride_view(caption: String, low_rise: bool = false) -> void:
 
 
 func _station_people() -> void:
-	_coat_walker(480 + fposmod(chapter.clock * 17, 94), 275, Color("806670"), chapter.clock)
-	_coat_walker(120 + fposmod(chapter.clock * 11, 69), 280, Color("68667d"), chapter.clock)
+	var t: float = ambient_time(chapter.clock)
+	_coat_walker(480 + fposmod(t * 17, 94), 275, Color("806670"), t)
+	_coat_walker(120 + fposmod(t * 11, 69), 280, Color("68667d"), t)
 	for x: int in [49, 583]:
 		_ellipse(Vector2(x, 283), Vector2(66, 4), Color(0.2, 0.26, 0.32, 0.4))
 		box(x - 26, 264, 52, 13, Color("70818e"))

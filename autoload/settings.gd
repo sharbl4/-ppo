@@ -9,6 +9,7 @@ extends Node
 
 ## Изменилась настройка (или сброшены подсказки) — экраны подстраиваются
 signal changed
+signal graphics_changed
 
 ## Громкость музыки и звуков по умолчанию (0..1)
 const DEFAULT_MUSIC_VOLUME: float = 0.8
@@ -42,6 +43,14 @@ const MIN_VOLUME: float = 0.0001
 const SCREEN_FILTER: PackedScene = preload("res://ui/components/screen_filter.tscn")
 ## Ограничение отрисовки при энергосбережении. Частота физики не меняется.
 const BATTERY_SAVER_MAX_FPS: int = 30
+enum GraphicsPreset { AUTO, PERFORMANCE, BALANCED, QUALITY, CUSTOM }
+const GRAPHICS_NAMES: PackedStringArray = ["Авто", "Производительность", "Баланс", "Качество", "Пользовательский"]
+const WORLD_PROFILES: PackedStringArray = ["720", "960", "native"]
+
+var graphics_preset: int = GraphicsPreset.AUTO
+var world_resolution: int = 1
+var background_animations: bool = true
+var decorative_effects: int = 1
 
 # Громкость 0..1: общая, музыка, звуки; «без звука» глушит всё
 var master_volume: float = 1.0
@@ -119,6 +128,42 @@ func get_value(key: String) -> Variant:
 	return get(SPECS[key][0])
 
 
+func automatic_graphics_preset() -> int:
+	if OS.has_feature("aurora") or OS.has_feature("aurora_armv7"):
+		return GraphicsPreset.PERFORMANCE
+	return GraphicsPreset.BALANCED if OS.has_feature("android") else GraphicsPreset.QUALITY
+
+
+func set_graphics_preset(preset: int) -> void:
+	graphics_preset = clampi(preset, GraphicsPreset.AUTO, GraphicsPreset.CUSTOM)
+	_apply_preset()
+	graphics_changed.emit()
+
+
+func set_world_resolution(resolution: int) -> void:
+	world_resolution = clampi(resolution, 0, 2)
+	set_graphics_preset(GraphicsPreset.CUSTOM)
+
+
+func set_background_animations(enabled: bool) -> void:
+	background_animations = enabled
+	set_graphics_preset(GraphicsPreset.CUSTOM)
+
+
+func set_decorative_effects(quality: int) -> void:
+	decorative_effects = clampi(quality, 0, 2)
+	set_graphics_preset(GraphicsPreset.CUSTOM)
+
+
+func _apply_preset() -> void:
+	var preset: int = automatic_graphics_preset() if graphics_preset == GraphicsPreset.AUTO else graphics_preset
+	if preset == GraphicsPreset.CUSTOM:
+		return
+	world_resolution = preset - GraphicsPreset.PERFORMANCE
+	background_animations = preset != GraphicsPreset.PERFORMANCE
+	decorative_effects = world_resolution
+
+
 ## Громкость музыки 0..1 (для ползунков и тестов)
 func set_music_volume(value: float) -> void:
 	set_value("music", value)
@@ -163,6 +208,8 @@ func _apply() -> void:
 
 func _apply_battery_saver() -> void:
 	Engine.max_fps = BATTERY_SAVER_MAX_FPS if battery_saver else _normal_max_fps
+	if AuroraPerformance.fps_override >= 0:
+		Engine.max_fps = AuroraPerformance.fps_override
 
 
 func _apply_keep_screen_on() -> void:
@@ -183,6 +230,19 @@ func _on_save_loaded() -> void:
 	var saved: Dictionary = SaveStore.get_dictionary(SAVE_KEY)
 	for key: String in SPECS:
 		set(SPECS[key][0], _checked(key, saved.get(key)))
+	var animations: Variant = saved.get("background_animations")
+	var resolution := _graphics_index(saved.get("world_resolution"), -1, 2)
+	var effects := _graphics_index(saved.get("decorative_effects"), -1, 2)
+	var legacy := resolution >= 0 or effects >= 0 or animations is bool
+	var fallback := GraphicsPreset.CUSTOM if legacy else GraphicsPreset.AUTO
+	graphics_preset = _graphics_index(saved.get("graphics_preset"), fallback, GraphicsPreset.CUSTOM)
+	var defaults: int = graphics_preset
+	if defaults in [GraphicsPreset.AUTO, GraphicsPreset.CUSTOM]:
+		defaults = automatic_graphics_preset()
+	world_resolution = resolution if resolution >= 0 else defaults - GraphicsPreset.PERFORMANCE
+	decorative_effects = effects if effects >= 0 else defaults - GraphicsPreset.PERFORMANCE
+	background_animations = animations if animations is bool else defaults != GraphicsPreset.PERFORMANCE
+	graphics_changed.emit()
 	_apply()
 
 
@@ -191,7 +251,17 @@ func _on_save_saving() -> void:
 	var saved: Dictionary = SaveStore.get_dictionary(SAVE_KEY)
 	for key: String in SPECS:
 		saved[key] = get_value(key)
+	saved["graphics_preset"] = graphics_preset
+	saved["world_resolution"] = world_resolution
+	saved["background_animations"] = background_animations
+	saved["decorative_effects"] = decorative_effects
 	SaveStore.data[SAVE_KEY] = saved
+
+
+func _graphics_index(value: Variant, fallback: int, maximum: int) -> int:
+	if (value is int or value is float) and value >= 0 and value <= maximum and value == int(value):
+		return int(value)
+	return fallback
 
 
 ## Значение настройки: подходящего типа и в своих пределах, иначе — по умолчанию

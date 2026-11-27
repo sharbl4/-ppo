@@ -12,9 +12,12 @@ const LEVEL_SELECT: String = "res://ui/menus/level_select.tscn"
 const SHOP: String = "res://ui/menus/shop.tscn"
 const MY_LEVELS: String = "res://ui/menus/my_levels.tscn"
 const CREDITS: String = "res://ui/menus/credits.tscn"
+const COPYRIGHT: String = "res://ui/menus/copyright.tscn"
 const GALLERY: String = "res://ui/debug/component_gallery.tscn"
 const GALLERY_ACTION: StringName = &"debug_component_gallery"
 const GALLERY_KEY: Key = KEY_G
+const NAV_ITEM_WIDTH := 100.0
+const PORTRAIT_BUTTON_SIZE := 68.0
 
 # Открытое окно «Выйти из игры?» (или null)
 var _quit_dialog: Dialog = null
@@ -29,14 +32,18 @@ var _row_pulse_tween: Tween
 @onready var _credits_button: RoundButton = %CreditsButton
 @onready var _exit_button: IconButton = %ExitButton
 @onready var _logo: TextureRect = %Logo
-@onready var _round_row: HBoxContainer = %RoundRow
+@onready var _round_row: HFlowContainer = %RoundRow
 @onready var _margin: MarginContainer = $Margin
 
 
 func _ready() -> void:
+	Sfx.music.zone(self, &"menu")
 	for side: StringName in [&"margin_left", &"margin_top", &"margin_right", &"margin_bottom"]:
 		_margin.add_theme_constant_override(side, UiTokens.SPACE_4)
-	_round_row.add_theme_constant_override(&"separation", UiTokens.SPACE_5)
+	_round_row.add_theme_constant_override(&"h_separation", UiTokens.SPACE_3)
+	_round_row.add_theme_constant_override(&"v_separation", UiTokens.SPACE_2)
+	resized.connect(_fit_orientation)
+	_fit_orientation()
 	for content: Control in [_play_pulse, _round_row]:
 		content.minimum_size_changed.connect(_sync_button_slot.bind(content))
 		content.get_parent_control().get_parent_control().resized.connect(_sync_button_slot.bind(content))
@@ -47,6 +54,7 @@ func _ready() -> void:
 	# Настройки — шторка сверху поверх меню, а не отдельный экран
 	settings_button.pressed.connect(SettingsSheet.show_over.bind(self))
 	_credits_button.pressed.connect(GameState.go_to_scene.bind(CREDITS))
+	%CopyrightButton.pressed.connect(GameState.go_to_scene.bind(COPYRIGHT))
 	_exit_button.pressed.connect(go_back)
 	# На телефоне игру закрывают жестом системы, кнопка не нужна
 	_exit_button.visible = not OS.has_feature("mobile")
@@ -94,12 +102,33 @@ func _appear() -> void:
 
 
 ## VBox раскладывает слоты, а содержимое внутри них может двигаться независимо.
+func _fit_orientation() -> void:
+	var portrait := size.y > size.x
+	$Margin/Layout/PortraitTopGap.visible = portrait
+	$Margin/Layout/PortraitBottomGap.visible = portrait
+	for gap: Control in [$Margin/Layout/TopGap, $Margin/Layout/BottomGap]:
+		gap.size_flags_vertical = Control.SIZE_FILL if portrait else Control.SIZE_EXPAND_FILL
+		gap.custom_minimum_size.y = UiTokens.SPACE_4 if portrait else 0.0
+	var side: float = PORTRAIT_BUTTON_SIZE if portrait else UiTokens.ROUND_SMALL
+	for item: Control in _round_row.get_children():
+		var button: RoundButton = item.get_child(0)
+		button.custom_minimum_size = Vector2(side, side)
+	_sync_button_slot(_round_row)
+
+
 func _sync_button_slot(content: Control) -> void:
 	var fit: Control = content.get_parent_control()
 	var slot: Control = fit.get_parent_control()
 	var minimum: Vector2 = content.get_combined_minimum_size()
 	var pulse: float = UiTokens.PULSE_SCALE if content == _play_pulse else UiTokens.ROW_PULSE_SCALE
-	var width: float = maxf(slot.size.x, minimum.x * pulse)
+	var requested_width := slot.size.x
+	if content == _round_row:
+		var portrait := size.y > size.x
+		var columns := 3 if portrait else _round_row.get_child_count()
+		minimum.x = NAV_ITEM_WIDTH * columns + UiTokens.SPACE_3 * (columns - 1)
+		if portrait:
+			requested_width = minimum.x
+	var width: float = maxf(requested_width, minimum.x * pulse)
 	var factor: float = minf(1.0, slot.size.x / maxf(minimum.x * pulse, 1.0))
 	slot.custom_minimum_size.y = minimum.y
 	fit.size = Vector2(width, minimum.y)

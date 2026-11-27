@@ -25,6 +25,7 @@ const SCREENS: Dictionary = {
 	"ShopButton": "Shop",
 	"MyLevelsButton": "MyLevels",
 	"CreditsButton": "Credits",
+	"CopyrightButton": "Copyright",
 }
 const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
 
@@ -186,6 +187,17 @@ func test_main_menu_screens() -> void:
 				check(false, "%s открывает %s" % [button_name, screen])
 				await open(MAIN_MENU, "MainMenu")
 				continue
+			if screen == "Copyright" and way == "кнопка «Назад»":
+				var copy: RichTextLabel = current_scene.get_node("%Copy")
+				var licenses: Button = current_scene.get_node("%LicensesButton")
+				check(copy.text.contains("SHERTWG") and copy.text.contains("OpenStreetMap"),
+						"экран авторского права показывает сведения об игре и карте")
+				licenses.pressed.emit()
+				check(copy.text.contains("Jovanny Lemonad") and copy.text.contains("Cole Bemis")
+						and copy.text.contains("SIL Open Font License") and copy.text.contains("Godot Engine"),
+						"лицензионные уведомления доступны без сети")
+				licenses.pressed.emit()
+				check(copy.text.contains("Карта маршрута"), "можно вернуться к сведениям об игре")
 			match way:
 				"кнопка «Назад»":
 					(current_scene.find_child("BackButton", true, false) as Button).pressed.emit()
@@ -260,14 +272,15 @@ func test_level_select() -> void:
 	var levels: GDScript = load("res://core/levels.gd")
 	var chapter_one: int = levels.find(levels.CHAPTER_ONE)
 	var chapter_two: int = levels.find(levels.CHAPTER_TWO)
-	var central_index: int = levels.find(CENTRAL)
 	check(levels.find(REMOVED_SOVIET) == -1 and not ResourceLoader.exists(REMOVED_SOVIET),
 			"Советский округ удалён из списка и из игры")
 	var first: Control = carousel.get_item(chapter_one)
 	check(first.get_meta(&"playable") and "глава 1" in card_text(first), "глава 1 открыта")
 	check(carousel.current == chapter_one, "выбор открывается на главе 1")
 	check(not carousel.get_item(chapter_two).get_meta(&"playable"), "глава 2 закрыта до посадки в автобус")
-	check(carousel.get_item(central_index).get_meta(&"playable"), "Центральный округ открыт отдельно")
+	check(carousel.item_count() == 6, "ровно шесть сюжетных карточек")
+	for removed: String in levels.RETIRED:
+		check(levels.find(removed) == -1, "внесюжетный уровень скрыт: " + removed)
 	check_level_cards_fit(carousel)
 	var future_ok: bool = true
 	for i in range(1, carousel.item_count()):
@@ -279,7 +292,7 @@ func test_level_select() -> void:
 	await test_wip_levels()
 	# Экран открыт заново — карусель новая
 	carousel = current_scene.get_node("%Carousel")
-	check("бонус" in card_text(carousel.get_item(carousel.item_count() - 1)), "метро помечено бонусным")
+	check("глава 6" in card_text(carousel.get_item(5)), "последняя карточка — глава 6")
 	carousel.select(carousel.item_count() - 1, false)
 	check(current_scene.get_node("%PlayButton").disabled, "на закрытой карточке «Играть» выключена")
 	carousel.select(chapter_one, false)
@@ -306,13 +319,18 @@ func test_level_select() -> void:
 	carousel = current_scene.get_node("%Carousel")
 	var start: int = first_ready_not_completed()
 	check(carousel.current == start and start == chapter_two, "после главы 1 открывается «Двойник»")
-	carousel.select(central_index, false)
-	var text: String = card_text(carousel.get_item(central_index))
-	check("01:23.4" in text and "120" in text, "на карточке рекорд: " + text)
+	check(progress.get_record(CENTRAL).get("score") == 120, "рекорд убранной сцены сохранился")
 	check_level_cards_fit(carousel)
+	var router := root.get_node("UiRouter")
+	router.allow_level_fixtures = false
+	for removed: String in levels.RETIRED:
+		game_state.change_level(removed)
+		await frames(3)
+		check(await wait_scene("LevelSelect"), "старый маршрут возвращает к выбору глав")
+	router.allow_level_fixtures = true
 
 	current_scene.get_node("%PlayButton").pressed.emit()
-	check(await wait_scene("CentralDistrict", 2.0), "«Играть» запускает Центральный округ")
+	check(await wait_scene("TheDouble", 2.0), "«Играть» продолжает с главы 2")
 	for i in 30:
 		await physics_frame
 		if game_state.timer_running:
@@ -347,6 +365,17 @@ func test_settings_from_menu() -> void:
 	check(names == PackedStringArray(["Звук", "Экран", "Кнопки", "Игра", "Доступность", "Данные"]),
 			"вкладки: " + ", ".join(names))
 	var controls: Dictionary = sheet.controls
+	await frames(4)
+	var volume_row: HBoxContainer = controls["music"].get_parent()
+	var value_label: Label = volume_row.get_child(volume_row.get_child_count() - 1)
+	var scroll: ScrollContainer = sheet._scroll
+	var visible_right: float = scroll.get_global_rect().end.x
+	if scroll.get_v_scroll_bar().visible:
+		visible_right = scroll.get_v_scroll_bar().get_global_rect().position.x
+	check(value_label.get_global_rect().end.x <= visible_right + 0.5,
+			"ползунок музыки и значение помещаются до полосы прокрутки")
+	var tab_bar: ScrollContainer = sheet.tabs.get_parent()
+	check(not tab_bar.get_h_scroll_bar().visible, "все шесть вкладок настроек помещаются на штатной ширине")
 	check(controls["music"].get_class() == "HSlider" and controls["show_timer"].get_class() == "Button"
 			and controls.has("reduce_motion") and controls.has("battery_saver")
 			and controls.has("keep_screen_on"), "ползунки и мобильные настройки на месте")

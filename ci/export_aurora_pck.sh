@@ -3,6 +3,10 @@ set -eu
 
 project=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 test -f "$project/project.godot"
+features=mobile,aurora
+if [ "${1:-}" = armv7 ]; then
+    features=mobile,aurora,aurora_armv7
+fi
 out="$project/build/aurora-ci"
 mkdir -p "$out"
 work=$(mktemp -d)
@@ -48,10 +52,10 @@ cat >> "$presets" <<PRESET
 name="Aurora CI PCK"
 platform="Linux"
 runnable=false
-custom_features="mobile"
+custom_features="$features"
 export_filter="all_resources"
-include_filter="*.json"
-exclude_filter="build/*,ci/*,rpm/*,certs/*"
+include_filter="*.json,assets/fonts/OFL_*.txt,assets/ui/icons/LICENSE*.txt"
+exclude_filter="build/*,ci/*,rpm/*,certs/*,music/*"
 encrypt_pck=false
 encrypt_directory=false
 script_export_mode=1

@@ -65,6 +65,13 @@ func play(anim: StringName, speed: float = 1.0) -> void:
 		_sprite.play(anim)
 
 
+func frame_texture(animation: StringName) -> Texture2D:
+	var frames: SpriteFrames = _sprite.sprite_frames
+	if frames == null or not frames.has_animation(animation) or frames.get_frame_count(animation) == 0:
+		return null
+	return frames.get_frame_texture(animation, 0)
+
+
 ## Взять кадры из другой папки (скин): у каждой анимации лист dir + имя + ".png"
 ## той же раскладки. Нет такого листа — анимация остаётся прежней
 func use_sheets(dir: String) -> void:

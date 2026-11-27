@@ -24,16 +24,30 @@ func run() -> void:
 	state = root.get_node("GameState")
 	progress = root.get_node("Progress")
 	saves = root.get_node("SaveStore")
-	await play(2, true)
-	await play(0, false)
-	await menu_round_trip()
-	await ice_trap()
-	await street_trap_hits()
-	await fresh_start_after_completion()
+	var bus_only := OS.get_cmdline_user_args().has("--bus-only")
+	await play(2, true, bus_only)
+	if bus_only:
+		await finish_bus_sample()
+	await play(0, false, bus_only)
+	if bus_only:
+		await finish_bus_sample()
+	else:
+		await menu_round_trip()
+		await ice_trap()
+		await street_trap_hits()
+		await fresh_start_after_completion()
 	await create_timer(0.45, true, false, true).timeout
 	user_dir.cleanup()
 	street_trap_type = null
+	print("Итого провалов: ", failures)
 	quit(int(failures > 0))
+
+
+func finish_bus_sample() -> void:
+	var menu := "res://ui/menus/main_menu.tscn"
+	state.go_to_scene(menu)
+	await settle(45)
+	check(current_scene != null and current_scene.scene_file_path == menu, "после поездки открыто главное меню")
 
 
 func check(ok: bool, description: String) -> void:
@@ -404,7 +418,7 @@ func fresh_start_after_completion() -> void:
 		"перезапуск у ОНПЗ возвращает в автобус и возвращает временно украденный жетон")
 
 
-func play(wallet: int, fare: bool) -> void:
+func play(wallet: int, fare: bool, bus_only: bool) -> void:
 	var failures_before: int = failures
 	progress.wallet_tokens = wallet
 	await open_chapter()
@@ -430,6 +444,17 @@ func play(wallet: int, fare: bool) -> void:
 		await settle(1)
 	if fare:
 		await click(level._act)
+		check(level._dialogue == null, "подсказка действия не принимает нажатия мышью")
+		var action_a: Node2D = level.get_node("TouchControls/RightCorner/ActionA")
+		var touch := InputEventScreenTouch.new()
+		touch.position = action_a.get_global_transform_with_canvas().origin
+		touch.pressed = true
+		root.push_input(touch, true)
+		await process_frame
+		touch = touch.duplicate()
+		touch.pressed = false
+		root.push_input(touch, true)
+		await process_frame
 		check(level._dialogue != null, "открылась реплика контролёра")
 		await pause_cycle("Во время реплики контролёра")
 		await talk()
@@ -469,6 +494,8 @@ func play(wallet: int, fare: bool) -> void:
 	check(level.stole_coin == fare and progress.wallet_tokens == 0, "добыча соответствует содержимому кармана")
 	if fare:
 		await shot("02_onpz")
+	if bus_only:
+		return
 	await towards(586)
 	level.player.facing = -1
 	for i: int in 3:

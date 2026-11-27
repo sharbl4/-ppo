@@ -19,6 +19,7 @@ var changed: bool = false
 var _pages: Control
 # Строка «жетонов столько-то, пройдено столько-то» на вкладке «Данные»
 var _progress_label: Label
+var _graphics_status: Label
 
 
 ## Открыть настройки поверх host (экран меню или пауза)
@@ -32,12 +33,13 @@ func _init() -> void:
 	super()
 	name = "SettingsSheet"
 	title = "Настройки"
+	preferred_width = 616.0
 	max_share = UiTokens.SETTINGS_SHEET_HEIGHT
 	fixed_height = true
 	# Вкладки — над прокруткой: длинная страница листается, а они остаются на месте
 	tabs = (load("res://ui/components/segmented_tabs.tscn") as PackedScene).instantiate()
 	tabs.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var tab_scroll: ScrollContainer = ScrollContainer.new()
+	var tab_scroll: ScrollContainer = preload("res://ui/components/drag_scroll.gd").new()
 	tab_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	tab_scroll.follow_focus = true
 	tab_scroll.get_h_scroll_bar().custom_minimum_size.y = UiTokens.SPACE_2
@@ -53,10 +55,10 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	# Страницы собраны до входа в дерево — растягиваем на _pages уже здесь, иначе якоря
-	# посчитаются от пустого родителя
-	for page: Node in _pages.get_children():
-		(page as Control).set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pages.resized.connect(_resize_pages)
+	_resize_pages()
+	Settings.graphics_changed.connect(_sync_graphics)
+	_sync_graphics()
 
 
 func _build_tabs() -> void:
@@ -68,6 +70,15 @@ func _build_tabs() -> void:
 	_add_toggle(sound, "mute", "Без звука")
 
 	var screen: VBoxContainer = _add_page("Экран", titles)
+	_add_choice(screen, "graphics_preset", "Графический пресет", Settings.GRAPHICS_NAMES,
+			Settings.set_graphics_preset)
+	_graphics_status = _add_note(screen, "")
+	_add_choice(screen, "world_resolution", "Разрешение мира", ["50%", "67%", "100%"],
+			Settings.set_world_resolution)
+	_add_choice(screen, "background_animations", "Анимации фона", ["Выкл.", "Вкл."],
+			func(index: int) -> void: Settings.set_background_animations(index == 1))
+	_add_choice(screen, "decorative_effects", "Декоративные эффекты",
+			["Минимум", "Умеренно", "Полные"], Settings.set_decorative_effects)
 	_add_slider(screen, "brightness", "Яркость")
 	_add_slider(screen, "contrast", "Контраст")
 	if Settings.can_fullscreen():
@@ -108,7 +119,7 @@ func _build_tabs() -> void:
 	_update_progress_label()
 
 	tabs.tabs = titles
-	tabs.tab_changed.connect(_fit_pages.unbind(1))
+	tabs.tab_changed.connect(_on_tab_changed)
 	_fit_pages()
 
 
@@ -122,6 +133,16 @@ func _add_page(page_title: String, titles: PackedStringArray) -> VBoxContainer:
 	_pages.add_child(rows)
 	titles.append(page_title)
 	return rows
+
+
+func _resize_pages() -> void:
+	for page: Control in _pages.get_children():
+		page.size = _pages.size
+
+
+func _on_tab_changed(_index: int) -> void:
+	_fit_pages()
+	_scroll.scroll_vertical = 0
 
 
 ## Высота страниц — по открытой (длинная — листается). По скрытым не считаем: у их
@@ -178,6 +199,35 @@ func _add_toggle(rows: VBoxContainer, key: String, text: String) -> void:
 	controls[key] = toggle
 
 
+func _add_choice(rows: VBoxContainer, key: String, text: String, values: PackedStringArray,
+		apply_choice: Callable) -> void:
+	var choice: OptionButton = preload("res://ui/components/sound_option_button.gd").new()
+	choice.name = key
+	choice.custom_minimum_size.y = UiTokens.TOUCH_MIN
+	for value: String in values:
+		choice.add_item(value)
+	choice.item_selected.connect(func(index: int) -> void:
+		apply_choice.call(index)
+		changed = true
+		_save_if_changed()
+	)
+	_add_row(rows, text, choice)
+	controls[key] = choice
+
+
+func _sync_graphics() -> void:
+	(controls["graphics_preset"] as OptionButton).select(Settings.graphics_preset)
+	(controls["world_resolution"] as OptionButton).select(Settings.world_resolution)
+	(controls["background_animations"] as OptionButton).select(int(Settings.background_animations))
+	(controls["decorative_effects"] as OptionButton).select(Settings.decorative_effects)
+	var performance := get_node("/root/AuroraPerformance")
+	_graphics_status.visible = performance.has_world_override or Settings.graphics_preset == Settings.GraphicsPreset.AUTO
+	if performance.has_world_override:
+		_graphics_status.text = "Диагностика · разрешение мира %s" % performance.world_profile
+	else:
+		_graphics_status.text = "Применяется «%s»" % Settings.GRAPHICS_NAMES[Settings.automatic_graphics_preset()]
+
+
 func _add_button(rows: VBoxContainer, node_name: String, text: String, variant: GameButton.Variant,
 		on_pressed: Callable) -> void:
 	var button: GameButton = GameButton.new()
@@ -228,8 +278,7 @@ func _on_toggled(on: bool, key: String) -> void:
 
 func _save_if_changed() -> void:
 	if changed:
-		changed = false
-		SaveStore.save()
+		changed = not SaveStore.save()
 
 
 ## Сброс прогресса — только после подтверждения

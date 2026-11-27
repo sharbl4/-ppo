@@ -11,6 +11,7 @@ extends MenuScreen
 
 
 func _ready() -> void:
+	Sfx.music.zone(self, &"menu")
 	for side: StringName in [&"margin_left", &"margin_top", &"margin_right", &"margin_bottom"]:
 		_margin.add_theme_constant_override(side, UiTokens.SPACE_4)
 	_lines.add_theme_constant_override(&"separation", UiTokens.SPACE_3)

@@ -23,6 +23,7 @@ var _cards: Dictionary[String, Card] = {}
 
 
 func _ready() -> void:
+	Sfx.music.zone(self, &"menu")
 	for side: StringName in [&"margin_left", &"margin_top", &"margin_right", &"margin_bottom"]:
 		_margin.add_theme_constant_override(side, UiTokens.SPACE_4)
 	_layout.add_theme_constant_override(&"separation", UiTokens.SPACE_2)
@@ -64,13 +65,13 @@ func preview_of(id: String) -> Control:
 	return _cards[id].find_child("Preview", true, false)
 
 
-## Карточки листаются вбок, а на низком экране доступны и через вертикальную прокрутку.
+## В альбомном окне карточки листаются вбок, в портретном переносятся по строкам.
 ## Край тает, только если в ту сторону есть что листать.
 func _make_skin_page() -> EdgeFade:
 	var page: EdgeFade = EdgeFade.new()
 	page.name = "Skins"
 	page.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var scroll: ScrollContainer = ScrollContainer.new()
+	var scroll: ScrollContainer = preload("res://ui/components/drag_scroll.gd").new()
 	scroll.name = "Scroll"
 	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
 	scroll.follow_focus = true
@@ -79,23 +80,38 @@ func _make_skin_page() -> EdgeFade:
 	var bar: HScrollBar = scroll.get_h_scroll_bar()
 	bar.value_changed.connect(_update_fade.bind(page, bar).unbind(1))
 	bar.changed.connect(_update_fade.bind(page, bar))
-	var cards: HBoxContainer = HBoxContainer.new()
+	bar.visibility_changed.connect(_update_fade.bind(page, bar))
+	var cards := HFlowContainer.new()
 	cards.name = "Cards"
-	cards.alignment = BoxContainer.ALIGNMENT_CENTER
+	cards.alignment = FlowContainer.ALIGNMENT_CENTER
 	cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cards.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	cards.add_theme_constant_override(&"separation", UiTokens.SPACE_3)
+	cards.add_theme_constant_override(&"h_separation", UiTokens.SPACE_3)
+	cards.add_theme_constant_override(&"v_separation", UiTokens.SPACE_3)
 	scroll.add_child(cards)
 	for item: Dictionary in ShopCatalog.items_of(ShopCatalog.SKIN):
 		var card: Card = _make_card(item)
 		cards.add_child(card)
 		_cards[item["id"]] = card
+	resized.connect(_fit_cards.bind(scroll, cards))
+	_fit_cards.call_deferred(scroll, cards)
 	return page
 
 
+func _fit_cards(scroll: ScrollContainer, cards: HFlowContainer) -> void:
+	var portrait := size.y > size.x
+	var row_width := 0.0
+	if not portrait:
+		row_width = UiTokens.SPACE_3 * maxi(cards.get_child_count() - 1, 0)
+		for card: Control in cards.get_children():
+			row_width += card.get_combined_minimum_size().x
+	cards.custom_minimum_size.x = row_width
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if portrait \
+			else ScrollContainer.SCROLL_MODE_AUTO
+
+
 func _update_fade(page: EdgeFade, bar: HScrollBar) -> void:
-	page.fade_left = bar.value > 0.0
-	page.fade_right = bar.value + bar.page < bar.max_value - 1.0
+	page.fade_left = bar.visible and bar.value > 0.0
+	page.fade_right = bar.visible and bar.value + bar.page < bar.max_value - 1.0
 
 
 ## Карточка товара: превью, название, цена, подсказка и кнопка (состояние — _update_card)

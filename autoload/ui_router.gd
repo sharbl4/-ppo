@@ -23,6 +23,7 @@ extends Node
 
 ## Переход закончился: экран path на месте, шторки и снимка нет
 signal transition_finished(path: String)
+signal route_resource_event(phase: String, path: String, ticks_usec: int, ready: bool)
 
 enum Kind { SCREEN, CURTAIN, SEAMLESS }
 
@@ -37,6 +38,7 @@ const GAME_THEME: Theme = preload("res://ui/theme/game_theme.tres")
 
 ## Без анимации: сцена меняется в следующем кадре (тесты)
 var instant: bool = false
+var allow_level_fixtures := false
 
 var _stack: PackedStringArray = []
 # Номер текущего перехода: отложенные шаги прежнего перехода по нему видят, что их отменили
@@ -56,7 +58,82 @@ var _splash_intro_pending: bool = false
 var _splash_handoff_active: bool = false
 
 
+# The pending entries are drained even if their scene has exited. Godot's
+# threaded requests have no cancel API and must be collected when finished.
+var _stage_requests: Dictionary[String, bool] = {}
+var _stage_owner: Node
+var _stage_path := ""
+var _stage_resource: Resource
+
+
+func prepare_stage(owner: Node, path: String, type_hint: String = "Texture2D") -> void:
+	if OS.get_environment("OMSK_ROUTE_PREFETCH") == "off":
+		return
+	if _stage_owner == owner and _stage_path == path:
+		return
+	clear_stage()
+	_stage_owner = owner
+	_stage_path = path
+	if not owner.tree_exiting.is_connected(_release_stage.bind(owner)):
+		owner.tree_exiting.connect(_release_stage.bind(owner), CONNECT_ONE_SHOT)
+	if path not in _stage_requests:
+		var error := ResourceLoader.load_threaded_request(path, type_hint)
+		route_resource_event.emit("request", path, Time.get_ticks_usec(), false)
+		if error != OK:
+			route_resource_event.emit("failed", path, Time.get_ticks_usec(), false)
+			return
+		_stage_requests[path] = true
+	set_process(true)
+
+
+func take_stage(owner: Node, path: String) -> Resource:
+	if _stage_owner == owner and _stage_path == path:
+		_collect_stage(path)
+	var resource := _stage_resource if _stage_owner == owner and _stage_path == path else null
+	route_resource_event.emit("transition", path, Time.get_ticks_usec(), resource != null)
+	if _stage_owner == owner:
+		clear_stage()
+	return resource
+
+
+func clear_stage() -> void:
+	_stage_owner = null
+	_stage_path = ""
+	_stage_resource = null
+
+
+func _release_stage(owner: Node) -> void:
+	if _stage_owner == owner:
+		clear_stage()
+
+
+func _process(_delta: float) -> void:
+	for path: String in _stage_requests.keys():
+		_collect_stage(path)
+	if _stage_requests.is_empty():
+		set_process(false)
+
+
+func _collect_stage(path: String) -> void:
+	if path not in _stage_requests:
+		return
+	var status := ResourceLoader.load_threaded_get_status(path)
+	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		return
+	_stage_requests.erase(path)
+	var resource: Resource
+	if status == ResourceLoader.THREAD_LOAD_LOADED:
+		resource = ResourceLoader.load_threaded_get(path)
+	elif status == ResourceLoader.THREAD_LOAD_FAILED:
+		ResourceLoader.load_threaded_get(path)
+	if path == _stage_path and is_instance_valid(_stage_owner):
+		_stage_resource = resource
+	route_resource_event.emit("ready" if resource != null else "failed", path,
+		Time.get_ticks_usec(), resource != null)
+
+
 func _ready() -> void:
+	set_process(false)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_splash_backdrop = CanvasLayer.new()
 	_splash_backdrop.name = "SplashBackdrop"
@@ -79,6 +156,9 @@ func _ready() -> void:
 
 ## Перейти на сцену path. back разворачивает анимацию, seamless отключает её.
 func go(path: String, back: bool = false, seamless: bool = false) -> void:
+	if Levels.is_retired(path) and not allow_level_fixtures:
+		path = "res://ui/menus/level_select.tscn"
+		seamless = false
 	var known: bool = _stack.has(path)
 	_update_stack(path)
 	_start(path, Kind.SEAMLESS if seamless else _kind_for(path), back or known)
@@ -142,6 +222,8 @@ func get_curtain() -> Control:
 
 
 func _start(path: String, kind: Kind, backward: bool) -> void:
+	if _is_level_path(path):
+		AuroraPerformance.level_requested(path)
 	if _splash_handoff_active and path != MAIN_MENU:
 		_clear_splash_handoff()
 	_generation += 1
@@ -197,6 +279,8 @@ func _update_stack(path: String) -> void:
 func _swap(path: String, kind: Kind, backward: bool, generation: int) -> void:
 	if generation != _generation:
 		return
+	if _is_level_path(path):
+		AuroraPerformance.level_loading(path)
 	var scene_path: String = path
 	if path.get_extension().to_lower() == "json":
 		if not LevelEditorRuntime.prepare_runtime(path):
@@ -206,7 +290,11 @@ func _swap(path: String, kind: Kind, backward: bool, generation: int) -> void:
 			_busy = false
 			return
 		scene_path = JSON_LEVEL_HOST
-	var packed: PackedScene = load(scene_path)
+	var packed: PackedScene
+	if _stage_owner == get_tree().current_scene and _stage_path == scene_path:
+		packed = take_stage(get_tree().current_scene, scene_path) as PackedScene
+	if packed == null:
+		packed = load(scene_path)
 	if packed == null:
 		push_error("UiRouter: не удалось загрузить сцену " + scene_path)
 		get_tree().paused = false
@@ -411,7 +499,7 @@ func _cover(path: String, backward: bool, generation: int) -> void:
 			_curtain_district.text = ""
 	else:
 		var meta: Dictionary = _json_level_meta(path) if path.get_extension().to_lower() == "json" else {}
-		_curtain_title.text = str(meta.get("title", ""))
+		_curtain_title.text = str(meta.get("title", Levels.archived_title(path)))
 		var district: String = str(meta.get("district", ""))
 		_curtain_district.text = str(ShopCatalog.find(district).get("name", district))
 	_curtain_title.add_theme_font_size_override(&"font_size", UiTokens.FONT_SUBTITLE \

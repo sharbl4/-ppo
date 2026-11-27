@@ -66,6 +66,7 @@ func _ready() -> void:
 	close.size_preset = GameButton.Size.SMALL
 	close.text = "Закрыть" if OS.has_feature("mobile") else "Закрыть · Q"
 	close.pressed.connect(func() -> void: closed.emit())
+	column.add_child(_line("© OpenStreetMap contributors · ODbL", 9, Color("4f6670")))
 	column.add_child(close)
 	close.grab_focus()
 	SafeArea.watch(self, _fit_to_view)

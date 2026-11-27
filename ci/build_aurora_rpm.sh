@@ -4,6 +4,33 @@ set -eu
 project=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 package=ru.shertwg.escapefromomsk
 version=${1:-0.1.6}
+case ${2:-arm64} in
+    arm32)
+        target=arm32
+        arch=armv7hl
+        template=arm32
+        checksum=4b5114ffbe9beb980a3faefb3426018f120af520ec862f608f91b8534cff55d3
+        sysroot=/opt/cross/armv7hl-meego-linux-gnueabi/sys-root
+        libdir=/usr/lib
+        ;;
+    arm64)
+        target=arm64
+        arch=aarch64
+        template=arm64
+        checksum=5b8702c87a5c4b43a5dc4c84af393e71b6019f81eccbfba90015445039b457c3
+        sysroot=/opt/cross/aarch64-meego-linux-gnu/sys-root
+        libdir=/usr/lib
+        ;;
+    x64)
+        target=x64
+        arch=x86_64
+        template=x86_64
+        checksum=c32b37dcfff50ee8b54708261a27da6d10d8800efbb39ab7ee0a495e39d8427a
+        sysroot=
+        libdir=/usr/lib64
+        ;;
+    *) printf '%s\n' 'Expected architecture: arm32, arm64 or x64.' >&2; exit 2 ;;
+esac
 if ! printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
     printf '%s\n' 'Expected an RPM version like 0.1.6.' >&2
     exit 2
@@ -24,8 +51,7 @@ fetch() {
     curl --fail --location --silent --show-error --retry 3 --output "$2" "$1"
     printf '%s  %s\n' "$3" "$2" | sha256sum --check --quiet
 }
-fetch "$release/godot.auroraos.template_release.arm64" "$work/godot-template" \
-    5b8702c87a5c4b43a5dc4c84af393e71b6019f81eccbfba90015445039b457c3
+fetch "$release/godot.auroraos.template_release.$template" "$work/godot-template" "$checksum"
 fetch https://github.com/NixOS/patchelf/releases/download/0.18.0/patchelf-0.18.0-x86_64.tar.gz \
     "$work/patchelf.tar.gz" ce84f2447fb7a8679e58bc54a20dc2b01b37b5802e12c57eece772a6f14bf3f0
 tar -xOzf "$work/patchelf.tar.gz" ./bin/patchelf > "$work/patchelf"
@@ -41,9 +67,8 @@ for size in 86 108 128 172; do
     install -m 644 "$icon" "$work/icons/$size.png"
 done
 
-sysroot=/opt/cross/aarch64-meego-linux-gnu/sys-root
 for library in libfreetype.so.6 libxkbcommon.so.0; do
-    install -m 644 "$sysroot/usr/lib/$library" "$work/lib/$library"
+    install -m 644 "$sysroot$libdir/$library" "$work/lib/$library"
 done
 
 mkdir "$work/licenses"
@@ -58,8 +83,8 @@ sed -e "s|@STAGING@|$work|g" -e "s|@VERSION@|$version|g" \
     "$project/rpm/$package.spec.in" > "$work/rpm/$package.spec"
 
 cd "$work"
-apptool build -s "rpm/$package.spec" --arm64 --nosign --novalidate
-rpm="RPMS/$package-$version-1.aarch64.rpm"
+apptool build -s "rpm/$package.spec" "--$target" --nosign --novalidate
+rpm="RPMS/$package-$version-1.$arch.rpm"
 test -s "$rpm"
 
 key="$project/certs/regular_key.pem"

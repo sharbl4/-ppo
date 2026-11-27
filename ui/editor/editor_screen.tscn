@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://ui/editor/editor_screen.gd" id="1_screen"]
 [ext_resource type="Theme" path="res://ui/theme/game_theme.tres" id="2_theme"]
@@ -7,6 +7,8 @@
 [ext_resource type="PackedScene" path="res://ui/editor/editor_canvas.tscn" id="5_canvas"]
 [ext_resource type="Script" path="res://ui/editor/editor_minimap.gd" id="6_minimap"]
 [ext_resource type="Script" path="res://ui/components/safe_area_margin.gd" id="safe_area_margin"]
+
+[ext_resource type="Script" path="res://ui/components/drag_scroll.gd" id="drag_scroll"]
 
 [node name="EditorScreen" type="Control"]
 layout_mode = 3
@@ -42,11 +44,6 @@ theme_override_constants/separation = 4
 unique_name_in_owner = true
 layout_mode = 2
 title = "Редактор уровня"
-
-[node name="ToolStatus" type="Label" parent="Margin/Layout/Header/Slot"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"LabelCaption"
 
 [node name="Canvas" parent="Margin/Layout" instance=ExtResource("5_canvas")]
 unique_name_in_owner = true
@@ -87,6 +84,7 @@ layout_mode = 2
 follow_focus = true
 horizontal_scroll_mode = 1
 vertical_scroll_mode = 0
+script = ExtResource("drag_scroll")
 
 [node name="Categories" type="HBoxContainer" parent="Margin/Layout/DockSlot/Drawer/Pages/Palette/CategoriesScroll"]
 unique_name_in_owner = true
@@ -99,6 +97,7 @@ layout_mode = 2
 follow_focus = true
 horizontal_scroll_mode = 1
 vertical_scroll_mode = 0
+script = ExtResource("drag_scroll")
 
 [node name="Choices" type="HBoxContainer" parent="Margin/Layout/DockSlot/Drawer/Pages/Palette/ChoicesScroll"]
 unique_name_in_owner = true

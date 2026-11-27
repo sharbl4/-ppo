@@ -24,51 +24,18 @@ func run() -> void:
 			check(false, "стык в главу 6")
 		state.go_to_scene(SELECT)
 		await wait_scene(SELECT)
-	await yard_checkpoint_checks()
+	await yard_contact()
 	saves.reload()
 	check(progress.story_items.size() == 1, "повтор не дублирует билет")
 	check(progress.story_items.get("double_petersburg_ticket", {}).get("seat") == "36", "билет и место переживают перезапуск")
-	check(progress.is_level_completed(catalog.CHAPTER_SIX), "посадка сохраняет прохождение главы")
-	check(saves.data.get("story_checkpoint", {}).get("boarded", false), "сохранён стык с финалом при посадке")
+	check(progress.is_level_completed(catalog.CHAPTER_SIX), "эпилог сохраняет прохождение главы")
+	check(saves.data.get("story_checkpoint", {}).get("completed", false), "завершение сохраняется после перезапуска")
 	progress.reset()
 	saves.reload()
 	check(progress.story_items.is_empty(), "сброс прогресса удаляет сюжетные предметы")
 	user_dir.cleanup()
 	print("Итого провалов: ", failures)
 	quit(int(failures > 0))
-
-
-func yard_checkpoint_checks() -> void:
-	touch = false
-	state.go_to_scene(catalog.CHAPTER_FIVE)
-	if not await wait_scene(catalog.CHAPTER_FIVE):
-		check(false, "повторный вход для проверок двора")
-		return
-	chapter = current_scene
-	chapter.photo = chapter.Photo.HELD
-	chapter._set_place(chapter.Place.KIROVSK, chapter.YARD_TURN)
-	await use_action("Свернуть во двор", chapter._act)
-	await walk(500, "вышли из укрытия к первому патрулю")
-	var lives: int = state.lives
-	check(await wait_for(func() -> bool: return chapter.patrol_alert[0] > 0 and chapter.patrol_chase[0] == 0, 550),
-		"патруль показывает сигнал до погони")
-	check(await wait_for(func() -> bool: return state.lives < lives, 270), "контакт патруля наносит урон")
-	var x: float = state.checkpoint.x
-	check(x == 430.0, "после контакта чекпоинт остался в укрытии перед двором")
-	chapter.player.hurt()
-	check(chapter.photo == chapter.Photo.HELD and chapter.yard_time == 0 and chapter.patrol_x[0] == 525,
-		"падение возвращает патруль, собак и фото к чекпоинту")
-	await frames(90)
-	# A fixture stops Gena on the exposed part of the first pack's real sweep.
-	chapter.player.position.x = 867
-	chapter.yard_time = 7.8
-	state.reset_lives()
-	lives = state.lives
-	check(await wait_for(func() -> bool: return chapter._cue.begins_with("Лай") and chapter.dog_age(0) < 1.05, 550),
-		"лай слышен раньше рывка")
-	check(await wait_for(func() -> bool: return state.lives < lives, 160), "контакт со стаей наносит урон")
-	state.go_to_scene(SELECT)
-	await wait_scene(SELECT)
 
 
 func model_checks() -> void:
@@ -99,11 +66,14 @@ func model_checks() -> void:
 	model.step(0.06, 0, false)
 	check(goals.size() == 1, "вылет из-за сетки наружу не засчитывается")
 	model.reset(1, true)
-	check(model.pick() and not model.pick() and model.release() and not model.pick(), "быстрый повтор подбора и отпускания")
-	model.step(0.2, 0, false)
-	check(model.pick() and model.shoot() and not model.shoot() and not model.pick(), "быстрый повтор броска")
+	model.step(0.02, 1, false)
+	check(model.held and not model.pick(), "шайба подбирается автоматически и остаётся единственной")
+	model.look_towards(Vector2(-1, -1))
+	check(model.shoot() and model.puck_velocity.x < 0 and model.puck_velocity.y < 0
+			and not model.shoot(), "быстрый поворот меняет направление единственного броска")
 	model.reset(2)
 	model.step(0.65, 0, false)
+	model.held = false
 	model.puck = Vector2(570, model.goal_y)
 	model.owner = "gena"
 	model.puck_velocity = Vector2(700, 0)
@@ -140,9 +110,12 @@ func from_demons() -> void:
 	await shot("09a-to-suvorov")
 	await move_into(chapter.Place.KIROVSK, "вход в Старый Кировск")
 	await yard_route()
-	await walk(chapter.ARENA_DOOR - 24, "Дамир виден за стеклом у входа 3")
+	await walk(chapter.ARENA_DOOR - 24, "Гена подошёл к входу 3")
 	await shot("13-arena-entry")
 	await shot_ice("00-arena-approach")
+	# Older saves can still contain the boarding flag from another playthrough.
+	saves.data["story_checkpoint"] = {"chapter": 6, "boarded": true}
+	saves.save()
 	motion(KEY_D, true)
 	check(await wait_scene(catalog.CHAPTER_SIX), "обычное продолжение через дверь «Бесов» открывает «Игрока»")
 	chapter = current_scene
@@ -168,7 +141,7 @@ func gambler() -> void:
 	await say(4)
 	check(chapter.place == chapter.Place.ICE and chapter.duel.practice, "сразу после разговора доступна разминка")
 	await skate(237)
-	await use_action("Подобрать шайбу", chapter._act)
+	check(chapter.duel.held, "в разминке шайба подобрана движением")
 	await use_action("Бросок", chapter._act)
 	if not await use_action("Начать поединок", chapter._act):
 		print("Разминка: ", chapter.duel.trial_slid, chapter.duel.trial_picked, chapter.duel.trial_shot)
@@ -179,7 +152,7 @@ func gambler() -> void:
 	check(chapter.score == 0 and chapter.duel.phase == 1, "пропуск не продвигает счёт")
 	check(chapter.duel.bank_attack, "после прямого броска Дамир готовит бросок в борт")
 	await shot_ice("03a-bank-windup")
-	await use_action("Повтор", chapter._retry, KEY_R)
+	await wait_for(func() -> bool: return not chapter.duel.bank_attack, 600)
 	await wait_for(func() -> bool: return chapter.duel.windup > 0.65)
 	await lane(0)
 	await shot_ice("03-windup")
@@ -194,9 +167,7 @@ func gambler() -> void:
 		print("Шайба: ", chapter.duel.puck, " игрок: ", chapter.duel.skater, " причина: ", chapter.duel.last_reason)
 		return
 	await shot_ice("04-moving-goal")
-	await manual_retry(2)
 	await skate(211)
-	await use_action("Подобрать шайбу", chapter._act)
 	check(await wait_for(func() -> bool:
 		var game: RefCounted = chapter.duel
 		var flight: float = (game.GOAL_LINE - game.puck.x) / 418.0
@@ -220,19 +191,13 @@ func gambler() -> void:
 			and current_scene.get_instance_id() != previous_instance and not router.is_busy())), "загрузка чекпоинта сразу после гола")
 	chapter = current_scene
 	check(chapter.score == 2 and chapter.duel.phase == 3, "рестарт сохранил два гола, началась третья фаза")
-	await manual_retry(3)
 	await skate(211)
-	await use_action("Подобрать шайбу", chapter._act)
-	await lane(0)
-	await frames(46)
-	await use_action("Прицел", chapter._bank, KEY_Q)
+	var game: RefCounted = chapter.duel
+	game.skater = Vector2(471, 240)
+	game.look_towards(Vector2(1, -1))
+	await frames(2)
 	await use_action("Бросок", chapter._act)
-	await lane(1)
-	await frames(48)
-	await fetch_puck()
 	await shot_ice("05-bank-return")
-	check(chapter.duel.bank_return and chapter.duel.went_around, "шайба сошла с борта, Гена объехал капитана")
-	await use_action("Бросок", chapter._act)
 	var third_goal: bool = await wait_for(func() -> bool: return chapter.ticket_visible, 240)
 	check(third_goal, "третий гол отдаёт билет")
 	if not third_goal:
@@ -241,6 +206,9 @@ func gambler() -> void:
 	check(chapter.score == 0, "табло вернулось на 0:0")
 	await shot_ice("06-ticket")
 	await say(2)
+	check(chapter._action().is_empty(), "после получения билета кнопка поединка отсутствует")
+	chapter.interact()
+	check(chapter.place == chapter.Place.STANDS and not chapter._busy, "повторное нажатие не запускает хоккей")
 	await walk(600, "Гена сам поднимается обратно по трибунам")
 	await move_until(KEY_A, func() -> bool: return chapter.place == chapter.Place.FOYER, "сам возвращается в зрительский вход")
 	await move_until(KEY_A, func() -> bool: return chapter.place == chapter.Place.EXIT, "сам выходит на площадь")
@@ -279,17 +247,37 @@ func gambler() -> void:
 	await walk(74, "вернулся к выходу с платформы")
 	await use_action("Подняться на улицу", chapter._act)
 	await say(2)
-	await say(1)
 	check(chapter.bus_open and chapter.BIRD_STEP == Vector2(438, 282), "Птица на той же ступеньке, автобус открыл двери")
 	if not touch:
 		await walk(chapter.STAIR_END + 20, "после поездки можно дойти до конца спуска")
 		check(chapter.place == chapter.Place.METRO, "спуск после поездки не запускает посадку заново")
 	check(not progress.is_level_completed(catalog.CHAPTER_SIX) or touch, "до посадки глава не сохранена пройденной")
-	await walk(215, "игрок сам подвёл Гену к двери автобуса")
-	await shot_ice("14-bus-door")
-	await use_action("Сесть в автобус", chapter._act)
-	check(chapter.complete and chapter.place == chapter.Place.BUS, "глава завершается на посадке, без трёх оплат")
+	await move_into(chapter.Place.BUS, "Гена сам подошёл и вошёл в автобус № 24", KEY_A)
+	await say(2)
 	await shot_ice("15-boarded")
+	await walk(chapter.BUS_RAIL_X, "Гена подобрал жетон и дошёл до поручня")
+	await use_action("Взяться за поручень", chapter._act)
+	await walk(chapter.FARE_TARGET_X[0], "дошёл до Галины Петровны")
+	await use_action("Оплатить проезд", chapter._act)
+	await say(2)
+	await walk(chapter.FARE_TOKEN_X[1], "подобрал второй жетон")
+	await walk(chapter.FARE_TARGET_X[1], "дошёл до бабы Вали")
+	await use_action("Передать жетон", chapter._act)
+	await say(2)
+	await walk(chapter.FARE_TOKEN_X[2], "подобрал третий жетон")
+	await walk(chapter.FARE_TARGET_X[2], "дошёл до Часового")
+	await use_action("Отдать последний жетон", chapter._act)
+	await walk(375, "вернулся к Двойнику")
+	await use_action("Подойти к Двойнику", chapter._act)
+	await say(4)
+	check(await wait_for(func() -> bool: return chapter.place == chapter.Place.HOME), "начался эпилог")
+	await walk(476, "Гена подошёл к своей двери")
+	check(chapter.player.visible and chapter.player.z_index > chapter._actors.z_index,
+		"Гена нарисован поверх двери")
+	await shot_ice("16-home-door")
+	await use_action("Открыть дверь", chapter._act)
+	await say(2)
+	await say(1)
 
 
 func skate(target: float) -> void:
@@ -311,9 +299,9 @@ func lane(index: int) -> void:
 	if chapter.duel.lane != index:
 		if touch:
 			var stick: Control = chapter.get_node("TouchControls/LeftCorner")
-			var point: Vector2 = stick.get_global_transform_with_canvas() * (stick.size / 2.0 + Vector2(0, -25))
+			var point: Vector2 = stick.get_global_transform_with_canvas() * (stick.size / 2.0 + Vector2(0, -40 if index == 0 else 40))
 			root.push_input(touch_event(point, true, 2), true)
-			await frames(2)
+			await frames(37)
 			root.push_input(touch_event(point, false, 2), true)
 		else:
 			key(KEY_SPACE, true)
@@ -326,9 +314,9 @@ func lane(index: int) -> void:
 func fetch_puck() -> void:
 	for i: int in 650:
 		var game: RefCounted = chapter.duel
-		if game.can_pick():
+		if game.held:
 			steer(0)
-			await use_action("Подобрать шайбу", chapter._act)
+			game.look_towards(Vector2.RIGHT)
 			return
 		var difference: float = game.puck.x - game.skater.x
 		steer(1 if difference > 16 else (-1 if difference < -16 else 0))
@@ -345,12 +333,6 @@ func steer(want: int) -> void:
 	skating = want
 	if want != 0:
 		motion(KEY_D if want == 1 else KEY_A, true)
-
-
-func manual_retry(phase: int) -> void:
-	await use_action("Повтор", chapter._retry, KEY_R)
-	check(chapter.duel.phase == phase and chapter.duel.skater.x == 175 and chapter.duel.puck.x == 207,
-		"кнопка повтора сохраняет текущую фазу %d" % phase)
 
 
 func shot_ice(name: String) -> void:

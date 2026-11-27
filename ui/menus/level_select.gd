@@ -25,9 +25,12 @@ const TITLE: String = "Выбор уровня"
 
 
 func _ready() -> void:
+	Sfx.music.zone(self, &"menu")
 	for side: StringName in [&"margin_left", &"margin_top", &"margin_right", &"margin_bottom"]:
 		_margin.add_theme_constant_override(side, UiTokens.SPACE_4)
 	_layout.add_theme_constant_override(&"separation", UiTokens.SPACE_2)
+	resized.connect(_fit_orientation)
+	_fit_orientation()
 	if OS.is_debug_build() and not InputMap.has_action(DEBUG_UNLOCK_ACTION):
 		# Действие создаём здесь, а не в project.godot, чтобы его не было в релизе
 		InputMap.add_action(DEBUG_UNLOCK_ACTION)
@@ -44,6 +47,15 @@ func _ready() -> void:
 	carousel.select(_start_index(), false)
 	_update_controls()
 	carousel.grab_focus()
+
+
+func _fit_orientation() -> void:
+	var portrait := size.y > size.x
+	var stage: Control = $Margin/Layout/Stage
+	stage.size_flags_vertical = Control.SIZE_FILL if portrait else Control.SIZE_EXPAND_FILL
+	stage.custom_minimum_size.y = carousel.card_size.y + UiTokens.SPACE_5 if portrait else 0.0
+	$Margin/Layout/PortraitTopGap.visible = portrait
+	$Margin/Layout/PortraitBottomGap.visible = portrait
 
 
 func _unhandled_input(event: InputEvent) -> void:
