@@ -19,7 +19,6 @@ const TRACKS := {
 	&"university": ["08_university.mp3", Mode.SPEAKER, -14.0],
 	&"lyubochka": ["10_lyubochka_loop.mp3", Mode.LOOP, -16.0],
 	&"lyubochka_cue": ["10_lyubochka_cue.mp3", Mode.ONCE, -11.0],
-	&"shop": ["11_shop.mp3", Mode.SPEAKER, -15.0],
 	&"station": ["12_station_loop.mp3", Mode.LOOP, -16.0],
 	&"station_cue": ["12_station_cue.mp3", Mode.ONCE, -10.0],
 	&"bridge": ["13_bridge.mp3", Mode.ONCE, -13.0],
@@ -32,7 +31,7 @@ const TRACKS := {
 	&"metro_platform": ["20_metro_platform.mp3", Mode.LOOP, -15.0],
 	&"final_bus": ["21_final_bus.mp3", Mode.REPEAT, -14.0, 0.18],
 	&"finale": ["22_finale.mp3", Mode.REPEAT, -13.0],
-	&"letov": ["23_letov_cassette.mp3", Mode.SPEAKER, -12.0],
+	&"letov": ["23_letov_cassette.mp3", Mode.SPEAKER, -3.0],
 }
 
 
@@ -115,11 +114,6 @@ func remove_speaker(id: StringName, immediate: bool = false) -> void:
 		_discard(channel)
 	else:
 		_retire(channel)
-
-
-func reset_speaker(id: StringName) -> void:
-	if _speakers.has(id):
-		_speakers[id].player.seek(0.0)
 
 
 func duck(reason: Variant, amount_db: float, bed_only: bool = false) -> void:

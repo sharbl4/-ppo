@@ -35,6 +35,9 @@ func run() -> void:
 		await menu_round_trip()
 		await ice_trap()
 		await street_trap_hits()
+		await terminal_crossing()
+		await parkour_pickups()
+		await missed_bus_brake()
 		await fresh_start_after_completion()
 	await create_timer(0.45, true, false, true).timeout
 	user_dir.cleanup()
@@ -58,6 +61,84 @@ func check(ok: bool, description: String) -> void:
 func settle(frames: int = 7) -> void:
 	for i: int in frames:
 		await physics_frame
+
+
+func terminal_crossing() -> void:
+	await open_chapter()
+	state.set_level_tokens(0)
+	progress.wallet_tokens = 12
+	level._set_place(level.Place.TERMINAL, level.TERMINAL_CROSSING_LEFT - 14.0)
+	level.player.show()
+	level.player.set_physics_process(true)
+	await settle()
+	await trigger_terminal_citation(&"move_right")
+	check(progress.wallet_tokens == 7, "переход на красный списывает ровно пять монет")
+	await towards(level.TERMINAL_CROSSING_RIGHT + 14.0)
+	check(progress.wallet_tokens == 7, "во время одного перехода повторного штрафа нет")
+	progress.wallet_tokens = 2
+	level.scene_age = 0.0
+	await trigger_terminal_citation(&"move_left")
+	check(progress.wallet_tokens == 0, "штраф при подходе справа не уводит кошелёк в минус")
+	await towards(level.TERMINAL_CROSSING_LEFT - 14.0)
+	level.scene_age = level.TERMINAL_RED_SECONDS
+	await towards(level.TERMINAL_CROSSING_RIGHT + 14.0)
+	check(not level.terminal_red and not level._busy and progress.wallet_tokens == 0,
+		"на зелёный герой проходит без остановки и штрафа")
+	state.set_level_tokens(6)
+	level.scene_age = 0.0
+	await trigger_terminal_citation(&"move_left")
+	check(state.level_tokens == 1, "штраф можно заплатить монетами, собранными в текущей главе")
+
+
+func trigger_terminal_citation(action: StringName) -> void:
+	Input.action_press(action)
+	for i: int in 45:
+		await physics_frame
+		if level._busy:
+			break
+	Input.action_release(action)
+	check(level._busy and not level.player.is_physics_processing(), "инспектор останавливает героя на красный")
+	await talk()
+
+
+func parkour_pickups() -> void:
+	await open_chapter()
+	level._set_place(level.Place.NEFTE, 395)
+	level.player.show()
+	level.player.set_physics_process(true)
+	await settle()
+	var before: int = state.level_tokens
+	await jump_to_deck(395, 265)
+	await towards(416)
+	await jump_to_deck(454, 233)
+	await towards(491)
+	await jump_to_deck(531, 201)
+	await towards(558)
+	check(state.level_tokens == before + 3, "контейнер, стойка и навес дают по одной монете")
+	level._set_place(level.Place.NEFTE, 395)
+	await settle()
+	await jump_to_deck(395, 265)
+	check(state.level_tokens == before + 3, "после возврата на локацию монета на контейнере не появляется снова")
+
+
+func jump_to_deck(x: float, height: float) -> void:
+	Input.action_press(&"jump")
+	await towards(x)
+	await settle(35)
+	Input.action_release(&"jump")
+	check(level.player.is_on_floor() and absf(level.player.position.y + 12.0 - height) < 2.5,
+		"обычного прыжка хватает до площадки на высоте %.0f" % (296.0 - height))
+
+
+func missed_bus_brake() -> void:
+	await open_chapter()
+	state.reset_lives()
+	await press("Встать")
+	await settle(190)
+	check(state.lives == state.MAX_LIVES - 1 and not level.bus_braking,
+		"пропущенный поручень при торможении отнимает одну жизнь")
+	await settle(190)
+	check(state.lives == state.MAX_LIVES - 1, "одно торможение не отнимает жизнь повторно")
 
 
 func ice_trap() -> void:
@@ -623,6 +704,7 @@ func play(wallet: int, fare: bool, bus_only: bool) -> void:
 		return
 	await towards(402)
 	if fare: await shot("14_terminal")
+	level.scene_age = level.TERMINAL_RED_SECONDS
 	await towards(755)
 	check(level.place == level.Place.TERMINAL and level._action().is_empty(),
 		"пересечение проезда у Терминала оставляет Гену на тротуаре Мира")

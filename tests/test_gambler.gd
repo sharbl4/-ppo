@@ -256,6 +256,11 @@ func gambler() -> void:
 	await say(2)
 	await shot_ice("15-boarded")
 	await walk(chapter.BUS_RAIL_X, "Гена подобрал жетон и дошёл до поручня")
+	if not touch:
+		var hearts: int = state.lives
+		check(await wait_for(func() -> bool: return state.lives == hearts - 1, 240),
+			"торможение без поручня отнимает жизнь в последнем автобусе")
+		await walk(chapter.BUS_RAIL_X, "Гена снова подбирает жетон и подходит к поручню")
 	await use_action("Взяться за поручень", chapter._act)
 	await walk(chapter.FARE_TARGET_X[0], "дошёл до Галины Петровны")
 	await use_action("Оплатить проезд", chapter._act)
@@ -270,7 +275,19 @@ func gambler() -> void:
 	await walk(375, "вернулся к Двойнику")
 	await use_action("Подойти к Двойнику", chapter._act)
 	await say(4)
-	check(await wait_for(func() -> bool: return chapter.place == chapter.Place.HOME), "начался эпилог")
+	check(await wait_for(func() -> bool: return chapter._layer.has_node(^"OmskInterlude")),
+		"переход начинается в автобусе")
+	var interlude: Control = chapter._layer.get_node(^"OmskInterlude")
+	var caption: Label = interlude.get_node(^"Caption")
+	var bird: TextureRect = interlude.get_node(^"Bird")
+	var meme: TextureRect = interlude.get_node(^"Meme")
+	check("Гена так и не смог" in caption.text and not bird.visible and not meme.visible, "сначала титр о Гене")
+	check(await wait_for(func() -> bool: return caption.text == "Не пытайтесь покинуть Омск." and bird.visible),
+		"второй кадр — предупреждение с Омской птицей")
+	check(await wait_for(func() -> bool: return meme.visible and not caption.visible and not bird.visible),
+		"третий кадр — мем «Омск — Омск»")
+	check(await wait_for(func() -> bool: return chapter.place == chapter.Place.HOME and not chapter._busy),
+		"после трёх кадров начинается эпилог")
 	await walk(476, "Гена подошёл к своей двери")
 	check(chapter.player.visible and chapter.player.z_index > chapter._actors.z_index,
 		"Гена нарисован поверх двери")

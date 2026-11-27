@@ -1,6 +1,7 @@
 extends "res://levels/template/level.gd"
 
 const OBSTACLES = preload("res://levels/story/story_obstacles.gd")
+const SIDE_ROUTE = preload("res://levels/story/story_side_route.gd")
 const ART = preload("res://levels/story/white_nights_art.gd")
 const TALK = preload("res://levels/story/chapter_dialogue.gd")
 const AUDIO = preload("res://levels/story/white_nights_audio.gd")
@@ -17,6 +18,18 @@ const ROUTE_OBSTACLES: Dictionary = {
 	Place.ASCENT: [OBSTACLES.Kind.STREET, 421, 478, 574, 1044, 1156, 1267],
 	Place.THEATRE: [OBSTACLES.Kind.SNOW, 192, 310, 425, 535, 657, 791],
 	Place.TARA: [OBSTACLES.Kind.SNOW, 176, 287, 407, 535, 656],
+}
+
+const WALK_TOKENS: Dictionary = {
+	Place.PORCH: [Vector2(209, 17), Vector2(382, 17)],
+	Place.EAST: [Vector2(117, 17), Vector2(452, 35), Vector2(793, 17)],
+	Place.CROSSING: [Vector2(222, 17), Vector2(386, 32)],
+	Place.WEST: [Vector2(193, 17), Vector2(562, 17)],
+	Place.ASCENT: [Vector2(274, 17), Vector2(589, 34), Vector2(926, 17), Vector2(1216, 17)],
+	Place.THEATRE: [Vector2(255, 17), Vector2(676, 38), Vector2(849, 17)],
+	Place.TARA: [Vector2(241, 17), Vector2(547, 31), Vector2(724, 17)],
+	Place.GATE: [Vector2(211, 17), Vector2(722, 17)],
+	Place.STATION: [Vector2(154, 17), Vector2(251, 34), Vector2(478, 17)],
 }
 
 enum Gate { REST, OPEN, WARNING, CLOSED }
@@ -84,6 +97,7 @@ var ride_to_station: bool = false
 var prints: Array[Vector2] = []
 
 var _geometry: Node2D
+var _side_tokens: Dictionary = {}
 var _scenery: ART
 var _actors: ART
 var _decor: ART
@@ -256,6 +270,7 @@ func _set_place(next: Place, spawn: float, facing: float = 1.0) -> void:
 	_solid(Rect2(width, -80, 24, 500))
 	var obstacles: Array = OBSTACLES.STATION_LUGGAGE if place == Place.STATION else ROUTE_OBSTACLES.get(place, [])
 	OBSTACLES.add_to(_geometry, obstacles, floor_y)
+	SIDE_ROUTE.add_walk_tokens(_geometry, WALK_TOKENS.get(place, []), _side_tokens, place, floor_y)
 	camera.frame_world(Rect2i(0, 0, width, 360))
 	player.fall_limit_y = 415
 	player.footstep_sound = &"step" if place == Place.CROSSING else &"snow_step"
@@ -296,10 +311,6 @@ func _update_music() -> void:
 	if track != &"lyubochka":
 		Sfx.music.cancel_cue()
 		Sfx.music.duck(&"gate_bell", 0.0)
-	if place == Place.ASCENT:
-		Sfx.music.speaker(&"shop", player, Vector2(LOOP_START, 204), 245.0)
-	else:
-		Sfx.music.remove_speaker(&"shop", true)
 
 
 func _solid(rect: Rect2) -> void:
@@ -488,7 +499,6 @@ func _repeat_plaza() -> void:
 	_loop_wait = 0.5
 	prints.clear()
 	_move(LOOP_START)
-	Sfx.music.reset_speaker(&"shop")
 	_sound(&"stage")
 	if leaflet_loops == 1:
 		_say([["Гена", "Опять сцена. Я ведь только что вышел с площади."]])

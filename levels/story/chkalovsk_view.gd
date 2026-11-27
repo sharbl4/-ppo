@@ -37,6 +37,8 @@ var route_background: Texture2D
 var route_background_path := ""
 var _prepared_path := ""
 var _prepared_texture: Texture2D
+var _seated_skin: Texture2D
+var _seated_legs: Array[Color] = []
 var _palette: Array[Color] = [Color("9aabb5"), Color("a9b7be"), Color("8c9fab")]
 
 
@@ -442,14 +444,28 @@ func _penguin(x: float, y: float, mode: int, t: float, facing: int) -> void:
 
 
 func _kosmos() -> void:
+	var left: int = chapter.camera.limit_left - 2
+	var right: int = chapter.camera.limit_right + 2
+	band(268, 282, GLASS.lightened(0.12))
+	band(282, 285, SHADE)
+	band(285, F, Color("c1ccd0"))
+	band(F, F + 6, SHADE)
+	band(F + 6, F + 18, Color("7a8d99"))
+	band(F + 18, chapter.camera.limit_bottom + 2, Color("56656c"))
+	for x: int in range(floori(left / 39.0) * 39 + 4, right, 39):
+		box(x, 273, 18, 1, SNOW)
+	for x: int in range(floori(left / 22.0) * 22, right, 22):
+		box(x, 297, 16, 2, ICE)
+		box(x + 9, 287 + posmod(x, 8), 4 + posmod(x, 5), 1, Color("9aadb9"))
+		box(x, 323 + posmod(x, 24), 8, 1, Color("6e7c83"))
+		box(x + 3, 380 + posmod(x, 39), 7, 1, Color("62737a"))
+	for x: int in range(floori(left / 96.0) * 96, right, 96):
+		box(x, 359, 38, 2, Color("83939a"))
+		box(x, 361, 38, 1, Color("667981"))
 	sprite(LONG_BLOCK, 429, 239, 0.72)
 	sprite(CINEMA, 24, 265, 0.94)
 	_tree(602, 268, 94)
 	_tree(864, 273, 108)
-	box(0, 268, 920, 14, GLASS.lightened(0.12))
-	for x: int in range(4, 917, 39):
-		box(x, 273, 18, 1, SNOW)
-	box(0, 282, 920, 3, SHADE)
 	sprite(ROCKET, 269, 298)
 	for i: int in 7:
 		var glyph: String = "КОСМОС".substr(i, 1) if i < 6 else "3М"
@@ -987,22 +1003,32 @@ func _paz_door(open_amount: float) -> void:
 
 
 func _seated_hero(x: float, feet: float, facing: float, stand: float = 0.0) -> void:
+	var skin := _hero_idle_frame()
+	if skin != _seated_skin:
+		_seated_skin = skin
+		var pixels := skin.get_image()
+		_seated_legs = [pixels.get_pixel(13, 26), pixels.get_pixel(18, 26), pixels.get_pixel(16, 30)]
 	var lift: float = smoothstep(0.0, 1.0, stand)
 	var anchor: Vector2 = Vector2(roundf(x - facing * 2.0 * (1.0 - lift)), roundf(feet))
 	var hip: Vector2 = anchor + Vector2(0, lerpf(-23.0, -10.0, lift))
 	var knee: Vector2 = anchor + Vector2(lerpf(-10.0, facing * 2.0, lift), lerpf(-20.0, -6.0, lift))
 	var ankle: Vector2 = anchor + Vector2(lerpf(-11.0, facing, lift), lerpf(-3.0, -2.0, lift))
-	line([hip - Vector2(0, 1), knee + Vector2(-2, 0), ankle + Vector2(-3, 0)], Color("41657c"), 5)
-	box(ankle.x - 6, ankle.y, 6, 2, ICE)
-	line([hip - Vector2(0, 2), knee, ankle], Color("28516a"), 5)
-	box(ankle.x - 3, ankle.y, 7, 2, SNOW)
+	line([hip - Vector2(0, 1), knee + Vector2(-2, 0), ankle + Vector2(-3, 0)], _seated_legs[1], 5)
+	box(ankle.x - 6, ankle.y, 6, 2, _seated_legs[2].darkened(0.16))
+	line([hip - Vector2(0, 2), knee, ankle], _seated_legs[0], 5)
+	box(ankle.x - 3, ankle.y, 7, 2, _seated_legs[2])
 	var torso: float = lerpf(24.0, 22.0, lift)
 	_hero_region(hip, facing, torso, torso + 2, 23, Color.WHITE)
 
 
+func _hero_idle_frame() -> Texture2D:
+	var frame: Texture2D = chapter.player.pose.frame_texture(&"idle")
+	return frame if frame != null else HERO
+
+
 func _hero_region(at: Vector2, facing: float, rise: float, height: float, source_height: float, tint: Color) -> void:
 	draw_set_transform(at.round(), 0.0, Vector2(facing, 1))
-	draw_texture_rect_region(HERO, Rect2(-16, -rise, 32, height), Rect2(0, 0, 32, source_height), tint)
+	draw_texture_rect_region(_hero_idle_frame(), Rect2(-16, -rise, 32, height), Rect2(0, 0, 32, source_height), tint)
 	draw_set_transform(Vector2.ZERO)
 
 

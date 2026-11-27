@@ -32,6 +32,36 @@ const ROUTE_OBSTACLES: Dictionary = {
 	Place.TERMINAL: [OBSTACLES.Kind.STREET, 333, 842],
 }
 
+const PARKOUR: Dictionary = {
+	Place.NEFTE: [[366, SIDE_ROUTE.Style.CONTAINERS], [926, SIDE_ROUTE.Style.LOADING]],
+	Place.APRIL: [[342, SIDE_ROUTE.Style.SERVICE], [1060, SIDE_ROUTE.Style.KIOSK],
+		[1764, SIDE_ROUTE.Style.COURTYARD]],
+	Place.KHIMIK: [[327, SIDE_ROUTE.Style.LOADING]],
+	Place.KOROLEV: [[421, SIDE_ROUTE.Style.COURTYARD], [1250, SIDE_ROUTE.Style.LOADING]],
+	Place.ZAOZERNAYA: [[360, SIDE_ROUTE.Style.SERVICE], [1110, SIDE_ROUTE.Style.KIOSK]],
+	Place.TELECENTER: [[252, SIDE_ROUTE.Style.COURTYARD]],
+	Place.SIBADI: [[0, SIDE_ROUTE.Style.PLANTERS]],
+	Place.FOOD: [[0, SIDE_ROUTE.Style.DELIVERY]],
+	Place.MED: [[410, SIDE_ROUTE.Style.COURTYARD]],
+	Place.TERMINAL: [[382, SIDE_ROUTE.Style.LOADING]],
+	Place.CAMPUS: [[247, SIDE_ROUTE.Style.SERVICE], [1225, SIDE_ROUTE.Style.KIOSK]],
+}
+
+const WALK_TOKENS: Dictionary = {
+	Place.NEFTE: [Vector2(165, 17), Vector2(635, 17)],
+	Place.APRIL: [Vector2(226, 17), Vector2(610, 17), Vector2(1405, 17), Vector2(2496, 17)],
+	Place.KHIMIK: [Vector2(605, 17)],
+	Place.KOROLEV: [Vector2(220, 17), Vector2(803, 17), Vector2(1662, 17), Vector2(1932, 17)],
+	Place.ZAOZERNAYA: [Vector2(240, 17), Vector2(736, 17)],
+	Place.CROSSING: [Vector2(315, 17), Vector2(918, 17)],
+	Place.TELECENTER: [Vector2(687, 17)],
+	Place.MIRA_GLIDE: [Vector2(228, 17), Vector2(972, 17)],
+	Place.MIRA_FLIGHT: [Vector2(966, 17)],
+	Place.MED: [Vector2(211, 17)],
+	Place.TERMINAL: [Vector2(247, 17), Vector2(957, 17)],
+	Place.CAMPUS: [Vector2(575, 17), Vector2(1262, 17)],
+}
+
 enum Ride { SEAT, HOLD, APPROACH, INSPECT, EVADE, REQUEST, PHANTOM, ARRIVED }
 enum Bird { WAIT, THIEF, DISTRACTED, RETURNED }
 
@@ -62,6 +92,12 @@ const COURT_RETRY: float = 414.0
 const COURT_DOOR: float = 1034.0
 const MAIN_DOOR: float = 1084.0
 const KIOSK: float = 622.0
+const TERMINAL_CROSSING_LEFT := 694.0
+const TERMINAL_CROSSING_RIGHT := 787.0
+const TERMINAL_RED_SECONDS := 5.0
+const TERMINAL_CYCLE_SECONDS := 11.0
+const TERMINAL_FINE := 5
+const TERMINAL_OFFICER_POST := Vector2(765, 272)
 
 var place: Place = Place.BUS
 var ride: Ride = Ride.SEAT
@@ -107,9 +143,12 @@ var _button_labels: Dictionary[GameButton, String] = {}
 var _throw_count := -1
 var complete: bool = false
 var door_open: float = 0.0
+var terminal_red := true
+var terminal_officer := TERMINAL_OFFICER_POST
+var _terminal_previous_x := 0.0
 
 var _solids: Node2D
-var _side_tokens: Dictionary[SIDE_ROUTE.Style, bool] = {}
+var _side_tokens: Dictionary = {}
 var _hazards: HAZARDS
 var _view: Node2D
 var _street_ambience: Node2D
@@ -275,18 +314,25 @@ func _set_place(next: Place, spawn: float, carry_walk: bool = false) -> void:
 		_solid(Rect2(start, FLOOR, width - start, 160))
 	if place == Place.MIRA_FLIGHT:
 		_solid(HAZARDS.LAUNCH)
-	if place in [Place.SIBADI, Place.FOOD]:
+	for route: Array in PARKOUR.get(place, []):
 		var trail: SIDE_ROUTE = SIDE_ROUTE.new()
-		trail.style = SIDE_ROUTE.Style.PLANTERS if place == Place.SIBADI else SIDE_ROUTE.Style.DELIVERY
+		trail.position.x = route[0]
+		trail.style = route[1]
+		trail.section = place
 		trail.collected = _side_tokens
 		_solids.add_child(trail)
 	OBSTACLES.add_to(_solids, ROUTE_OBSTACLES.get(place, []), _floor_at)
+	SIDE_ROUTE.add_walk_tokens(_solids, WALK_TOKENS.get(place, []), _side_tokens, place, _floor_at)
 	_solid(Rect2(-32, -100, 32, 540))
 	_solid(Rect2(width, -100, 32, 540))
 	camera.frame_world(Rect2i(0, -30, int(width), 405))
 	player.fall_limit_y = 368
 	player.speed = _normal_speed
 	_move(spawn, not carry_walk)
+	if place == Place.TERMINAL:
+		terminal_red = true
+		terminal_officer = TERMINAL_OFFICER_POST
+		_terminal_previous_x = spawn
 	_update_music()
 	door_open = 0.0
 	if place == Place.COURT and not campus_pass:
@@ -316,6 +362,7 @@ func _set_place(next: Place, spawn: float, carry_walk: bool = false) -> void:
 			controller_stride = 0.0
 			controller_moving = false
 			bus_braking = false
+			held_rail = false
 			bus_window_offset = 0.0
 			bus_approach_offset = 0.0
 			bus_door = 0.0
@@ -482,6 +529,9 @@ func _physics_process(delta: float) -> void:
 	match place:
 		Place.BUS: _ride_tick(delta)
 		Place.REFINERY: bird_age += delta
+		Place.TERMINAL:
+			if _terminal_crossing():
+				return
 		Place.APRIL:
 			_safe_checkpoint(1155.0)
 			_safe_checkpoint(1440.0)
@@ -515,6 +565,51 @@ func _physics_process(delta: float) -> void:
 		return
 	_advance_shot(delta)
 	_update_buttons()
+
+
+func _terminal_crossing() -> bool:
+	var red := fposmod(scene_age, TERMINAL_CYCLE_SECONDS) < TERMINAL_RED_SECONDS
+	if red != terminal_red:
+		terminal_red = red
+		_view.queue_redraw()
+	var current_x := player.position.x
+	var entered := (_terminal_previous_x < TERMINAL_CROSSING_LEFT and current_x >= TERMINAL_CROSSING_LEFT
+		or _terminal_previous_x > TERMINAL_CROSSING_RIGHT and current_x <= TERMINAL_CROSSING_RIGHT)
+	_terminal_previous_x = current_x
+	if entered and terminal_red:
+		_terminal_citation()
+		return true
+	return false
+
+
+func _terminal_citation() -> void:
+	_busy = true
+	_buttons.hide()
+	_release()
+	player.velocity = Vector2.ZERO
+	player.set_physics_process(false)
+	var officer_x := player.position.x + 18.0 if player.position.x < 740.0 else player.position.x - 18.0
+	var approach := create_tween()
+	approach.tween_method(_move_terminal_officer, TERMINAL_OFFICER_POST, Vector2(officer_x, FLOOR), 0.35)
+	await approach.finished
+	var from_wallet := mini(TERMINAL_FINE, Progress.wallet_tokens)
+	var from_route := mini(TERMINAL_FINE - from_wallet, GameState.level_tokens)
+	if from_wallet > 0:
+		Progress.wallet_tokens -= from_wallet
+		SaveStore.save()
+	if from_route > 0:
+		GameState.set_level_tokens(GameState.level_tokens - from_route)
+	var paid := from_wallet + from_route
+	var notice := "Штраф — %d монет." % TERMINAL_FINE
+	if paid < TERMINAL_FINE:
+		notice += " Списаны оставшиеся монеты: %d." % paid
+	await _say([["Инспектор ДПС", "Стойте. Вы вышли на переход на красный. " + notice]])
+	_move_terminal_officer(TERMINAL_OFFICER_POST)
+
+
+func _move_terminal_officer(at: Vector2) -> void:
+	terminal_officer = at.round()
+	_view.queue_redraw()
 
 
 func _flight_checkpoints(takeoff: float, landing: float, next_goal: String) -> void:
@@ -770,7 +865,8 @@ func _ride_tick(delta: float) -> void:
 				player.velocity.x = 108.0
 				player.knockback_timer = 0.14
 				_sound(&"brake")
-				goal = "Подойди к поручню и держись"
+				goal = "Не удержался · −1 жизнь"
+				GameState.lose_life()
 		Ride.APPROACH:
 			_walk_controller(CONTROLLER_STOP, CONTROLLER_SPEED, delta)
 			if controller_x == CONTROLLER_STOP:
