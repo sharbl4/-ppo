@@ -2,6 +2,7 @@ extends "res://levels/template/level.gd"
 
 const ROUTE_BACKGROUND := "res://assets/sprites/performance/chapter_05-07.png"
 const OBSTACLES = preload("res://levels/story/story_obstacles.gd")
+const SIDE_ROUTE = preload("res://levels/story/story_side_route.gd")
 const ART = preload("res://levels/story/demons_art.gd")
 const TALK = preload("res://levels/story/chapter_dialogue.gd")
 const AUDIO = preload("res://levels/story/white_nights_audio.gd")
@@ -27,6 +28,19 @@ const ROUTE_OBSTACLES: Dictionary = {
 	Place.GATE: [OBSTACLES.Kind.STREET, 544],
 	Place.BRIDGE: [OBSTACLES.Kind.STREET, 165, 335, 2190, 2658, 3120],
 	Place.ARENA: [OBSTACLES.Kind.SNOW, 177, 309, 444, 575, 705],
+}
+
+const WALK_TOKENS: Dictionary = {
+	Place.STATION: [Vector2(223, 17), Vector2(431, 17)],
+	Place.HALL: [Vector2(247, 17), Vector2(509, 37), Vector2(821, 17)],
+	Place.PLATFORM: [Vector2(243, 17), Vector2(541, 34), Vector2(762, 17)],
+	Place.GATE: [Vector2(215, 17), Vector2(558, 37)],
+	Place.RIVER: [Vector2(286, 17), Vector2(722, 35), Vector2(1101, 41), Vector2(1579, 17), Vector2(1788, 17)],
+	Place.BRIDGE: [Vector2(288, 17), Vector2(660, 17), Vector2(944, 17), Vector2(1342, 17),
+		Vector2(1668, 17), Vector2(2380, 17), Vector2(2672, 35), Vector2(3040, 17), Vector2(3535, 17)],
+	Place.KIROVSK: [Vector2(545, 17), Vector2(891, 17), Vector2(1220, 17), Vector2(2020, 17),
+		Vector2(2355, 17), Vector2(2698, 17), Vector2(2944, 17), Vector2(3375, 17), Vector2(3860, 17)],
+	Place.ARENA: [Vector2(243, 17), Vector2(462, 37), Vector2(828, 17), Vector2(980, 17)],
 }
 
 enum Photo { ABSENT, HELD, STOLEN, DROPPED, RECOVERED }
@@ -135,6 +149,7 @@ var ride_caption := ""
 
 var _geometry: Node2D
 var _obstacles: Node2D
+var _side_tokens: Dictionary = {}
 var _scenery: ART
 var _actors: ART
 var _yard_decor: ART
@@ -341,6 +356,7 @@ func _set_place(next: Place, spawn: float, facing: float = 1.0, ambience_positio
 			yard_section = _kirovsk_section(spawn)
 			_yard_checkpoint(spawn, photo, false)
 	OBSTACLES.add_to(_obstacles, ROUTE_OBSTACLES.get(place, []), floor_y)
+	SIDE_ROUTE.add_walk_tokens(_obstacles, WALK_TOKENS.get(place, []), _side_tokens, place, floor_y)
 	player.fall_limit_y = 390
 	player.facing = facing
 	player.body.scale.x = facing

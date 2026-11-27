@@ -23,6 +23,14 @@ const ROUTE_OBSTACLES: Dictionary = {
 	Place.PORCH: [OBSTACLES.Kind.SNOW, 450, 524],
 }
 
+const WALK_TOKENS: Dictionary = {
+	Place.FLOOR4: [Vector2(237, 17), Vector2(603, 17), Vector2(826, 37)],
+	Place.FLOOR3: [Vector2(138, 17), Vector2(461, 39), Vector2(810, 17)],
+	Place.FLOOR2: [Vector2(224, 17), Vector2(366, 34), Vector2(810, 17)],
+	Place.LOBBY: [Vector2(121, 17), Vector2(397, 17), Vector2(848, 17)],
+	Place.VESTIBULE: [Vector2(153, 17), Vector2(376, 39)],
+	Place.PORCH: [Vector2(232, 17), Vector2(343, 17)],
+}
 
 const WIDTHS: Array[int] = [1110, 640, 690, 910, 910, 965, 640, 720]
 const TITLES: Array[String] = ["ОмГТУ · 4-й этаж", "Пересдача по матану", "Г‑415Г · компьютерный класс",
@@ -62,7 +70,7 @@ var _busy: bool = false
 var _switching: bool = false
 var _foot: Vector2
 var _geometry: Node2D
-var _side_tokens: Dictionary[SIDE_ROUTE.Style, bool] = {}
+var _side_tokens: Dictionary = {}
 var _panels: Array[AnimatableBody2D] = []
 var _background: ART
 var _foreground: ART
@@ -113,6 +121,7 @@ func _ready() -> void:
 	_queue_seen = payload.get("queue_seen", false)
 	_lab_seen = payload.get("lab_seen", false)
 	_draft = payload.get("draft")
+	_side_tokens = payload.get("collected_tokens", {})
 	var position_in_room: Vector2 = payload.get("position", Vector2(ROUTE.FINISH_X, FLOOR - FEET))
 	_set_place(payload.get("place", Place.FLOOR4), position_in_room.x)
 	player.position = position_in_room
@@ -264,11 +273,13 @@ func _build_geometry(width: int) -> void:
 	else:
 		_solid(Rect2(0, FLOOR, width, 150))
 	OBSTACLES.add_to(_geometry, ROUTE_OBSTACLES.get(place, []), floor_at)
+	SIDE_ROUTE.add_walk_tokens(_geometry, WALK_TOKENS.get(place, []), _side_tokens, place, floor_at)
 	if place == Place.EXAM_ROOM:
 		_refresh_panels()
 	elif place == Place.LAB:
 		var trail: SIDE_ROUTE = SIDE_ROUTE.new()
 		trail.style = SIDE_ROUTE.Style.LAB
+		trail.section = place
 		trail.collected = _side_tokens
 		_geometry.add_child(trail)
 
@@ -596,7 +607,8 @@ func _visit_computer() -> void:
 		"position": player.position, "facing": player.facing, "pass": campus_pass, "exam_passed": exam_passed,
 		"queue_seen": _queue_seen, "lab_seen": _lab_seen, "elapsed": GameState.level_time,
 		"bonuses": GameState.bonuses.duplicate(), "lives": GameState.lives,
-		"start_score": GameState.level_start_score, "score": GameState.score, "tokens": GameState.level_tokens}
+		"start_score": GameState.level_start_score, "score": GameState.score, "tokens": GameState.level_tokens,
+		"collected_tokens": _side_tokens}
 	_switching = true
 	LevelEditorRuntime.open_campus(_draft if _draft != null else PUZZLE.draft())
 

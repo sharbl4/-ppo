@@ -96,9 +96,11 @@ func _ready() -> void:
 		var surface: Rect2 = UPPER[route][index][0]
 		_add_body(surface, true)
 		_add_coin("roof_%d" % index, Vector2(surface.get_center().x, surface.position.y - 18.0))
-	# Нижний жетон отмечает начало подъёма, верхние награждают исследование.
-	var guided: Rect2 = BLOCKS[route][1][0]
-	_add_coin("guide", Vector2(guided.get_center().x, guided.position.y - 18.0))
+	# Нижние жетоны отмечают начало подъёма и ещё одну опору после него.
+	var blocks: Array = BLOCKS[route]
+	for index: int in [0, 1, blocks.size() - 2]:
+		var surface: Rect2 = blocks[index][0]
+		_add_coin("prop_%d" % index, Vector2(surface.get_center().x, surface.position.y - 18.0))
 	for index: int in ENEMIES[route].size():
 		var motorized: bool = route in [2, 4] or (route == 3 and index == 1)
 		var enemy: Area2D = (SCOOTER if motorized else PIGEON).instantiate()

@@ -93,7 +93,8 @@ func early_chapters() -> void:
 		chapter._set_place(chapter.Place[place], 90)
 		check(music._bed == neftyaniki, "Neftyaniki playback continues through " + place)
 	chapter._set_place(chapter.Place.COURT, 175)
-	check(bed_is(&"double"), "Campus courtyard starts the Double loop")
+	check(bed_is(&"double") and music._bed.player.stream.resource_path.ends_with("/07_double.mp3"),
+			"Campus courtyard plays 07_double.mp3")
 	await go(STORY % 3)
 	chapter = current_scene
 	chapter._set_place(chapter.Place.FLOOR4, 725)
@@ -116,13 +117,11 @@ func lyubochka() -> void:
 	close_dialogues(chapter)
 	chapter._set_place(chapter.Place.ASCENT, chapter.LOOP_START)
 	await frames(3)
-	var shop: Variant = music._speakers[&"shop"]
-	shop.player.seek(4.0)
-	await frames(3)
+	check(not music.has_speaker(&"shop"), "Lenina ascent has no separate shop track")
 	chapter._repeat_plaza()
 	await frames(3)
-	check(music._bed == loop and music._speakers[&"shop"] == shop
-			and shop.player.get_playback_position() < 1.0, "Story return resets only the shop speaker")
+	check(music._bed == loop and not music.has_speaker(&"shop"),
+			"Story return preserves the district loop without a shop speaker")
 	close_dialogues(chapter)
 	chapter._set_place(chapter.Place.STATION, 222)
 

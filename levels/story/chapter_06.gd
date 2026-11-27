@@ -2,6 +2,7 @@ extends "res://levels/template/level.gd"
 
 const ROUTE_BACKGROUND := "res://assets/sprites/performance/chapter_06-05.png"
 const OBSTACLES = preload("res://levels/story/story_obstacles.gd")
+const SIDE_ROUTE = preload("res://levels/story/story_side_route.gd")
 const PREVIOUS = preload("res://levels/story/chapter_05.gd")
 const ART = preload("res://levels/story/gambler_art.gd")
 const TALK = preload("res://levels/story/chapter_dialogue.gd")
@@ -9,6 +10,8 @@ const DUEL = preload("res://levels/story/hockey_duel.gd")
 const AUDIO = preload("res://levels/story/chapter_audio.gd")
 const THEME: Theme = preload("res://ui/theme/game_theme.tres")
 const FONT: Font = preload("res://assets/fonts/RussoOne-Regular.ttf")
+# The train photograph is framed to match the supplied «Омск — Омск» meme.
+const OMSK_MEME: Texture2D = preload("res://assets/sprites/epilogue/omsk-omsk.jpg")
 const TICKET_ID := "double_petersburg_ticket"
 const MENU := "res://ui/menus/main_menu.tscn"
 const FLOOR := 296.0
@@ -21,6 +24,14 @@ enum Place { FOYER, STANDS, ICE, EXIT, FLIGHT, METRO, PASSAGE, PLATFORM, TRAIN, 
 
 const ROUTE_OBSTACLES: Dictionary = {
 	Place.EXIT: [OBSTACLES.Kind.SNOW, 965],
+}
+
+const WALK_TOKENS: Dictionary = {
+	Place.STANDS: [Vector2(332, 17), Vector2(546, 17), Vector2(848, 17)],
+	Place.EXIT: [Vector2(581, 17), Vector2(747, 17), Vector2(978, 37), Vector2(1184, 17)],
+	Place.METRO: [Vector2(316, 17), Vector2(463, 17), Vector2(666, 17)],
+	Place.PASSAGE: [Vector2(207, 17), Vector2(381, 30), Vector2(567, 17), Vector2(767, 17)],
+	Place.PLATFORM: [Vector2(221, 17), Vector2(349, 17)],
 }
 
 const WIDTHS: Array[int] = [640, 980, 640, 1320, 2200, 960, 960, 640, 640, 640, 640]
@@ -70,6 +81,7 @@ var reflection_ride := false
 var fare_pass_progress := -1.0
 var fare_pass_origin := 0.0
 var _geometry: Node2D
+var _side_tokens: Dictionary = {}
 var _scenery: ART
 var _actors: ART
 var _warmup: ART
@@ -260,6 +272,7 @@ func _set_place(next: Place, spawn: float, facing: float = 1.0) -> void:
 	_solid(Rect2(-24, -100, 24, 750))
 	_solid(Rect2(width, -100, 24, 750))
 	OBSTACLES.add_to(_geometry, ROUTE_OBSTACLES.get(place, []), floor_y)
+	SIDE_ROUTE.add_walk_tokens(_geometry, WALK_TOKENS.get(place, []), _side_tokens, place, floor_y)
 	player.position = Vector2(spawn, floor_y(spawn) - FEET)
 	player.velocity = Vector2.ZERO
 	player.knockback_timer = 0
@@ -735,7 +748,8 @@ func _tick_bus(delta: float) -> void:
 	if brake_age >= 0:
 		brake_age += delta
 		if brake_age > 2.8:
-			_retry_fare("Попробуй снова. Возьми жетон и держись за поручень")
+			_retry_fare("Не удержался · −1 жизнь. Возьми жетон и держись за поручень")
+			GameState.lose_life()
 
 
 func _retry_fare(message: String) -> void:
@@ -782,17 +796,76 @@ func _meet_double_final() -> void:
 	player.hide()
 	reflection_ride = true
 	await get_tree().create_timer(2.2, false).timeout
+	await _show_omsk_interlude()
+	_freeze(false)
+
+
+func _show_omsk_interlude() -> void:
 	var shade := ColorRect.new()
+	shade.name = "OmskInterlude"
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	shade.color = Color("20242e")
+	shade.color = Color("151923")
 	shade.modulate.a = 0.0
 	_layer.add_child(shade)
-	await create_tween().tween_property(shade, "modulate:a", 1.0, 0.35).finished
+	var caption := Label.new()
+	caption.name = "Caption"
+	shade.add_child(caption)
+	caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	caption.offset_left = 30
+	caption.offset_right = -30
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	caption.add_theme_font_override(&"font", FONT)
+	caption.add_theme_font_size_override(&"font_size", 25)
+	caption.text = "Гена так и не смог\nпокинуть Омск."
+	var bird := TextureRect.new()
+	bird.name = "Bird"
+	shade.add_child(bird)
+	bird.anchor_left = 0.25
+	bird.anchor_right = 0.75
+	bird.anchor_top = 0.12
+	bird.anchor_bottom = 0.45
+	bird.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bird.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	bird.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	bird.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bird_frame := AtlasTexture.new()
+	bird_frame.atlas = ART.BIRD_POSES
+	bird_frame.region = Rect2(448, 0, 224, 120)
+	bird.texture = bird_frame
+	bird.hide()
+	var meme := TextureRect.new()
+	meme.name = "Meme"
+	shade.add_child(meme)
+	meme.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	meme.offset_top = 16
+	meme.offset_bottom = -16
+	meme.offset_left = 20
+	meme.offset_right = -20
+	meme.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	meme.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	meme.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var crop := AtlasTexture.new()
+	crop.atlas = OMSK_MEME
+	crop.region = Rect2(0, 160, 640, 360)
+	meme.texture = crop
+	meme.hide()
+	var cards := create_tween().set_ignore_time_scale(true)
+	cards.tween_property(shade, ^"modulate:a", 1.0, 0.25)
+	cards.tween_interval(1.45)
+	cards.tween_callback(caption.set_text.bind("Не пытайтесь покинуть Омск."))
+	cards.parallel().tween_callback(bird.show)
+	cards.tween_interval(1.45)
+	cards.tween_callback(caption.hide)
+	cards.parallel().tween_callback(bird.hide)
+	cards.parallel().tween_callback(meme.show)
+	cards.tween_interval(1.60)
+	await cards.finished
 	reflection_ride = false
 	_set_place(Place.HOME, 86)
-	_freeze(false)
-	await create_tween().tween_property(shade, "modulate:a", 0.0, 0.45).finished
+	await create_tween().set_ignore_time_scale(true).tween_property(shade, ^"modulate:a", 0.0, 0.25).finished
 	shade.queue_free()
 
 

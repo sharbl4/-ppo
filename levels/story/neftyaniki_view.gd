@@ -176,6 +176,7 @@ func _draw() -> void:
 			chapter.Place.BUS: _saloon()
 			chapter.Place.TERMINAL:
 				if not _still_streets(): _terminal_motion(width)
+				_terminal_patrol()
 			chapter.Place.CAMPUS:
 				if not _still_streets(): _campus_motion(width)
 			chapter.Place.COURT: _campus_court_motion()
@@ -1205,6 +1206,91 @@ func _terminal_motion(w: int) -> void:
 	_winter_walker(197, 545, 274, chapter.clock, 0.44, Color("786969"))
 	_winter_walker(554, 670, 269, chapter.clock, 0.15, Color("5d7178"))
 	_traffic(w, 6.4)
+
+
+func _terminal_patrol() -> void:
+	_terminal_octavia(Vector2(738, 270))
+	var officer: Vector2 = chapter.terminal_officer
+	draw_set_transform(officer)
+	var navy := Color("242c3a")
+	var lime := Color("c3cb64")
+	box(-7, -1, 14, 2, Color("424f55"))
+	box(-5, -14, 4, 13, navy)
+	box(1, -14, 4, 13, navy.lightened(0.08))
+	box(-6, -2, 5, 2, INK)
+	box(1, -2, 5, 2, INK)
+	polygon([Vector2(-6, -28), Vector2(6, -28), Vector2(8, -16), Vector2(5, -13),
+		Vector2(-5, -13), Vector2(-8, -16)], navy)
+	line([Vector2(-6, -26), Vector2(-8, -21)], lime, 3)
+	line([Vector2(6, -26), Vector2(8, -21)], lime, 3)
+	line([Vector2(-8, -21), Vector2(-9, -15)], Color("c99780"), 2)
+	line([Vector2(8, -21), Vector2(9, -15)], Color("c99780"), 2)
+	box(2, -22, 2, 2, GOLD)
+	box(-3, -34, 6, 7, Color("d1a088"))
+	box(-5, -37, 10, 4, navy)
+	box(-4, -34, 8, 1, GOLD)
+	box(-5, -33, 10, 1, INK)
+	draw_set_transform(Vector2.ZERO)
+	_terminal_signal(Vector2(684, 288))
+	_terminal_signal(Vector2(798, 288))
+
+
+func _terminal_signal(feet: Vector2) -> void:
+	var x := feet.x
+	var y := feet.y
+	box(x - 3, y - 2, 6, 3, SHADE)
+	box(x - 1, y - 46, 3, 45, Color("65747b"))
+	box(x - 6, y - 54, 13, 23, INK)
+	box(x - 5, y - 53, 11, 1, SHADE)
+	var red: bool = chapter.terminal_red
+	for i: int in 2:
+		var active := red == (i == 0)
+		var lamp_y := y - 51.0 + i * 10.0
+		var color := Color("ff7466") if i == 0 else Color("a6ef84")
+		box(x - 4, lamp_y, 9, 8, color.darkened(0.69 if active else 0.9))
+		var icon := color if active else color.darkened(0.80)
+		box(x, lamp_y + 1, 2, 2, icon)
+		line([Vector2(x + 1, lamp_y + 3), Vector2(x + 1, lamp_y + 5)], icon)
+		line([Vector2(x + (0 if i == 0 else -1), lamp_y + 7),
+			Vector2(x + 1, lamp_y + 5), Vector2(x + (2 if i == 0 else 3), lamp_y + 7)], icon)
+		line([Vector2(x - 1, lamp_y + (4 if i == 0 else 5)), Vector2(x + 1, lamp_y + 3),
+			Vector2(x + 3, lamp_y + (4 if i == 0 else 5))], icon)
+
+
+func _terminal_octavia(at: Vector2) -> void:
+	draw_set_transform(at)
+	var white := Color("d7dedf")
+	var police_blue := Color("315a96")
+	box(-27, -2, 54, 5, Color("47555e"))
+	box(-24, -9, 9, 10, INK)
+	box(15, -9, 9, 10, INK)
+	polygon([Vector2(-26, -9), Vector2(-27, -20), Vector2(-23, -28), Vector2(-17, -41),
+		Vector2(-12, -44), Vector2(12, -44), Vector2(17, -41), Vector2(23, -28),
+		Vector2(27, -20), Vector2(26, -9), Vector2(21, -3), Vector2(-21, -3)], white)
+	polygon([Vector2(-20, -29), Vector2(-15, -40), Vector2(15, -40), Vector2(20, -29)], Color("2b455a"))
+	polygon([Vector2(-17, -36), Vector2(-15, -40), Vector2(11, -40), Vector2(1, -35)], Color("557484"))
+	box(-23, -33, 6, 3, white)
+	box(18, -33, 6, 3, white)
+	box(-25, -23, 3, 8, police_blue)
+	box(23, -23, 3, 8, police_blue)
+	box(-14, -47, 28, 3, INK)
+	box(-13, -47, 11, 2, Color("417aba"))
+	box(-2, -47, 4, 2, ICE)
+	box(2, -47, 11, 2, Color("a84348"))
+	sign_text("ДПС", Rect2(-13, -29, 26, 9), 8, police_blue)
+	polygon([Vector2(-14, -17), Vector2(-5, -17), Vector2(0, -15), Vector2(5, -17),
+		Vector2(14, -17), Vector2(10, -11), Vector2(-10, -11)], INK)
+	for x: int in range(-10, 12, 3):
+		box(x, -16, 1, 4, Color("51616b"))
+	box(-1, -20, 2, 2, Color("456561"))
+	polygon([Vector2(-24, -22), Vector2(-16, -18), Vector2(-14, -14), Vector2(-24, -16)], PALE)
+	polygon([Vector2(24, -22), Vector2(16, -18), Vector2(14, -14), Vector2(24, -16)], PALE)
+	box(-21, -8, 42, 2, Color("394249"))
+	box(-12, -11, 24, 6, police_blue)
+	box(4, -11, 1, 6, ICE)
+	sign_text("А4991", Rect2(-12, -11, 16, 6), 5)
+	sign_text("55", Rect2(5, -11, 7, 6), 5)
+	draw_set_transform(Vector2.ZERO)
 
 
 func _mira_asphalt(w: int) -> void:
