@@ -19,7 +19,12 @@ const TUNNEL_HAIR: Array[Color] = [Color("262331"), Color("ac485f"), Color("456f
 const GUITARS: Array[Color] = [Color("b95655"), Color("dbc087"), Color("709286"), Color("876ba0")]
 const TOURIST_SPRITES: Texture2D = preload("res://assets/sprites/central/lenina-tourists.png")
 
+const UNDERPASS_CROWD_PATH := "res://assets/sprites/performance/underpass-crowd.png"
+const UNDERPASS_CROWD_BOUNDS := Rect2i(96, 192, 480, 112)
+
 var actors: bool = false
+var bake_underpass_crowd := false
+var _underpass_crowd: Texture2D
 var street_decor := false
 var bake_ride_layer := ""
 var _ride_textures: Dictionary[String, Texture2D] = {}
@@ -32,6 +37,9 @@ func _is_live_overlay() -> bool:
 
 
 func _draw() -> void:
+	if bake_underpass_crowd:
+		_underpass_people()
+		return
 	if not bake_ride_layer.is_empty():
 		draw_set_transform(Vector2(0, -110))
 		if bake_ride_layer == "lights":
@@ -575,7 +583,13 @@ func _moving_layer() -> void:
 			_ride_view("ДО ПРИВОКЗАЛЬНОЙ ПЛОЩАДИ" if chapter.ride_to_station else "С ПРОСПЕКТА МИРА В ЦЕНТР")
 			return
 		chapter.Place.CROSSING:
-			_underpass_people()
+			if _underpass_crowd == null and not Settings.background_animations \
+					and ResourceLoader.exists(UNDERPASS_CROWD_PATH, "Texture2D"):
+				_underpass_crowd = load(UNDERPASS_CROWD_PATH)
+			if _underpass_crowd != null and not Settings.background_animations:
+				draw_texture(_underpass_crowd, Vector2(UNDERPASS_CROWD_BOUNDS.position))
+			else:
+				_underpass_people()
 			return
 		chapter.Place.EAST:
 			_lyuba()

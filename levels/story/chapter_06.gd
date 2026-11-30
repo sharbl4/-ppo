@@ -8,6 +8,10 @@ const ART = preload("res://levels/story/gambler_art.gd")
 const TALK = preload("res://levels/story/chapter_dialogue.gd")
 const DUEL = preload("res://levels/story/hockey_duel.gd")
 const AUDIO = preload("res://levels/story/chapter_audio.gd")
+const HOCKEY_CUES: Dictionary[StringName, AudioStreamWAV] = {
+	&"tin": preload("res://assets/sounds/sfx/performance/tin.wav"),
+	&"reader": preload("res://assets/sounds/sfx/performance/reader.wav"),
+}
 const THEME: Theme = preload("res://ui/theme/game_theme.tres")
 const FONT: Font = preload("res://assets/fonts/RussoOne-Regular.ttf")
 # The train photograph is framed to match the supplied «Омск — Омск» meme.
@@ -67,7 +71,13 @@ var train_open := false
 var train_offset := 680.0
 var flight_progress := 0.0
 var ride_progress := 0.0
-var score := 0
+var score := 0:
+	set(value):
+		if score == value:
+			return
+		score = value
+		if is_instance_valid(_scoreboard):
+			_scoreboard.queue_redraw()
 var duel: DUEL
 var fare_paid := 0
 var fare_started := false
@@ -84,6 +94,8 @@ var _geometry: Node2D
 var _side_tokens: Dictionary = {}
 var _scenery: ART
 var _actors: ART
+var _scoreboard: ART
+var _painted_stands_puck := -1.0
 var _warmup: ART
 var _warmup_frame := -1
 var _layer: CanvasLayer
@@ -123,6 +135,11 @@ func _ready() -> void:
 	_scenery.chapter = self
 	_scenery.z_index = -2
 	add_child(_scenery)
+	_scoreboard = ART.new()
+	_scoreboard.chapter = self
+	_scoreboard.score_overlay = true
+	_scoreboard.z_index = 1
+	add_child(_scoreboard)
 	_actors = ART.new()
 	_actors.chapter = self
 	_actors.actors = true
@@ -295,6 +312,8 @@ func _set_place(next: Place, spawn: float, facing: float = 1.0) -> void:
 			_ambient.finished.connect(_ambient.play)
 		_ambient.play()
 	_scenery.refresh_background()
+	_scoreboard.queue_redraw()
+	_painted_stands_puck = -1.0
 	_actors.queue_redraw()
 	_warmup_frame = -1
 	_warmup.queue_redraw()
@@ -337,9 +356,14 @@ func _solid(rect: Rect2) -> void:
 func _redraw() -> void:
 	if place == Place.TRAIN and Settings.background_animations:
 		_scenery.queue_redraw()
-	if place in [Place.STANDS, Place.ICE, Place.FLIGHT, Place.PLATFORM, Place.HOME] \
+	if place in [Place.ICE, Place.FLIGHT, Place.PLATFORM, Place.HOME] \
 			or (Settings.background_animations and place in [Place.EXIT, Place.METRO]):
 		_actors.queue_redraw()
+	if place == Place.STANDS:
+		var shown_puck := puck_flight if puck_flew and not puck_picked else -1.0
+		if shown_puck != _painted_stands_puck:
+			_painted_stands_puck = shown_puck
+			_actors.queue_redraw()
 	if place == Place.BUS:
 		if Settings.background_animations:
 			_actors.queue_redraw()
@@ -516,7 +540,8 @@ func _sound(kind: StringName) -> void:
 	elif kind == &"pickup":
 		cue = &"reader"
 	if not _cache.has(cue):
-		_cache[cue] = AUDIO.clip(cue)
+		var prepared := HOCKEY_CUES.get(cue) as AudioStreamWAV
+		_cache[cue] = prepared if prepared != null else AUDIO.clip(cue)
 	_voice.stream = _cache[cue]
 	_voice.play()
 

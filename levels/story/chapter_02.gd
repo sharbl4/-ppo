@@ -342,11 +342,8 @@ func _set_place(next: Place, spawn: float, carry_walk: bool = false) -> void:
 	SIDE_ROUTE.add_walk_tokens(_solids, WALK_TOKENS.get(place, []), _side_tokens, place, _floor_at)
 	_solid(Rect2(-32, -100, 32, 540))
 	_solid(Rect2(width, -100, 32, 540))
-	# Keep the ends of the sidewalk and the player clear of the touch corners.
-	if place == Place.BUS:
-		camera.frame_world(Rect2i(0, -30, int(width), 405))
-	else:
-		camera.frame_world(Rect2i(-68, -30, int(width) + 136, 440))
+	# Keep the camera inside the painted sidewalk at the start and end of the street.
+	camera.frame_world(Rect2i(0, -30, int(width), 405 if place == Place.BUS else 440))
 	$TouchControls.set_movement_visible(place != Place.BUS)
 	player.fall_limit_y = 368
 	player.speed = _normal_speed
@@ -487,7 +484,7 @@ func _travel(next: Place, spawn: float, carry_walk: bool = false) -> void:
 			["Гена · сообщение маме", "Я в Политехе. После пар сам позвоню."]])
 
 
-func _say(lines: Array, skippable: bool = false) -> void:
+func _say(lines: Array) -> void:
 	_busy = true
 	_hud.reset_story_hint()
 	_buttons.hide()
@@ -495,7 +492,7 @@ func _say(lines: Array, skippable: bool = false) -> void:
 	player.set_physics_process(false)
 	$TouchControls.hide()
 	_dialogue = TALK.new()
-	_dialogue.play(_layer, lines, {}, "Готово", "", skippable)
+	_dialogue.play(_layer, lines)
 	await _dialogue.finished
 	_dialogue = null
 	_busy = false
@@ -1082,7 +1079,7 @@ func _meet_double() -> void:
 		["Двойник", "Тот, кто однажды тоже собрался на поезд. Давай билет сюда. Я и без него знаю, чем вечер кончится."],
 		["Гена", "У тебя на рюкзаке мой шов. И в автобусе в окне был ты."],
 		["Двойник", "Ключи взял? Маме я скажу, что после пар домой. Как всегда."],
-		["Гена", "Билет останется у меня. И маме я позвоню сам. Верни пропуск."]] + DUEL_HINTS, true)
+		["Гена", "Билет останется у меня. И маме я позвоню сам. Верни пропуск."]] + DUEL_HINTS)
 	double.demonstrate()
 	goal = "Пройдись и подпрыгни · дождись, пока Двойник повторит"
 
@@ -1158,7 +1155,7 @@ func _retry_duel() -> void:
 	_hud.set_boss_meter("", 0, 3)
 	goal = "Попробуй ещё раз · верни свой пропуск"
 	_sound(&"brake")
-	await _say(DUEL_HINTS, true)
+	await _say(DUEL_HINTS)
 	goal = "Нажми «Повторить попытку» и добеги до метки перед кофе"
 	_hud.reset_story_hint(true)
 

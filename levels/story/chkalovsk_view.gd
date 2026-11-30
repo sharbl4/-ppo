@@ -28,6 +28,7 @@ var street_decor_only := false
 var district_decor_view := Rect2()
 var district_decor_clock := 0.0
 var baking_background := false
+var baking_passage := false
 var baking_bus_window := false
 var bus73_bake := ""
 static var _bus73_assets: Dictionary[String, Texture2D] = {}
@@ -83,15 +84,22 @@ func _draw_background_texture(texture: Texture2D, top: int = 0) -> void:
 	var extra_sky := maxf(0, top - camera.limit_top)
 	var extra_floor := maxf(0, camera.limit_bottom - top - size.y)
 	_extend_background_vertically(texture, Rect2(0, top, size.x, size.y), 0, size.x, extra_sky, extra_floor)
+	# Only narrow rooms need side padding. Extend the room's clear colours
+	# without dragging a column of windows and props across the empty area.
 	if left < 0:
-		var side := Rect2(left, top, -left, size.y)
-		draw_texture_rect_region(texture, side, Rect2(0, 0, 1, size.y))
-		_extend_background_vertically(texture, side, 0, 1, extra_sky, extra_floor)
+		_draw_background_margin(texture, Rect2(left, top - extra_sky, -left,
+			size.y + extra_sky + extra_floor), 0)
 	if right > size.x:
-		var side := Rect2(size.x, top, right - size.x, size.y)
-		draw_texture_rect_region(texture, side, Rect2(size.x - 1, 0, 1, size.y))
-		_extend_background_vertically(texture, side, size.x - 1, 1, extra_sky, extra_floor)
+		_draw_background_margin(texture, Rect2(size.x, top - extra_sky, right - size.x,
+			size.y + extra_sky + extra_floor), int(size.x) - 1)
 
+
+func _draw_background_margin(texture: Texture2D, margin: Rect2, edge_x: int) -> void:
+	var floor_y := clampf(F, margin.position.y, margin.end.y)
+	draw_texture_rect_region(texture, Rect2(margin.position, Vector2(margin.size.x, floor_y - margin.position.y)),
+		Rect2(edge_x, 0, 1, 1))
+	draw_texture_rect_region(texture, Rect2(margin.position.x, floor_y, margin.size.x, margin.end.y - floor_y),
+		Rect2(edge_x, int(texture.get_height()) - 1, 1, 1))
 
 func _extend_background_vertically(texture: Texture2D, area: Rect2, source_x: float, source_width: float,
 		extra_sky: float, extra_floor: float) -> void:
@@ -128,19 +136,40 @@ func _draw() -> void:
 	if stage == chapter.Place.CAFE:
 		_coffee()
 		return
+	if stage == chapter.Place.PASSAGE:
+		var course: Node2D = chapter._course
+		if is_instance_valid(course) and course.backdrop_texture != null:
+			_draw_background_texture(course.backdrop_texture, course.BACKDROP_TOP)
+			return
+		if baking_passage:
+			_winter(w, stage, 0.0)
+			_sky_flock(w, 0.0, stage, 0.0, 79.0)
+			return
 	var sky_time: float = ambient_time(t)
 	var prepared := _draw_prepared_background()
 	if not prepared:
 		_winter(w, stage, sky_time)
+	var baked_foreground := stage in [chapter.Place.COURT, chapter.Place.GARAGES]
 	if baking_background:
-		if stage == chapter.Place.VALYA:
-			_valya_background()
+		if baked_foreground:
+			_sky_flock(w, sky_time, stage, 0.0, 79.0)
+		match stage:
+			chapter.Place.COURT: _court_background(sky_time)
+			chapter.Place.GARAGES: _garages_background()
+			chapter.Place.VALYA: _valya_background()
 		return
-	_sky_flock(w, sky_time, stage, chapter.camera.get_screen_center_position().x, 79.0)
+	if not prepared or not baked_foreground:
+		_sky_flock(w, sky_time, stage, chapter.camera.get_screen_center_position().x, 79.0)
 	match stage:
-		chapter.Place.COURT: _court(t, sky_time)
+		chapter.Place.COURT:
+			if not prepared:
+				_court_background(sky_time)
+			_court_actors(t)
 		chapter.Place.KOSMOS: _kosmos()
-		chapter.Place.GARAGES: _garages(t)
+		chapter.Place.GARAGES:
+			if not prepared:
+				_garages_background()
+			_garages_pursuer()
 		chapter.Place.PRIVATE: _private(t, sky_time)
 		chapter.Place.VALYA:
 			if not prepared:
@@ -381,7 +410,7 @@ func _drift(x: float, y: float, w: float, h: float) -> void:
 		Vector2(x + w * 0.75, y - h), Vector2(x + w - 4, y - 3)], PALE)
 
 
-func _court(t: float, sky_time: float) -> void:
+func _court_background(sky_time: float) -> void:
 	sprite(BLOCK, 22, 277, 1.04)
 	sprite(LONG_BLOCK, 500, 274, 0.74)
 	_tree(161, 278, 121)
@@ -394,6 +423,9 @@ func _court(t: float, sky_time: float) -> void:
 	_drift(627, F, 135, 30)
 	line([Vector2(640, 278), Vector2(667, 248), Vector2(709, 248), Vector2(758, 293)], BLUE, 4)
 	line([Vector2(677, 250), Vector2(677, 276)], SHADE, 3)
+
+
+func _court_actors(t: float) -> void:
 	var q: float = chapter.penguin_cycle(t)
 	if q < 2.15:
 		var sliding: float = smoothstep(0.0, 2.15, q)
@@ -568,7 +600,7 @@ func _garage(x: float, y: float, tint: Color) -> void:
 	box(x + 37, y - 25, 7, 3, SHADE)
 
 
-func _garages(t: float) -> void:
+func _garages_background() -> void:
 	sprite(LONG_BLOCK, 36, 280, 0.9)
 	_tree(389, 276, 113)
 	_bench(266, F)
@@ -581,6 +613,9 @@ func _garages(t: float) -> void:
 	_fence(1093, 199, 94, false)
 	_fence(1233, 199, 47, false)
 	_branch_sign("Гаражный тупик", chapter.ALLEY_ENTRANCE)
+
+
+func _garages_pursuer() -> void:
 	var pos: Vector2 = chapter.vityok.position if chapter.chase or chapter._countdown_left > 0.0 else Vector2(284.0, F - 3)
 	var stride: float = sin(chapter.vityok.stride * 0.10) * 5 if chapter.chase else 0
 	if chapter.chase and not chapter.vityok.is_on_floor():

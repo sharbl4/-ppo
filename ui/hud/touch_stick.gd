@@ -3,6 +3,8 @@ extends Control
 
 ## Закрепляет стик за одним пальцем. Вверх — прыжок, вниз — приседание.
 
+const STICK_ATLAS_PATH: String = "res://assets/ui/touch-stick.png"
+const STICK_TILE: Vector2 = Vector2(256, 256)
 const CENTER: Vector2 = Vector2.ONE * UiTokens.TOUCH_HEIGHT / 2.0
 const TRAVEL: float = UiTokens.TOUCH_STICK_TRAVEL
 const DEAD_ZONE: float = UiTokens.TOUCH_STICK_DEAD_ZONE
@@ -17,6 +19,8 @@ var _finger: int = -1
 var _offset: Vector2 = Vector2.ZERO
 var _action: StringName = &""
 var _vertical_action: StringName = &""
+
+@onready var _stick_atlas: Texture2D = load(STICK_ATLAS_PATH) if OS.has_feature("aurora_armv7") else null
 
 
 func _input(event: InputEvent) -> void:
@@ -99,6 +103,11 @@ func _exit_tree() -> void:
 ## Общий рисунок стика на HUD и в обучающих подсказках.
 static func draw_stick(canvas: CanvasItem, center: Vector2, radius: float,
 		offset: Vector2, active: bool) -> void:
+	draw_plate(canvas, center, radius)
+	draw_knob(canvas, center + offset, radius, active)
+
+
+static func draw_plate(canvas: CanvasItem, center: Vector2, radius: float) -> void:
 	canvas.draw_circle(center, radius, UiTokens.OVERLAY, true, -1.0, true)
 	canvas.draw_arc(center, radius - 1.5, 0.0, TAU, 48, UiTokens.BORDER, 1.5, true)
 	canvas.draw_arc(center, radius * 0.77, 0.0, TAU, 40, UiTokens.BLUE_DARK, 1.0, true)
@@ -109,7 +118,9 @@ static func draw_stick(canvas: CanvasItem, center: Vector2, radius: float,
 			var wing: Vector2 = axis.orthogonal() * radius * 0.11
 			canvas.draw_polyline(PackedVector2Array([tail - wing, tip, tail + wing]),
 				UiTokens.SURFACE, maxf(radius * 0.045, 1.0), true)
-	var knob: Vector2 = center + offset
+
+
+static func draw_knob(canvas: CanvasItem, knob: Vector2, radius: float, active: bool) -> void:
 	canvas.draw_circle(knob + Vector2(0, 2), radius * 0.40, UiTokens.INK, true, -1.0, true)
 	canvas.draw_circle(knob, radius * 0.40, UiTokens.BLUE_LIGHT if active else UiTokens.SURFACE,
 		true, -1.0, true)
@@ -117,4 +128,14 @@ static func draw_stick(canvas: CanvasItem, center: Vector2, radius: float,
 
 
 func _draw() -> void:
-	draw_stick(self, CENTER, CENTER.x - 2.0, _offset, _finger != -1)
+	if _stick_atlas == null:
+		draw_stick(self, CENTER, CENTER.x - 2.0, _offset, _finger != -1)
+		return
+	var size := Vector2.ONE * UiTokens.TOUCH_HEIGHT
+	if _finger == -1:
+		draw_texture_rect_region(_stick_atlas, Rect2(Vector2.ZERO, size),
+			Rect2(Vector2(STICK_TILE.x, 0), STICK_TILE))
+	else:
+		draw_texture_rect_region(_stick_atlas, Rect2(Vector2.ZERO, size), Rect2(Vector2.ZERO, STICK_TILE))
+		draw_texture_rect_region(_stick_atlas, Rect2(_offset, size),
+			Rect2(Vector2(STICK_TILE.x * 2.0, 0), STICK_TILE))

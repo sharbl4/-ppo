@@ -6,6 +6,8 @@ const SIDE_ROUTE = preload("res://levels/story/story_side_route.gd")
 const ART = preload("res://levels/story/demons_art.gd")
 const TALK = preload("res://levels/story/chapter_dialogue.gd")
 const AUDIO = preload("res://levels/story/white_nights_audio.gd")
+const CREAK_SHORT: AudioStreamWAV = preload("res://assets/sounds/sfx/performance/creak-700.wav")
+const CREAK_LONG: AudioStreamWAV = preload("res://assets/sounds/sfx/performance/creak-900.wav")
 const BALL_CREAK: AudioStreamWAV = preload("res://assets/sounds/sfx/derzhava-creak.wav")
 const BALL_SLAM: AudioStreamWAV = preload("res://assets/sounds/sfx/derzhava-slam.wav")
 const THEME: Theme = preload("res://ui/theme/game_theme.tres")
@@ -254,7 +256,10 @@ func _audio_player(volume: float) -> AudioStreamPlayer:
 
 func _effect(kind: StringName, seconds: float = 0.7) -> void:
 	if not _sound_cache.has(kind):
-		_sound_cache[kind] = AUDIO.clip(kind, seconds)
+		if kind == &"creak":
+			_sound_cache[kind] = CREAK_LONG if is_equal_approx(seconds, 0.9) else CREAK_SHORT
+		else:
+			_sound_cache[kind] = AUDIO.clip(kind, seconds)
 	_effects.stream = _sound_cache[kind]
 	_effects.play()
 
