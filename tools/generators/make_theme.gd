@@ -20,6 +20,7 @@ extends SceneTree
 ## - окна и диалоги, вкладки, тумблеры, ползунки, полосы прокрутки, поле ввода.
 
 const OUT_PATH: String = "res://ui/theme/game_theme.tres"
+const THEME_UID: String = "uid://b64ofdvn1c28g"
 const T: GDScript = preload("res://ui/design/tokens.gd")
 ## Бегунок ползунка: доля радиуса под белое лицо, до края обводки и ширина мягкого
 ## перехода между ними (около пикселя — это сглаживание края круга)
@@ -49,8 +50,32 @@ func _initialize() -> void:
 	scrolls()
 
 	var error: Error = ResourceSaver.save(theme, OUT_PATH)
+	if error == OK:
+		error = add_uids(OUT_PATH)
 	print("Тема: ", OUT_PATH, " — ", "готово" if error == OK else "ошибка %d" % error)
 	quit(0 if error == OK else 1)
+
+
+## Сохраняет UID темы и шрифтов в том же формате, что и редактор Godot.
+func add_uids(path: String) -> Error:
+	var lines: PackedStringArray = FileAccess.get_file_as_string(path).split("\n")
+	var read_error: Error = FileAccess.get_open_error()
+	if read_error != OK:
+		return read_error
+	if not lines[0].contains(" uid=\""):
+		lines[0] = lines[0].trim_suffix("]") + " uid=\"%s\"]" % THEME_UID
+	for i: int in lines.size():
+		if not lines[i].begins_with("[ext_resource ") or lines[i].contains(" uid=\""):
+			continue
+		var resource_path: String = lines[i].get_slice(" path=\"", 1).get_slice("\"", 0)
+		var id: int = ResourceLoader.get_resource_uid(resource_path)
+		if id != ResourceUID.INVALID_ID:
+			lines[i] = lines[i].replace(" path=\"", " uid=\"%s\" path=\"" % ResourceUID.id_to_text(id))
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return FileAccess.get_open_error()
+	file.store_string("\n".join(lines))
+	return file.get_error()
 
 
 # ---------- Шрифты и стили ----------
