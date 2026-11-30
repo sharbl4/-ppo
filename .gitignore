@@ -11,6 +11,14 @@
 
 # Сборка экспорта
 /build/
+/certs/
+/music/
+*.apk
+*.apk.idsig
+*.rpm
+*.pck
+*.keystore
+*.jks
 
 # Локальные MCP-серверы — у каждого свои
 .mcp.json
