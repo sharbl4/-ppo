@@ -2,10 +2,13 @@ extends CharacterBody2D
 
 const JUMP_VELOCITY: float = -308.0
 const GRAVITY: float = 980.0
+const HEAD_START: float = 0.4
+const ACCELERATION_TIME: float = 0.65
 
 var target: Player
 var active: bool = false
 var stride: float = 0.0
+var _chase_age: float = 0.0
 
 
 func _ready() -> void:
@@ -24,8 +27,12 @@ func _ready() -> void:
 func tick(delta: float) -> void:
 	if not active:
 		return
+	_chase_age += delta / Engine.time_scale
+	if not can_catch():
+		return
 	var direction: float = signf(target.position.x - position.x)
-	var run_speed: float = target.get_run_speed() * 0.92
+	var acceleration := smoothstep(HEAD_START, HEAD_START + ACCELERATION_TIME, _chase_age)
+	var run_speed: float = target.get_run_speed() * 0.92 * acceleration
 	velocity.x = direction * run_speed
 	if not is_on_floor():
 		velocity.y += GRAVITY * delta
@@ -43,4 +50,9 @@ func begin(at: Vector2) -> void:
 	position = at
 	velocity = Vector2.ZERO
 	stride = 0.0
+	_chase_age = 0.0
 	active = true
+
+
+func can_catch() -> bool:
+	return active and _chase_age >= HEAD_START

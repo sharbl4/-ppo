@@ -105,7 +105,12 @@ var _dialogue: TALK
 var _audio: AudioStreamPlayer
 var _ambience: AudioStreamPlayer
 var _track: String = ""
-var _goal: String = ""
+var _goal: String = "":
+	set(value):
+		if _goal != value:
+			_goal = value
+			if is_instance_valid(_hud):
+				_hud.reset_story_hint()
 var _shown_action := ""
 var _shown_snow := -1
 var _normal_speed: float
@@ -144,6 +149,7 @@ func _ready() -> void:
 	add_child(_street_decor)
 	Settings.graphics_changed.connect(_refresh_street_decor)
 	_build_controls()
+	_hud.bind_story_hint(player, _story_hint_target)
 	_audio = _make_audio(-6)
 	_ambience = _make_audio(-10)
 	_set_place(Place.ROOM, 192)
@@ -243,6 +249,10 @@ func _button(node_name: String, code: Key, callback: Callable, host: Node) -> Ga
 
 
 func _set_place(next: Place, x: float) -> void:
+	_hud.reset_story_hint()
+	if next != Place.GARAGES and place == Place.GARAGES:
+		chase = false
+		vityok.active = false
 	if _countdown_left > 0.0:
 		_finish_countdown()
 	var previous: Place = place
@@ -344,7 +354,8 @@ func _frame_place() -> void:
 	var magnification: float = 1.0
 	if place != Place.BUS:
 		var inset: float = SafeArea.viewport_insets(get_viewport()).w
-		var clearance: float = inset + UiTokens.TOUCH_MARGIN +				+ UiTokens.TOUCH_HEIGHT * Settings.touch_scale + ROAD_CLEARANCE
+		var clearance: float = inset + UiTokens.TOUCH_MARGIN \
+			+ UiTokens.TOUCH_HEIGHT * Settings.touch_scale * UiTokens.TOUCH_SCALE_BOOST + ROAD_CLEARANCE
 		# У «Космоса» оставляем в кадре ракету целиком вместе с дорогой.
 		if place == Place.KOSMOS:
 			var height: float = get_viewport_rect().size.y
@@ -416,6 +427,7 @@ func _travel(next: Place, x: float) -> void:
 	if _transition:
 		return
 	_transition = true
+	_hud.reset_story_hint()
 	_clear_input()
 	player.set_physics_process(false)
 	_curtain.show()
@@ -452,6 +464,7 @@ func _clear_input() -> void:
 
 func _say(lines: Array) -> void:
 	_busy = true
+	_hud.reset_story_hint()
 	_clear_input()
 	player.set_physics_process(false)
 	$TouchControls.hide()
@@ -658,6 +671,39 @@ func _nearby() -> Array[Dictionary]:
 	return options
 
 
+func _story_hint_target() -> Vector2:
+	if _busy or _transition or _finishing or UiRouter.is_busy():
+		return Vector2.INF
+	var x := INF
+	match place:
+		Place.ROOM: x = 250.0 if not backpack else (345.0 if not morning_done else (497.0 if not keys_taken else 575.0))
+		Place.COURT: x = 614.0 if not _penguin_passed else 952.0
+		Place.KOSMOS: x = 855.0
+		Place.GARAGES:
+			if not chase:
+				x = 284.0
+		Place.CAFE: x = 570.0
+		Place.PRIVATE:
+			if ice_hit:
+				x = 930.0
+			elif snow == 0:
+				x = 223.0 if not bucket_hit else 783.0
+			else:
+				var target: Vector2 = _targets()[0]["pos"]
+				x = target.x - 78.0
+		Place.VALYA:
+			match battle:
+				Battle.LOGS: x = 397.0 if carrying_log else (318.0 if returned_logs == 0 else 511.0)
+				Battle.AXE: x = 576.0 if snow == 0 else 737.0
+				Battle.PIES: x = 810.0 if pie_eaten else 644.0
+				Battle.WON: x = 855.0
+		Place.STOP: x = BUS_DOOR
+		Place.PASSAGE: x = COURSE.EXIT
+	if not is_finite(x):
+		return Vector2.INF
+	return to_global(Vector2(x, FLOOR_Y - 38.0))
+
+
 func interact() -> void:
 	if _busy or _transition or _finishing or UiRouter.is_busy():
 		return
@@ -758,14 +804,14 @@ func _begin_chase() -> void:
 		return
 	_countdown_left = 4.0
 	_busy = true
+	_hud.reset_story_hint()
 	GameState.timer_held = true
-	_clear_input()
 	_move_to(324)
 	player.set_physics_process(false)
 	vityok.position = Vector2(210, FLOOR_Y)
 	vityok.velocity = Vector2.ZERO
 	vityok.stride = 0.0
-	$TouchControls.hide()
+	$TouchControls.set_actions_visible(false)
 	_heading.hide()
 	_heading_info.hide()
 	_label.hide()
@@ -783,18 +829,20 @@ func _tick_chase_countdown(seconds: float) -> void:
 		if _chase_countdown.text != digit:
 			_chase_countdown.text = digit
 		return
-	_finish_countdown()
+	_finish_countdown(true)
 	_start_chase()
 
 
-func _finish_countdown() -> void:
+func _finish_countdown(keep_direction: bool = false) -> void:
 	_countdown_left = 0.0
 	GameState.timer_held = false
 	_busy = false
 	_chase_countdown.hide()
 	_hud.set_chase_countdown(false)
-	_clear_input()
+	if not keep_direction:
+		_clear_input()
 	player.set_physics_process(true)
+	$TouchControls.set_actions_visible(true)
 	$TouchControls.show()
 
 
@@ -822,7 +870,7 @@ func _update_events(delta: float) -> void:
 	if place == Place.GARAGES:
 		if chase:
 			vityok.tick(delta)
-			if (player.position + Vector2(0, 12)).distance_to(vityok.position) < 21:
+			if vityok.can_catch() and (player.position + Vector2(0, 12)).distance_to(vityok.position) < 21:
 				chase = false
 				Sfx.music.chase(false)
 				vityok.active = false
@@ -830,6 +878,7 @@ func _update_events(delta: float) -> void:
 				_move_to(257)
 				Sfx.play(&"hurt")
 				_goal = "Витёк догнал · попробуй снова от лавочки"
+				_hud.reset_story_hint(chase_retries >= 2)
 			elif x > 1232:
 				chase = false
 				Sfx.music.chase(false)

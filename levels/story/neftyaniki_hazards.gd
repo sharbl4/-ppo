@@ -34,6 +34,7 @@ const TRAP_WARNING: Array[StringName] = [&"doors", &"tin", &"bell"]
 
 var hero: Player
 var wings: BonusPickup
+var _left_wings_start: bool = false
 var shuttle: AnimatableBody2D
 var ice_phase: float
 var _ice_zone: Area2D
@@ -43,6 +44,7 @@ var _warning_clips: Dictionary[StringName, AudioStream] = {}
 
 func configure(place: StringName) -> Array[Vector2]:
 	wings = null
+	_left_wings_start = false
 	shuttle = null
 	_ice_zone = null
 	ice_phase = 2.0
@@ -115,6 +117,26 @@ func _wings(x: float, floor_y: float) -> void:
 	wings.reappear_on_expiry = true
 	wings.z_index = 1
 	add_child(wings)
+
+
+func finish_flight() -> void:
+	if is_instance_valid(wings):
+		remove_child(wings)
+		wings.queue_free()
+		wings = null
+
+
+func refresh_wings_at_start() -> void:
+	if wings == null or not wings.collected:
+		_left_wings_start = false
+		return
+	var distance := absf(hero.position.x - wings.position.x)
+	if distance >= 62.0:
+		_left_wings_start = true
+	elif _left_wings_start and distance < 36.0 and hero.is_on_floor():
+		_left_wings_start = false
+		GameState.remove_bonus(&"glide")
+		wings.restore()
 
 
 func _shuttle() -> void:

@@ -38,6 +38,7 @@ func run() -> void:
 		await terminal_crossing()
 		await parkour_pickups()
 		await missed_bus_brake()
+		await wings_retry()
 		await fresh_start_after_completion()
 	await create_timer(0.45, true, false, true).timeout
 	user_dir.cleanup()
@@ -139,6 +140,49 @@ func missed_bus_brake() -> void:
 		"пропущенный поручень при торможении отнимает одну жизнь")
 	await settle(190)
 	check(state.lives == state.MAX_LIVES - 1, "одно торможение не отнимает жизнь повторно")
+
+
+func wings_retry() -> void:
+	await open_chapter()
+	state.reset_lives()
+	level._set_place(level.Place.MIRA_GLIDE, 605)
+	level._checkpoint()
+	level.player.show()
+	level.player.set_physics_process(true)
+	var wings: Area2D = level._hazards.wings
+	await towards(666)
+	check(wings.collected and state.has_bonus(&"glide"), "птичка подбирается у старта пролёта")
+	await towards(600)
+	await towards(639)
+	check(wings.visible and not state.has_bonus(&"glide"), "при возврате к старту птичка снова доступна")
+	for i: int in 2:
+		await towards(666)
+		level.player.hurt()
+		await settle()
+		check(level._hazards.wings == wings and wings.visible and not state.has_bonus(&"glide"),
+			"после падения восстанавливается та же птичка")
+	await towards(666)
+	await restart_current_chapter()
+	check(level.place == level.Place.MIRA_GLIDE and level._checkpoint_x == 605.0
+		and level._hazards.wings.visible and not state.has_bonus(&"glide"),
+		"перезапуск после подбора возвращает на чекпоинт с доступной птичкой")
+	await towards(700)
+	await glide_leg(943)
+	await towards(954)
+	check(level._checkpoint_x == level.FLIGHT_LANDING and level._hazards.wings == null,
+		"после успешной переправы птичка больше не появляется")
+	await restart_current_chapter()
+	check(level.place == level.Place.MIRA_GLIDE and level._checkpoint_x == level.FLIGHT_LANDING
+		and level._hazards.wings == null, "перезапуск сохраняет дальний берег")
+
+
+func restart_current_chapter() -> void:
+	state.restart_level()
+	for i: int in 240:
+		await physics_frame
+		if current_scene != null and current_scene != level and not root.get_node("UiRouter").is_busy():
+			break
+	level = current_scene
 
 
 func ice_trap() -> void:
@@ -525,18 +569,7 @@ func play(wallet: int, fare: bool, bus_only: bool) -> void:
 		await settle(1)
 	if fare:
 		await click(level._act)
-		check(level._dialogue == null, "подсказка действия не принимает нажатия мышью")
-		var action_a: Node2D = level.get_node("TouchControls/RightCorner/ActionA")
-		var touch := InputEventScreenTouch.new()
-		touch.position = action_a.get_global_transform_with_canvas().origin
-		touch.pressed = true
-		root.push_input(touch, true)
-		await process_frame
-		touch = touch.duplicate()
-		touch.pressed = false
-		root.push_input(touch, true)
-		await process_frame
-		check(level._dialogue != null, "открылась реплика контролёра")
+		check(level._dialogue != null, "нажатие по нижнему действию открывает реплику контролёра")
 		await pause_cycle("Во время реплики контролёра")
 		await talk()
 	else:
@@ -745,9 +778,16 @@ func play(wallet: int, fare: bool, bus_only: bool) -> void:
 		state.lose_life()
 		await settle(12)
 		check(level.place == level.Place.COURT and level.snow == 3 and state.lives == 3, "рестарт двора восстанавливает снег и ловушки")
+		for frame: int in 380:
+			await physics_frame
+			if level._hud._story_hint.visible:
+				break
+		check(level._hud._story_hint.visible and level._hud._hint_target.x == level.BENCH,
+			"застрявшему у закрытой двери стрелка указывает на Двойника, который держит пропуск")
 	await towards(level.BENCH)
 	if fare: await shot("18c_double_courtyard")
 	await press("Поговорить")
+	check(not level._hud._story_hint.visible, "стрелка исчезает после разговора и смены цели")
 	await towards(650, true)
 	await settle(65)
 	check(level.double.demo_ready, "Двойник повторяет шаг и прыжок")
@@ -755,8 +795,18 @@ func play(wallet: int, fare: bool, bus_only: bool) -> void:
 	if fare:
 		await towards(618, false, false)
 		check(level.double.phase == level.double.Phase.WAIT and level.snow == 3, "провал ловушки возвращает на старт")
+		check(level._dialogue != null and level._dialogue._skip.visible, "после провала Двойник снова объясняет маршрут")
+		if level._dialogue != null:
+			await settle(6)
+			await click(level._dialogue._skip)
+		check(level._dialogue == null and not level._busy and "Повторить попытку" in level.goal,
+			"клик по нижнему «Пропустить» сразу возвращает управление и цель")
+		await restart_current_chapter()
+		check(level.place == level.Place.COURT and level._dialogue != null and level._dialogue._skip.visible,
+			"перезапуск двора повторяет объяснение, даже если его пропустили")
+		await talk()
 		await press("Повторить попытку")
-		check(level.double.phase == level.double.Phase.COFFEE and not level.campus_pass, "повтор можно начать без повторного разговора")
+		check(level.double.phase == level.double.Phase.COFFEE and not level.campus_pass, "после пропуска можно начать повтор")
 	await towards(570)
 	await towards(496)
 	await settle(68)

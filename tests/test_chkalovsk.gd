@@ -57,6 +57,12 @@ func countdown_pause_and_restart() -> void:
 	await shot("countdown-pause")
 	state.resume_game()
 	var digits := ["3"]
+	var stick: Control = level.get_node("TouchControls/LeftCorner")
+	var touch := InputEventScreenTouch.new()
+	touch.index = 2
+	touch.pressed = true
+	touch.position = stick.get_global_transform_with_canvas() * Vector2(74, 52)
+	root.push_input(touch, true)
 	for i in 265:
 		await physics_frame
 		if not level._chase_countdown.visible:
@@ -67,6 +73,11 @@ func countdown_pause_and_restart() -> void:
 			await shot("countdown-" + digit)
 	check(digits == ["3", "2", "1", "0"] and level.chase and level.vityok.active,
 		"3, 2, 1, 0, затем старт")
+	await frames(9)
+	check(level.player.position.x > 335 and level.vityok.position.x == 210
+		and not level.vityok.can_catch(), "зажатый стик сразу даёт бег, Витёк ждёт")
+	touch.pressed = false
+	root.push_input(touch, true)
 	level.chase = false
 	level.vityok.active = false
 	level._begin_chase()

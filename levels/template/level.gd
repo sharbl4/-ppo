@@ -78,7 +78,7 @@ func _ready() -> void:
 func _update_ground_backdrop() -> void:
 	var safe_bottom: float = SafeArea.viewport_insets(get_viewport()).w
 	var controls_height: float = (UiTokens.TOUCH_MARGIN + UiTokens.TOUCH_HEIGHT
-			+ UiTokens.TOUCH_BACKDROP_EXTRA) * Settings.touch_scale + safe_bottom
+			+ UiTokens.TOUCH_BACKDROP_EXTRA) * Settings.touch_scale * UiTokens.TOUCH_SCALE_BOOST + safe_bottom
 	ground_backdrop.offset_top = -controls_height
 	ground_backdrop.color = UiTokens.GRAPHITE_LIGHT
 

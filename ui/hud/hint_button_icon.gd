@@ -1,10 +1,15 @@
 extends Control
 
-## Маленькая копия сенсорной кнопки для плашки подсказки: рисует её TouchButtonFace
-## (тот же круг и стрелка в палитре). Зажатая кнопка (подсказка «держи») — как нажатая.
+## Стик в плашке подсказки. При удержании подсвечиваем рукоятку.
 
 ## Размер значка (сенсорная кнопка — 56, значок вдвое меньше)
 const SIZE: float = 28.0
+const DIRECTIONS: Dictionary[StringName, Vector2] = {
+	&"move_left": Vector2.LEFT,
+	&"move_right": Vector2.RIGHT,
+	&"jump": Vector2.UP,
+	&"crouch": Vector2.DOWN,
+}
 
 ## Какая кнопка: move_left, move_right или jump
 var action: StringName = &"jump"
@@ -18,4 +23,6 @@ func _init() -> void:
 
 
 func _draw() -> void:
-	TouchButtonFace.draw_face(self, Vector2(SIZE, SIZE) / 2.0, SIZE, action, pressed)
+	var radius: float = SIZE * 0.46
+	var offset: Vector2 = DIRECTIONS[action] * radius * 0.46
+	TouchStick.draw_stick(self, Vector2.ONE * SIZE * 0.5, radius, offset, pressed)

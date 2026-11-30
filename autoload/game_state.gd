@@ -104,8 +104,7 @@ func _physics_process(delta: float) -> void:
 	for id: StringName in bonuses.keys():
 		bonuses[id] -= delta
 		if bonuses[id] <= 0.0:
-			bonuses.erase(id)
-			bonus_ended.emit(id)
+			remove_bonus(id)
 
 
 ## Начать уровень: запомнить счёт и восстановить жизни
@@ -330,7 +329,11 @@ func get_bonus_time(id: StringName) -> float:
 ## Убрать все бонусы
 func clear_bonuses() -> void:
 	for id: StringName in bonuses.keys():
-		bonuses.erase(id)
+		remove_bonus(id)
+
+
+func remove_bonus(id: StringName) -> void:
+	if bonuses.erase(id):
 		bonus_ended.emit(id)
 
 

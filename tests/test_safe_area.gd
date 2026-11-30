@@ -40,6 +40,7 @@ func run() -> void:
 	await test_watch_rotation()
 	await test_margin()
 	await test_hud()
+	await test_touch_controls()
 	safe_area.set("simulated", Vector4.ZERO)
 	print("Итого провалов: ", failed)
 	user_dir.cleanup()
@@ -216,3 +217,44 @@ func test_hud() -> void:
 			"вырез исчез — всё на прежних местах")
 	hud.free()
 	await process_frame
+
+
+func test_touch_controls() -> void:
+	var controls: CanvasLayer = load("res://ui/hud/touch_controls.tscn").instantiate()
+	root.add_child(controls)
+	await frames(3)
+	var stick: Control = controls.get_node("LeftCorner")
+	var jump: TouchScreenButton = controls.get_node("RightCorner/Jump")
+	var stick_point := stick.get_global_transform_with_canvas() * Vector2(72, 52)
+	var jump_point := jump.get_global_transform_with_canvas().origin
+	check(is_equal_approx(stick.scale.x, 1.2), "стик и его сенсорная область увеличены на 20%")
+	send_touch(0, stick_point, true)
+	send_touch(1, jump_point, true)
+	check(Input.is_action_pressed(&"move_right") and Input.is_action_pressed(&"jump"),
+		"два пальца одновременно держат направление и отдельный прыжок")
+	send_touch(1, Vector2(260, 140), false)
+	check(Input.is_action_pressed(&"move_right") and not Input.is_action_pressed(&"jump"),
+		"отпускание прыжка за пределами кнопки не отпускает стик")
+	send_touch(1, jump_point, true)
+	paused = true
+	await frames(1)
+	check(not Input.is_action_pressed(&"jump") and not Input.is_action_pressed(&"move_right"),
+		"пауза сбрасывает оба захвата")
+	paused = false
+	send_touch(0, stick_point, true)
+	send_touch(1, jump_point, true)
+	controls.notification(MainLoop.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(not Input.is_action_pressed(&"jump") and not Input.is_action_pressed(&"move_right"),
+		"уход в фон сбрасывает оба захвата")
+	send_touch(1, jump_point, true)
+	check(Input.is_action_pressed(&"jump"), "после возврата прыжок принимает новое касание")
+	send_touch(1, jump_point, false)
+	controls.free()
+
+
+func send_touch(index: int, at: Vector2, down: bool) -> void:
+	var touch := InputEventScreenTouch.new()
+	touch.index = index
+	touch.position = at
+	touch.pressed = down
+	root.push_input(touch, true)
