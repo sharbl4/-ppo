@@ -83,5 +83,5 @@ $env:GODOT = 'C:\Godot\Godot_v4.4.1-stable_win64_console.exe'
 
 **SHERTWG · ОмГТУ, ФИТ‑261**
 
-- Август Теске · программирование
-- Антон Неделько · графика
+- Август Теске · backend+редактор уровней
+- Антон Неделько · frontend+level-designer
