@@ -12,6 +12,7 @@ var _speaker: Label
 var _line: Label
 var _next: GameButton
 var _dismiss: GameButton
+var _skip: GameButton
 var _margin: MarginContainer
 var _portrait: TextureRect
 var _portraits: Dictionary
@@ -76,14 +77,24 @@ func _init() -> void:
 	_dismiss.pressed.connect(close.bind(false))
 	_dismiss.hide()
 	row.add_child(_dismiss)
+	_skip = GameButton.new()
+	_skip.name = "Skip"
+	_skip.text = "Пропустить"
+	_skip.variant = GameButton.Variant.SECONDARY
+	_skip.size_preset = GameButton.Size.SMALL
+	_skip.size_flags_vertical = Control.SIZE_SHRINK_END
+	_skip.pressed.connect(_finish)
+	_skip.hide()
+	stack.add_child(_skip)
 
 
 func play(host: Node, lines: Array, portraits: Dictionary = {}, final_caption: String = "Готово",
-		dismiss_caption: String = "") -> void:
+		dismiss_caption: String = "", skippable: bool = false) -> void:
 	_lines = lines
 	_portraits = portraits
 	_final_caption = final_caption
 	_dismiss_caption = dismiss_caption
+	_skip.visible = skippable
 	_show_line()
 	open(host)
 	var reason := get_instance_id()
@@ -128,11 +139,17 @@ func advance() -> void:
 		return
 	_index += 1
 	if _index >= _lines.size():
-		completed = true
-		close(false)
-		finished.emit()
+		_finish()
 	else:
 		_show_line()
+
+
+func _finish() -> void:
+	if not is_open or GameState.paused_by_player:
+		return
+	completed = true
+	close(false)
+	finished.emit()
 
 
 func _show_line() -> void:
@@ -147,7 +164,15 @@ func _show_line() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if is_open and event.is_action_pressed(&"ui_cancel") and top(get_tree()) == self:
+	if not is_open or GameState.paused_by_player or top(get_tree()) != self:
+		return
+	if event.is_action_pressed(&"action_a"):
+		get_viewport().set_input_as_handled()
+		advance()
+	elif _skip.visible and (event.is_action_pressed(&"action_b") or event.is_action_pressed(&"ui_cancel")):
+		get_viewport().set_input_as_handled()
+		_finish()
+	elif event.is_action_pressed(&"ui_cancel"):
 		get_viewport().set_input_as_handled()
 		if not _dismiss_caption.is_empty():
 			close()

@@ -12,6 +12,7 @@ var _touch_scale: float = 1.0
 
 @onready var stick: TouchStick = $LeftCorner
 @onready var actions: Control = $RightCorner
+@onready var _jump: TouchScreenButton = $RightCorner/Jump
 
 
 func _ready() -> void:
@@ -25,27 +26,53 @@ func _ready() -> void:
 
 func _on_visibility_changed() -> void:
 	if not visible:
-		stick.reset()
+		_reset_input()
 	_fit_story_actions()
 
 
 func set_movement_visible(value: bool) -> void:
 	stick.visible = value
+	_update_jump_visibility()
 	_fit_story_actions()
 
 
+func set_actions_visible(value: bool) -> void:
+	actions.visible = value
+	_fit_story_actions()
+
+
+func _notification(what: int) -> void:
+	if is_node_ready() and what in [NOTIFICATION_PAUSED, NOTIFICATION_APPLICATION_PAUSED,
+			NOTIFICATION_APPLICATION_FOCUS_OUT]:
+		_reset_input()
+
+
+func _reset_input() -> void:
+	stick.reset()
+	for button: TouchScreenButton in actions.get_children():
+		if button.visible:
+			button.hide()
+			button.show()
+
+
 func _apply_settings() -> void:
+	_update_jump_visibility()
 	var left_handed: bool = Settings.left_handed
 	var insets: Vector4 = SafeArea.viewport_insets(get_viewport())
 	var available: float = get_viewport().get_visible_rect().size.x - insets.x - insets.z
 	var controls_width: float = HEIGHT + UiTokens.TOUCH_ACTIONS_SIZE.x
-	_touch_scale = minf(Settings.touch_scale, maxf(0.0, available - MARGIN * 3.0) / controls_width)
+	_touch_scale = minf(Settings.touch_scale * UiTokens.TOUCH_SCALE_BOOST,
+		maxf(0.0, available - MARGIN * 3.0) / controls_width)
 	var previous: Transform2D = stick.get_global_transform_with_canvas()
 	_place(stick, Vector2.ONE * HEIGHT, not left_handed, insets)
 	_place(actions, UiTokens.TOUCH_ACTIONS_SIZE, left_handed, insets)
 	if not previous.is_equal_approx(stick.get_global_transform_with_canvas()):
-		stick.reset()
+		_reset_input()
 	_fit_story_actions()
+
+
+func _update_jump_visibility() -> void:
+	_jump.visible = stick.visible and Settings.separate_jump_button
 
 
 func bind_story_actions(buttons: HFlowContainer, primary: GameButton, secondary: Array = []) -> void:
@@ -56,8 +83,11 @@ func bind_story_actions(buttons: HFlowContainer, primary: GameButton, secondary:
 	buttons.minimum_size_changed.connect(_fit_story_actions)
 	for button: Control in buttons.get_children():
 		if button is GameButton and (button == _primary or button in _secondary):
-			button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			button.mouse_filter = Control.MOUSE_FILTER_STOP
 			button.icon_name = &"action-a" if button == _primary else &"action-b"
+			# Цвет значка берём из SVG, без тонировки темы кнопок.
+			for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+				button.add_theme_color_override("icon_%s_color" % state, Color.WHITE)
 		button.visibility_changed.connect(_fit_story_actions)
 		button.minimum_size_changed.connect(_fit_story_actions)
 	_fit_story_actions()
@@ -88,7 +118,7 @@ func _fit_story_actions() -> void:
 			if button.visible:
 				row_width += button.get_combined_minimum_size().x + separation
 		var stick_span: float = HEIGHT * _touch_scale if stick.visible else 0.0
-		var actions_span: float = UiTokens.TOUCH_ACTIONS_SIZE.x * _touch_scale
+		var actions_span: float = UiTokens.TOUCH_ACTIONS_SIZE.x * _touch_scale if actions.visible else 0.0
 		var left_pad: float = actions_span if Settings.left_handed else stick_span
 		var right_pad: float = stick_span if Settings.left_handed else actions_span
 		var gap: float = 8.0

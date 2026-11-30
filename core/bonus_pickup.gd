@@ -41,10 +41,17 @@ func _process(delta: float) -> void:
 	body.position.y = sin(time * bob_speed) * bob_height
 	if reappear_on_expiry and collected and not GameState.has_bonus(bonus_id):
 		_set_collected(false)
+		for overlapping: Node2D in get_overlapping_bodies():
+			if overlapping is Player:
+				_on_body_entered(overlapping)
+				break
 
 
 func _on_body_entered(body_in: Node2D) -> void:
 	if collected:
+		# Required flight starts can be retried by returning to the original pickup.
+		if reappear_on_expiry and body_in is Player:
+			GameState.add_bonus(bonus_id, duration)
 		return
 	if body_in is Player:
 		GameState.add_bonus(bonus_id, duration)
@@ -57,6 +64,10 @@ func _on_body_entered(body_in: Node2D) -> void:
 
 ## Герой потерял жизнь — бонус снова на месте
 func _on_life_lost() -> void:
+	restore()
+
+
+func restore() -> void:
 	_set_collected(false)
 
 

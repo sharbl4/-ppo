@@ -66,6 +66,8 @@ func early_chapters() -> void:
 	chapter._begin_chase()
 	await frames(245)
 	check(music._chase != null and music._chase.player.stream.loop, "Vityok starts a loop")
+	while chapter.chase and not chapter.vityok.can_catch():
+		await physics_frame
 	chapter.vityok.position = chapter.player.position + Vector2(0, 12)
 	chapter._update_events(0.0)
 	check(music._chase == null and music._bed == district, "Being caught restores the same district playback")

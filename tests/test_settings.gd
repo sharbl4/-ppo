@@ -162,7 +162,7 @@ func test_round_trip() -> void:
 		"master": 0.6, "music": 0.25, "sfx": 0.75, "mute": true, "brightness": 0.9,
 		"contrast": 1.15, "touch_scale": 1.3, "touch_opacity": 0.55, "left_handed": true,
 		"vibration": false, "show_timer": false, "reduce_flashes": true,
-		"battery_saver": true, "keep_screen_on": false,
+		"battery_saver": true, "keep_screen_on": false, "separate_jump_button": false,
 	}
 	for key: String in values:
 		settings.set_value(key, values[key])
@@ -258,6 +258,7 @@ func test_touch_and_hud() -> void:
 	check(actions.get_global_rect().position.x >= -0.5
 			and stick.get_global_rect().end.x <= viewport_size.x + 0.5, "для левши управление на экране")
 	await test_touch_stick(touch, stick, action_a, action_b)
+	await test_separate_jump_setting(touch, stick)
 	await test_stick_auto_jump(stick)
 	await test_crouch()
 	settings.set_value("left_handed", false)
@@ -346,6 +347,46 @@ func test_touch_stick(touch: CanvasLayer, stick: Control, action_a: Node2D, acti
 	check(is_zero_approx(Input.get_axis("move_left", "move_right")) and not Input.is_action_pressed("crouch"),
 			"на паузе стик сбрасывает движение")
 	paused = false
+
+
+func test_separate_jump_setting(touch: CanvasLayer, stick: Control) -> void:
+	var jump: TouchScreenButton = touch.get_node("RightCorner/Jump")
+	var tap := InputEventScreenTouch.new()
+	tap.index = 7
+	tap.position = jump.get_global_transform_with_canvas().origin
+	tap.pressed = true
+	root.push_input(tap, true)
+	check(Input.is_action_pressed(&"jump"), "отдельный прыжок включён по умолчанию")
+	settings.set_value("separate_jump_button", false)
+	check(not jump.is_visible_in_tree() and not Input.is_action_pressed(&"jump"),
+			"отключение скрывает кнопку и отпускает прыжок")
+	tap.pressed = false
+	root.push_input(tap, true)
+	tap.pressed = true
+	root.push_input(tap, true)
+	check(not Input.is_action_pressed(&"jump"), "скрытая кнопка не принимает касание")
+	tap.pressed = false
+	root.push_input(tap, true)
+
+	tap.position = stick.get_global_transform_with_canvas() * (stick.size / 2.0 + Vector2(0, -25))
+	tap.pressed = true
+	root.push_input(tap, true)
+	check(Input.is_action_pressed(&"touch_jump"), "без кнопки прыжок вверх на стике работает")
+	tap.pressed = false
+	root.push_input(tap, true)
+
+	var sheet: Control = load("res://ui/menus/settings_sheet.gd").show_over(current_scene)
+	var toggle: BaseButton = sheet.controls["separate_jump_button"]
+	check(not toggle.button_pressed, "переключатель показывает текущий выбор")
+	touch.set_movement_visible(false)
+	toggle.button_pressed = true
+	check(not jump.is_visible_in_tree(), "кнопка не появляется, пока движение скрыто сценой")
+	touch.set_movement_visible(true)
+	check(jump.is_visible_in_tree(), "включённая кнопка возвращается вместе с движением")
+	check(read_save().get("settings", {}).get("separate_jump_button") == true,
+			"переключатель сразу сохраняет выбор")
+	sheet.close(false)
+	await frames(1)
 
 
 func test_stick_auto_jump(stick: Control) -> void:

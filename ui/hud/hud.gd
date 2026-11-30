@@ -34,6 +34,17 @@ var _boss_name: Label
 var _boss_hearts: Array[TextureRect] = []
 var _boss_meter: ProgressBar
 var _timer_allowed: bool = true
+var _story_hint: Node2D
+var _hint_timer: Timer
+var _hint_actor: Node2D
+var _hint_probe: Callable
+var _hint_target := Vector2.INF
+var _hint_best := INF
+var _hint_idle := 0.0
+var _hint_bounds: Rect2
+
+const HINT_INTERVAL := 0.4
+const HINT_DELAY := 4.0
 
 @onready var _margin: MarginContainer = $Margin
 @onready var _hearts_row: HBoxContainer = %HeartsRow
@@ -86,6 +97,95 @@ func _ready() -> void:
 	_level_time.modulate.a = 0.0
 	_pause_button.modulate.a = 0.0
 	_appear.call_deferred()
+
+
+func bind_story_hint(actor: Node2D, probe: Callable) -> void:
+	_hint_actor = actor
+	_hint_probe = probe
+	_story_hint = Node2D.new()
+	_story_hint.name = "StoryHintArrow"
+	_story_hint.hide()
+	add_child(_story_hint)
+	_story_hint.draw.connect(_draw_story_hint)
+	_hint_timer = Timer.new()
+	_hint_timer.wait_time = HINT_INTERVAL
+	_hint_timer.ignore_time_scale = true
+	add_child(_hint_timer)
+	_hint_timer.timeout.connect(_sample_story_hint)
+	_hint_timer.start()
+	SafeArea.watch(self, _fit_story_hint)
+	GameState.game_paused.connect(reset_story_hint)
+
+
+func reset_story_hint(after_retry: bool = false) -> void:
+	if _story_hint == null:
+		return
+	_hint_target = Vector2.INF
+	_hint_best = INF
+	_hint_idle = HINT_DELAY if after_retry else 0.0
+	_show_story_hint(false)
+
+
+func _sample_story_hint() -> void:
+	var target: Vector2 = _hint_probe.call()
+	if not target.is_finite():
+		_show_story_hint(false)
+		_hint_target = target
+		_hint_best = INF
+		return
+	var distance := absf(_hint_actor.global_position.x - target.x)
+	if target != _hint_target:
+		if _hint_target.is_finite():
+			_hint_idle = 0.0
+		_hint_target = target
+		_hint_best = distance
+		_show_story_hint(false)
+	elif distance < _hint_best - 14.0:
+		_hint_best = distance
+		_hint_idle = 0.0
+		_show_story_hint(false)
+	else:
+		_hint_idle += HINT_INTERVAL
+	if _hint_idle >= HINT_DELAY:
+		_show_story_hint(true)
+
+
+func _show_story_hint(value: bool) -> void:
+	if value == _story_hint.visible:
+		return
+	_story_hint.visible = value
+	if value:
+		_position_story_hint()
+		RenderingServer.frame_pre_draw.connect(_position_story_hint)
+	else:
+		RenderingServer.frame_pre_draw.disconnect(_position_story_hint)
+
+
+func _fit_story_hint() -> void:
+	var inset := SafeArea.viewport_insets(get_viewport())
+	var viewport_size := get_viewport().get_visible_rect().size
+	var low := Vector2(inset.x + 24, inset.y + 88)
+	var high := (viewport_size - Vector2(inset.z + 24, inset.w + 126)).max(low)
+	_hint_bounds = Rect2(low, high - low)
+
+
+func _position_story_hint() -> void:
+	var point := _hint_actor.get_canvas_transform() * _hint_target
+	var center := (point - Vector2(0, 14)).clamp(_hint_bounds.position, _hint_bounds.end)
+	_story_hint.position = center
+	_story_hint.rotation = (point - center).angle() - PI * 0.5
+
+
+func _draw_story_hint() -> void:
+	_story_hint.draw_colored_polygon(PackedVector2Array([Vector2(-11, -7), Vector2(11, -7),
+		Vector2(0, 10)]), UiTokens.INK)
+	_story_hint.draw_colored_polygon(PackedVector2Array([Vector2(-7, -4), Vector2(7, -4),
+		Vector2(0, 6)]), UiTokens.GOLD)
+
+
+func _exit_tree() -> void:
+	if RenderingServer.frame_pre_draw.is_connected(_position_story_hint):
+		RenderingServer.frame_pre_draw.disconnect(_position_story_hint)
 
 
 func _on_token_total_changed(_count: int) -> void:

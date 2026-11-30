@@ -124,7 +124,8 @@ func _make_sheet() -> Sheet:
 			GameButton.Variant.SECONDARY).pressed.connect(GameState.restart_level)
 	_add_button(row, "SettingsButton", "Настройки", &"settings",
 			GameButton.Variant.SECONDARY).pressed.connect(_open_settings)
-	var menu: GameButton = _add_button(row, "MenuButton", "В меню", &"house", GameButton.Variant.GHOST)
+	var menu: GameButton = _add_button(row, "MenuButton", "В меню", &"house",
+			GameButton.Variant.SECONDARY)
 	menu.sound = UiTokens.SOUND_BACK
 	menu.pressed.connect(_on_menu_pressed)
 	return sheet

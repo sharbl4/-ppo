@@ -27,6 +27,7 @@ const SPECS: Dictionary = {
 	"touch_scale": ["touch_scale", 1.0, 0.8, 1.4],
 	"touch_opacity": ["touch_opacity", 1.0, 0.3, 1.0],
 	"left_handed": ["left_handed", false],
+	"separate_jump_button": ["separate_jump_button", true],
 	"vibration": ["vibration", true],
 	"show_timer": ["show_timer", true],
 	"reduce_flashes": ["reduce_flashes", false],
@@ -66,6 +67,7 @@ var fullscreen: bool = false
 var touch_scale: float = 1.0
 var touch_opacity: float = 1.0
 var left_handed: bool = false
+var separate_jump_button: bool = true
 # Вибрация при потере жизни (если телефон умеет)
 var vibration: bool = true
 # Таймер прохождения в HUD
