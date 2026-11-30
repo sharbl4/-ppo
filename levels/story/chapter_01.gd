@@ -481,7 +481,7 @@ func _say(lines: Array) -> void:
 func _process(delta: float) -> void:
 	if UiRouter.is_busy():
 		return
-	if place != Place.BUS or Settings.background_animations:
+	if Settings.background_animations or place not in [Place.BUS, Place.PASSAGE]:
 		_art.queue_redraw()
 	if not _street_decor.visible:
 		return

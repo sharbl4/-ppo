@@ -13,6 +13,7 @@ const PUSHKIN_LIBRARY: Texture2D = preload("res://assets/sprites/central/pushkin
 const BIRD_POSES: Texture2D = preload("res://assets/sprites/central/omsk-bird-poses.png")
 const WARMUP_SPRITES: Texture2D = preload("res://assets/sprites/central/arena-warmup.png")
 var warmup_overlay := false
+var score_overlay := false
 var bake_train_strip := false
 var _train_strip: Texture2D
 const TRAIN_STRIP_PATH := "res://assets/sprites/performance/metro-train-strip.png"
@@ -31,6 +32,11 @@ func _draw() -> void:
 			_warmup(false)
 		elif chapter.place == chapter.Place.ICE and Settings.background_animations:
 			_warmup(true)
+		return
+	if score_overlay:
+		match chapter.place:
+			chapter.Place.STANDS: _arena_score(Vector2(820, 70))
+			chapter.Place.ICE: _arena_score(Vector2(321, 151))
 		return
 	if actors:
 		_live()
@@ -67,12 +73,10 @@ func _uses_static_background(stage: int) -> bool:
 func _live() -> void:
 	match chapter.place:
 		chapter.Place.STANDS:
-			_arena_score(Vector2(820, 70))
 			if chapter.puck_flew and not chapter.puck_picked:
 				var pos := Vector2(874, 275).lerp(Vector2(805, 291), chapter.puck_flight)
 				_puck(pos)
 		chapter.Place.ICE:
-			_arena_score(Vector2(321, 151))
 			var game: RefCounted = chapter.duel
 			_goal_net(game.goal_y)
 			_damir(game.damir, false, 44, 0.85, chapter.clock, game.damir_stick_angle)

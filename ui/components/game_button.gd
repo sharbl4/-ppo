@@ -14,7 +14,7 @@ extends Button
 ## Звучит сама — общий щелчок Sfx её пропускает.
 
 enum Variant { PRIMARY, SECONDARY, GHOST, DANGER }
-enum Size { SMALL, NORMAL, LARGE }
+enum Size { SMALL, NORMAL, LARGE, ACTION_HINT }
 
 ## Суффикс вариации темы для каждого варианта (Button…, ButtonRound…)
 const VARIANT_SUFFIX: Dictionary = {
@@ -87,8 +87,14 @@ func _style_prefix() -> String:
 ## Высота и шрифт по размеру
 func _apply_size() -> void:
 	var height: int = UiTokens.BUTTON_HEIGHT_LARGE if size_preset == Size.LARGE else UiTokens.BUTTON_HEIGHT
-	custom_minimum_size.y = height
+	custom_minimum_size.y = 30 if size_preset == Size.ACTION_HINT else height
+	if size_preset == Size.ACTION_HINT:
+		add_theme_constant_override(&"icon_max_width", 16)
+	else:
+		remove_theme_constant_override(&"icon_max_width")
 	match size_preset:
+		Size.ACTION_HINT:
+			add_theme_font_size_override(&"font_size", 14)
 		Size.SMALL:
 			add_theme_font_size_override(&"font_size", UiTokens.FONT_BODY_SIZE)
 		Size.LARGE:

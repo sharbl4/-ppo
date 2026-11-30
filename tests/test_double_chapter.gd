@@ -786,7 +786,12 @@ func play(wallet: int, fare: bool, bus_only: bool) -> void:
 			"застрявшему у закрытой двери стрелка указывает на Двойника, который держит пропуск")
 	await towards(level.BENCH)
 	if fare: await shot("18c_double_courtyard")
-	await press("Поговорить")
+	await settle(2)
+	check(level._act.visible and "Поговорить" in level._act.text, "у лавочки можно поговорить с Двойником")
+	level._act.pressed.emit()
+	check(level._dialogue != null and not level._dialogue._skip.visible,
+		"в первом разговоре с Двойником нет кнопки пропуска")
+	await talk()
 	check(not level._hud._story_hint.visible, "стрелка исчезает после разговора и смены цели")
 	await towards(650, true)
 	await settle(65)
@@ -795,18 +800,17 @@ func play(wallet: int, fare: bool, bus_only: bool) -> void:
 	if fare:
 		await towards(618, false, false)
 		check(level.double.phase == level.double.Phase.WAIT and level.snow == 3, "провал ловушки возвращает на старт")
-		check(level._dialogue != null and level._dialogue._skip.visible, "после провала Двойник снова объясняет маршрут")
-		if level._dialogue != null:
-			await settle(6)
-			await click(level._dialogue._skip)
+		check(level._dialogue != null and not level._dialogue._skip.visible,
+			"после провала Двойник объясняет маршрут без кнопки пропуска")
+		await talk()
 		check(level._dialogue == null and not level._busy and "Повторить попытку" in level.goal,
-			"клик по нижнему «Пропустить» сразу возвращает управление и цель")
+			"после объяснения возвращаются управление и цель")
 		await restart_current_chapter()
-		check(level.place == level.Place.COURT and level._dialogue != null and level._dialogue._skip.visible,
-			"перезапуск двора повторяет объяснение, даже если его пропустили")
+		check(level.place == level.Place.COURT and level._dialogue != null and not level._dialogue._skip.visible,
+			"после перезапуска двора объяснение также идёт без кнопки пропуска")
 		await talk()
 		await press("Повторить попытку")
-		check(level.double.phase == level.double.Phase.COFFEE and not level.campus_pass, "после пропуска можно начать повтор")
+		check(level.double.phase == level.double.Phase.COFFEE and not level.campus_pass, "после объяснения можно начать повтор")
 	await towards(570)
 	await towards(496)
 	await settle(68)

@@ -34,8 +34,8 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -174.0
-offset_top = -120.0
+offset_left = -124.0
+offset_top = -126.0
 offset_right = -16.0
 offset_bottom = -16.0
 grow_horizontal = 0
@@ -43,7 +43,7 @@ grow_vertical = 0
 mouse_filter = 2
 
 [node name="ActionB" type="TouchScreenButton" parent="RightCorner"]
-position = Vector2(28, 75)
+position = Vector2(27, 82)
 shape = SubResource("CircleShape2D_action")
 action = "action_b"
 
@@ -51,7 +51,7 @@ action = "action_b"
 script = ExtResource("2_face")
 
 [node name="Jump" type="TouchScreenButton" parent="RightCorner"]
-position = Vector2(78, 65)
+position = Vector2(81, 82)
 shape = SubResource("CircleShape2D_jump")
 action = "jump"
 
@@ -59,7 +59,7 @@ action = "jump"
 script = ExtResource("2_face")
 
 [node name="ActionA" type="TouchScreenButton" parent="RightCorner"]
-position = Vector2(130, 65)
+position = Vector2(74, 28)
 shape = SubResource("CircleShape2D_action")
 action = "action_a"
 

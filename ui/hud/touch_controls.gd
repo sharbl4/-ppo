@@ -84,6 +84,18 @@ func bind_story_actions(buttons: HFlowContainer, primary: GameButton, secondary:
 	for button: Control in buttons.get_children():
 		if button is GameButton and (button == _primary or button in _secondary):
 			button.mouse_filter = Control.MOUSE_FILTER_STOP
+			button.size_preset = GameButton.Size.ACTION_HINT
+			button.add_theme_constant_override(&"h_separation", 5)
+			for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]:
+				var face := button.get_theme_stylebox(state).duplicate() as StyleBoxFlat
+				if face == null:
+					continue
+				face.content_margin_left = 8.0
+				face.content_margin_right = 8.0
+				face.content_margin_top = 4.0
+				face.content_margin_bottom = 4.0
+				face.border_width_bottom = mini(face.border_width_bottom, 4)
+				button.add_theme_stylebox_override(state, face)
 			button.icon_name = &"action-a" if button == _primary else &"action-b"
 			# Цвет значка берём из SVG, без тонировки темы кнопок.
 			for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
@@ -126,11 +138,12 @@ func _fit_story_actions() -> void:
 			left += left_pad + gap
 			right += right_pad + gap
 		else:
-			bottom = insets.w + MARGIN + maxf(stick_span, UiTokens.TOUCH_ACTIONS_SIZE.y * _touch_scale) + gap
+			bottom = insets.w + MARGIN + maxf(HEIGHT * _touch_scale if stick.visible else 0.0,
+				UiTokens.TOUCH_ACTIONS_SIZE.y * _touch_scale if actions.visible else 0.0) + gap
 	_story_actions.offset_left = left
 	_story_actions.offset_right = -right
 	_story_actions.offset_bottom = -bottom
-	_story_actions.offset_top = -bottom - maxf(44.0, _story_actions.get_combined_minimum_size().y)
+	_story_actions.offset_top = -bottom - maxf(30.0, _story_actions.get_combined_minimum_size().y)
 
 
 func _place(corner: Control, corner_size: Vector2, on_left: bool, insets: Vector4) -> void:

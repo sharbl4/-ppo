@@ -73,7 +73,13 @@ const ENEMIES: Array = [
 	[Vector2(362,286), Vector2(1284,286)],
 	[Vector2(1552,286)],
 ]
+const BACKDROP_TOP: int = -25
+const BACKDROP_BOTTOM: int = 375
+const BACKDROP_PATH: String = "res://assets/sprites/performance/passage-%d.png"
+
 var route: int = 0
+var baking: bool = false
+var backdrop_texture: Texture2D
 var hero: Player
 var collected: Dictionary = {}
 var checkpoint_active: bool = false
@@ -83,6 +89,8 @@ var _smoke_phase: float = 0.0
 
 
 func _ready() -> void:
+	if baking:
+		return
 	name = "PlatformCourse"
 	z_index = -1
 	var left: float = 0.0
@@ -133,8 +141,8 @@ func _ready() -> void:
 		_smoke_layer = Node2D.new()
 		_smoke_layer.draw.connect(_draw_chimneys)
 		add_child(_smoke_layer)
-	Settings.graphics_changed.connect(_apply_smoke_settings)
-	_apply_smoke_settings()
+	Settings.graphics_changed.connect(_apply_graphics)
+	_apply_graphics()
 	queue_redraw()
 
 
@@ -190,6 +198,13 @@ func _physics_process(_delta: float) -> void:
 
 
 func _draw() -> void:
+	if backdrop_texture == null:
+		_draw_static()
+	if not baking:
+		_draw_checkpoint()
+
+
+func _draw_static() -> void:
 	_draw_surroundings()
 	for gap: Vector2 in GAPS[route]:
 		var span: float = gap.y - gap.x
@@ -216,15 +231,17 @@ func _draw() -> void:
 		_draw_surface(entry[0], entry[1])
 	# Указатель стоит только у выхода и называет реальное место следующей сцены.
 	_sign(EXIT - 16, EXIT_LABELS[route], ART.BLUE)
-	var flag: Color = ART.GOLD if checkpoint_active else ART.ICE
-	draw_line(Vector2(CHECKPOINTS[route], FLOOR), Vector2(CHECKPOINTS[route], FLOOR - 58), ART.INK, 3)
-	draw_colored_polygon(PackedVector2Array([Vector2(CHECKPOINTS[route],FLOOR - 58),
-		Vector2(CHECKPOINTS[route] + 28,FLOOR - 49), Vector2(CHECKPOINTS[route],FLOOR - 39)]), flag)
 	for index: int in 2:
 		if route >= 2:
 			var at: Vector2 = ENEMIES[route][-1]
 			_bollard(at.x + (-60 if index == 0 else 68), FLOOR)
 
+
+func _draw_checkpoint() -> void:
+	var flag: Color = ART.GOLD if checkpoint_active else ART.ICE
+	draw_line(Vector2(CHECKPOINTS[route], FLOOR), Vector2(CHECKPOINTS[route], FLOOR - 58), ART.INK, 3)
+	draw_colored_polygon(PackedVector2Array([Vector2(CHECKPOINTS[route],FLOOR - 58),
+		Vector2(CHECKPOINTS[route] + 28,FLOOR - 49), Vector2(CHECKPOINTS[route],FLOOR - 39)]), flag)
 
 func _draw_surface(surface: Rect2, kind: Prop) -> void:
 	var x: float = surface.position.x
@@ -391,6 +408,16 @@ func _draw_canopy(surface: Rect2) -> void:
 		draw_line(Vector2(x+rib,y+3), Vector2(x+rib-3,y+10), ART.GLASS, 2)
 	draw_rect(Rect2(x,y,w,3), ART.SNOW)
 
+
+
+func _apply_graphics() -> void:
+	backdrop_texture = null
+	if not Settings.background_animations and Settings.decorative_effects == 0:
+		var path: String = BACKDROP_PATH % route
+		if ResourceLoader.exists(path, "Texture2D"):
+			backdrop_texture = load(path)
+	queue_redraw()
+	_apply_smoke_settings()
 
 
 func _apply_smoke_settings() -> void:

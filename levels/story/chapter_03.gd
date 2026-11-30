@@ -9,6 +9,13 @@ const ROUTE = preload("res://levels/story/neftyaniki_route.gd")
 const TALK = preload("res://levels/story/chapter_dialogue.gd")
 const CAST = preload("res://levels/story/campus_cast.gd")
 const AUDIO = preload("res://levels/story/chapter_audio.gd")
+const EXAM_CUES: Dictionary[StringName, AudioStreamWAV] = {
+	&"chalk": preload("res://assets/sounds/sfx/performance/chalk.wav"),
+	&"tangent": preload("res://assets/sounds/sfx/performance/tangent.wav"),
+	&"left": preload("res://assets/sounds/sfx/performance/left.wav"),
+	&"right": preload("res://assets/sounds/sfx/performance/right.wav"),
+	&"tin": preload("res://assets/sounds/sfx/performance/tin.wav"),
+}
 const THEME: Theme = preload("res://ui/theme/game_theme.tres")
 const FONT: Font = preload("res://assets/fonts/RussoOne-Regular.ttf")
 
@@ -157,6 +164,9 @@ func _audio_player(volume: float) -> AudioStreamPlayer:
 
 
 func _clip(kind: StringName) -> AudioStreamWAV:
+	var prepared := EXAM_CUES.get(kind) as AudioStreamWAV
+	if prepared != null:
+		return prepared
 	if not _sounds.has(kind):
 		_sounds[kind] = AUDIO.clip(kind)
 	return _sounds[kind]
