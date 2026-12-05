@@ -1381,11 +1381,11 @@ func _campus_court_motion() -> void:
 	if phase <= chapter.double.Phase.COFFEE:
 		_slush(chapter.double.COFFEE.x, chapter.double.COFFEE.y, Color("8ba4ba"))
 		if phase == chapter.double.Phase.COFFEE:
-			_mark(571)
+			_mark(chapter.double.COFFEE_MARK)
 	if phase == chapter.double.Phase.ICE:
 		if chapter.double.ice_released:
 			_slush(chapter.double.FALLEN_ICE.x, chapter.double.FALLEN_ICE.y, Color("94bccd"))
-			_mark(714)
+			_mark(chapter.double.ICE_MARK)
 		else:
 			var ice: Vector2 = chapter.double.ICE_TARGET
 			box(ice.x - 29, ice.y - 8, 67, 5, SNOW)
@@ -1401,7 +1401,7 @@ func _campus_court_motion() -> void:
 		else:
 			box(board.x - 3, F - 3, board.y - board.x + 3, 5, WOOD)
 			box(board.x, F - 3, board.y - board.x - 6, 1, GOLD)
-			_mark(823)
+			_mark(chapter.double.BOARD_MARK)
 	var shadow: Vector2 = chapter.double.position
 	var waiting: bool = phase == chapter.double.Phase.WAIT
 	var statue: bool = phase == chapter.double.Phase.WON

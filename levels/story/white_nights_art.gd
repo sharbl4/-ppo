@@ -36,6 +36,14 @@ func _is_live_overlay() -> bool:
 	return actors or street_decor
 
 
+func _draw_native_scenery() -> bool:
+	return AuroraPerformance.world_profile == "native"
+
+
+func _prepared_background() -> Texture2D:
+	return null if _draw_native_scenery() else super()
+
+
 func _draw() -> void:
 	if bake_underpass_crowd:
 		_underpass_people()
@@ -81,7 +89,7 @@ func _draw() -> void:
 
 
 func _uses_static_background(stage: int) -> bool:
-	return stage in [chapter.Place.EAST, chapter.Place.WEST, chapter.Place.CROSSING,
+	return not _draw_native_scenery() and stage in [chapter.Place.EAST, chapter.Place.WEST, chapter.Place.CROSSING,
 		chapter.Place.ASCENT, chapter.Place.GATE, chapter.Place.THEATRE, chapter.Place.TARA]
 
 
@@ -102,7 +110,7 @@ func _evening(width: int) -> void:
 func _winter_paving(width: int, edge: int = 261) -> void:
 	band(edge, 296, CLEAR_PAVING)
 	band(296, 307, SNOW_SHADE)
-	band(307, 365, Color("7886a1"))
+	floor_band(307, 365, Color("7886a1"))
 	for y: int in [edge + 3, edge + 11, edge + 20, 289, 299, 314, 337, 355]:
 		band(y, y + 1, Color("68768b"))
 		for x: int in range(-240, width + 240, 18 + (y - edge) / 4):
@@ -240,7 +248,7 @@ func _underpass(width: int) -> void:
 	band(104, 119, Color("364253"))
 	band(165, 170, Color("adb9be"))
 	band(277, 296, Color("545c68"))
-	band(296, 375, Color("6b6e76"))
+	floor_band(296, 375, Color("6b6e76"))
 	for y: int in range(130, 285, 21):
 		band(y, y + 1, Color("59697a"))
 		for x: int in range(-90, width + 120, 28):
@@ -583,10 +591,11 @@ func _moving_layer() -> void:
 			_ride_view("ДО ПРИВОКЗАЛЬНОЙ ПЛОЩАДИ" if chapter.ride_to_station else "С ПРОСПЕКТА МИРА В ЦЕНТР")
 			return
 		chapter.Place.CROSSING:
-			if _underpass_crowd == null and not Settings.background_animations \
+			var baked_crowd := not _draw_native_scenery() and not Settings.background_animations
+			if _underpass_crowd == null and baked_crowd \
 					and ResourceLoader.exists(UNDERPASS_CROWD_PATH, "Texture2D"):
 				_underpass_crowd = load(UNDERPASS_CROWD_PATH)
-			if _underpass_crowd != null and not Settings.background_animations:
+			if _underpass_crowd != null and baked_crowd:
 				draw_texture(_underpass_crowd, Vector2(UNDERPASS_CROWD_BOUNDS.position))
 			else:
 				_underpass_people()
@@ -882,6 +891,8 @@ func _ticket_detail() -> void:
 
 
 func _ride_texture(layer: String) -> Texture2D:
+	if _draw_native_scenery():
+		return null
 	if layer not in _ride_textures:
 		var path := "res://assets/sprites/performance/ride-%s.png" % layer
 		_ride_textures[layer] = load(path) as Texture2D if ResourceLoader.exists(path, "Texture2D") else null

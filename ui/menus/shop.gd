@@ -15,11 +15,14 @@ var _buy_dialog: Dialog
 var _cards: Dictionary[String, Card] = {}
 
 @onready var header: ScreenHeader = %Header
-@onready var wallet: WalletChip = %Wallet
+var wallet: WalletChip
 @onready var _pages: Control = %Pages
 @onready var _effects: Control = %Effects
 @onready var _margin: MarginContainer = $Margin
 @onready var _layout: VBoxContainer = $Margin/Layout
+@onready var _body: Control = $Margin/Layout/Body
+@onready var _catalog: VBoxContainer = $Margin/Layout/Body/Catalog
+@onready var _section_title: Label = $Margin/Layout/Body/Catalog/SectionTitle
 
 
 func _ready() -> void:
@@ -27,11 +30,18 @@ func _ready() -> void:
 	for side: StringName in [&"margin_left", &"margin_top", &"margin_right", &"margin_bottom"]:
 		_margin.add_theme_constant_override(side, UiTokens.SPACE_4)
 	_layout.add_theme_constant_override(&"separation", UiTokens.SPACE_2)
+	_catalog.add_theme_constant_override(&"separation", UiTokens.SPACE_2)
 	header.back_pressed.connect(go_back)
+	wallet = WalletChip.new()
+	wallet.name = "Wallet"
+	header.slot.add_child(wallet)
+	wallet.owner = self
+	wallet.unique_name_in_owner = true
 	_pages.add_child(_make_skin_page())
 	refresh()
 	# Для клавиатуры и пульта — фокус на первой доступной кнопке
-	_focus_first()
+	if not OS.has_feature("mobile"):
+		_focus_first()
 
 
 func _process(_delta: float) -> void:
@@ -93,6 +103,8 @@ func _make_skin_page() -> EdgeFade:
 		cards.add_child(card)
 		_cards[item["id"]] = card
 	resized.connect(_fit_cards.bind(scroll, cards))
+	_body.resized.connect(_fit_catalog_height.bind(scroll, cards))
+	cards.minimum_size_changed.connect(_fit_catalog_height.bind(scroll, cards))
 	_fit_cards.call_deferred(scroll, cards)
 	return page
 
@@ -107,6 +119,16 @@ func _fit_cards(scroll: ScrollContainer, cards: HFlowContainer) -> void:
 	cards.custom_minimum_size.x = row_width
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if portrait \
 			else ScrollContainer.SCROLL_MODE_AUTO
+	_fit_catalog_height(scroll, cards)
+
+
+func _fit_catalog_height(scroll: ScrollContainer, cards: HFlowContainer) -> void:
+	var available: float = _body.size.y - _section_title.get_combined_minimum_size().y \
+			- _catalog.get_theme_constant(&"separation")
+	var height: float = maxf(UiTokens.SHOP_CARD_HEIGHT, cards.get_combined_minimum_size().y)
+	if scroll.horizontal_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED:
+		height += scroll.get_h_scroll_bar().get_combined_minimum_size().y
+	_pages.custom_minimum_size.y = clampf(height, 0.0, maxf(available, 0.0))
 
 
 func _update_fade(page: EdgeFade, bar: HScrollBar) -> void:
@@ -124,22 +146,28 @@ func _make_card(item: Dictionary) -> Card:
 	card.add_child(lines)
 
 	# Превью — не в контейнере: его масштаб и сдвиг (дыхание, прыжок) никто не сбрасывает
+	var display_size := Vector2.ONE * UiTokens.SHOP_PREVIEW
+	var region: Rect2 = item["region"]
+	if region.size.x > region.size.y:
+		display_size = region.size
 	var stand: Control = Control.new()
-	stand.custom_minimum_size = Vector2.ONE * UiTokens.SHOP_PREVIEW
+	stand.custom_minimum_size = display_size
 	stand.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	lines.add_child(stand)
 	var preview: TextureRect = TextureRect.new()
 	preview.name = "Preview"
 	preview.texture = ShopCatalog.preview_texture(item)
-	preview.size = Vector2.ONE * UiTokens.SHOP_PREVIEW
+	preview.size = display_size
 	# Дышит и приземляется от ног
-	preview.pivot_offset = Vector2(UiTokens.SHOP_PREVIEW / 2.0, UiTokens.SHOP_PREVIEW)
+	preview.pivot_offset = Vector2(display_size.x / 2.0, display_size.y)
 	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	stand.add_child(preview)
 
-	lines.add_child(_label(item["name"], &"LabelHeading"))
+	var title := _label(item["name"], &"LabelHeading")
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lines.add_child(title)
 	lines.add_child(_price_line(item))
 	var hint: Label = _label("", &"LabelSmall")
 	hint.name = "Hint"
@@ -243,6 +271,8 @@ func _on_item_pressed(id: String) -> void:
 
 
 func _ask_buy(id: String) -> void:
+	if is_instance_valid(_buy_dialog) or not Progress.can_buy(id):
+		return
 	var item: Dictionary = ShopCatalog.find(id)
 	_buy_dialog = confirm("Купить «%s»?" % item["name"],
 			"Спишется %d жетонов, останется %d." % [item["price"], Progress.wallet_tokens - item["price"]],
@@ -250,7 +280,11 @@ func _ask_buy(id: String) -> void:
 
 
 func _on_buy_confirmed(id: String) -> void:
+	if not Progress.can_buy(id):
+		refresh()
+		return
 	if not Progress.buy(id):
+		Toast.show_message(self, "Не удалось сохранить покупку")
 		return
 	Sfx.play(UiTokens.SOUND_PURCHASE)
 	refresh()
@@ -260,7 +294,11 @@ func _on_buy_confirmed(id: String) -> void:
 
 
 func _equip(id: String) -> void:
-	Progress.equip_skin(id)
+	if Progress.equipped_skin == id:
+		return
+	if not Progress.equip_skin(id):
+		Toast.show_message(self, "Не удалось сохранить выбор скина")
+		return
 	refresh()
 	_focus_item(id)
 	_jump(preview_of(id))

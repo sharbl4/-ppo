@@ -41,7 +41,7 @@ func _draw() -> void:
 	if actors:
 		_live()
 		return
-	if chapter.place == chapter.Place.METRO and route_background != null:
+	if chapter.place == chapter.Place.METRO and route_background != null and not _draw_native_scenery():
 		_draw_background_texture(route_background)
 		return
 	if _draw_prepared_background() or _draw_cached_background(chapter.place):
@@ -64,7 +64,7 @@ func _draw() -> void:
 
 
 func _uses_static_background(stage: int) -> bool:
-	if stage == chapter.Place.METRO and route_background != null:
+	if _draw_native_scenery() or (stage == chapter.Place.METRO and route_background != null):
 		return false
 	return stage in [chapter.Place.STANDS, chapter.Place.ICE, chapter.Place.EXIT,
 		chapter.Place.FLIGHT, chapter.Place.METRO, chapter.Place.PASSAGE]
@@ -600,7 +600,7 @@ func _metro_entry() -> void:
 	line([Vector2(302, 170), Vector2(960, 170)], Color("aab2ba"), 8)
 
 	# Заснеженная площадь
-	box(0, 296, 960, 210, Color("a8b2bf"))
+	floor_band(296, 506, Color("a8b2bf"))
 	for x: int in range(0, 480, 24):
 		line([Vector2(x, 296), Vector2(x - 26, 485)], Color("959fae"), 0.8)
 
@@ -700,7 +700,7 @@ func _passage() -> void:
 			Vector2(x + 60, top + 41)], tint.lightened(0.3))
 		box(x + 4, top + 47, 43 - index % 3 * 5, 2, Color("6d6866"))
 
-	box(0, 296, 960, 64, Color("656365"))
+	floor_band(296, 360, Color("656365"))
 	band(279, 296, Color("7b746d"))
 	for x: int in range(0, 960, 30):
 		line([Vector2(x, 298), Vector2(x - 30, 360)], Color("8a847a"), 1.0)
@@ -728,7 +728,7 @@ func _metro_platform() -> void:
 		_glow_at(x + 48, 112, 28)
 
 	# Пол платформы и тактильная полоса безопасности
-	box(0, 276, 640, 84, Color("6a6a6e"))
+	floor_band(276, 360, Color("6a6a6e"))
 	box(0, 294, 640, 4, GOLD)
 	for x: int in range(0, 640, 28):
 		line([Vector2(x, 299), Vector2(x - 24, 360)], Color("828085"), 1.0)
@@ -815,9 +815,10 @@ func _train_ride() -> void:
 	box(0, 90, 640, 158, Color("25303a"))
 	var spd: float = sin(chapter.ride_progress * PI) * 2.0 + 0.4
 	var travel: float = chapter.clock * 420.0 * spd if Settings.background_animations else 0.0
-	if _train_strip == null and ResourceLoader.exists(TRAIN_STRIP_PATH):
+	var baked_strip := not _draw_native_scenery()
+	if baked_strip and _train_strip == null and ResourceLoader.exists(TRAIN_STRIP_PATH):
 		_train_strip = load(TRAIN_STRIP_PATH) as Texture2D
-	if _train_strip != null:
+	if baked_strip and _train_strip != null:
 		_draw_periodic_strip(_train_strip, Rect2(0, 100, 640, 124), travel + 80.0)
 	else:
 		for i: int in 18:
@@ -828,7 +829,7 @@ func _train_ride() -> void:
 		box(x, 78, 10, 184, Color("8f968e"))
 
 	# Интерьер вагона
-	box(0, 248, 640, 112, Color("4a545a"))
+	floor_band(248, 360, Color("4a545a"))
 	box(0, 76, 640, 8, Color("dedac9"))
 	for x: int in [46, 118, 486, 556]:
 		box(x, 246, 58, 28, Color("4f6276"))
@@ -874,7 +875,7 @@ func _street_bus() -> void:
 
 func _bus_cabin() -> void:
 	_paz_shell()
-	_bus_24_windows(0.0)
+	_bus_24_night_windows()
 	sign_text("24 · Омск — Омск", Rect2(204, 117, 232, 17), 11, INK)
 	for x: int in [120, 205, 345, 392]:
 		_paz_seat(x)
@@ -882,17 +883,24 @@ func _bus_cabin() -> void:
 		_paz_rail(x)
 
 
-func _bus_24_windows(offset: float) -> void:
+func _bus_24_night_windows() -> void:
 	for x: int in [57, 227, 397]:
 		box(x, 139, 148, 82, INK)
-		_bus73_window(x + 4, 143, offset + x + 4, 0.65, false)
-		box(x + 58, 141, 3, 77, GLASS)
+		for band_index: int in 8:
+			var tone := Color("11182f").lerp(Color("304157"), band_index / 7.0)
+			box(x + 4, 143 + band_index * 9, 140, 9, tone)
+		for star: int in 12:
+			var sx := x + 8 + posmod(x + star * 47, 132)
+			var sy := 147 + posmod(x + star * 19, 53)
+			var side := 2 if star % 4 == 0 else 1
+			box(sx, sy, side, side, Color("c8d6e7") if side == 2 else Color("8091ab"))
+		if x == 227:
+			draw_circle(Vector2(x + 105, 165), 10, Color("e7e6d3"))
+			draw_circle(Vector2(x + 109, 161), 9, Color("19223a"))
+		box(x + 58, 141, 3, 77, Color("7d8c9c"))
 
 
 func _bus_actions() -> void:
-	if Settings.background_animations:
-		_bus_24_windows(chapter.bus_window_offset)
-		_paz_rail(289)
 	if chapter.fare_paid == 3 and not chapter.reflection_ride:
 		_paz_door(1.0)
 		sign_text("ВОКЗАЛ", Rect2(569, 219, 53, 18), 8, INK)
@@ -944,7 +952,7 @@ func _gena(feet: Vector2, height: float, tint: Color = Color.WHITE) -> void:
 func _home() -> void:
 	backdrop(Color("d8c8ad"))
 	box(0, 196, 640, 100, Color("8d9b89"))
-	box(0, 296, 640, 64, Color("928171"))
+	floor_band(296, 360, Color("928171"))
 	box(36, 129, 143, 95, Color("a9c8cc"))
 	for x: int in [33, 102, 177]:
 		box(x, 124, 5, 103, Color("656858"))

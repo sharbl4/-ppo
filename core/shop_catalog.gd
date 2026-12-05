@@ -24,6 +24,7 @@ const BONUS_LEVEL: String = "bonus_level"
 const DEFAULT_SKIN: String = "student"
 ## Первый кадр idle — превью скина
 const SKIN_PREVIEW: Rect2 = Rect2(0, 0, 32, 32)
+const COLLAB_PREVIEW: Rect2 = Rect2(0, 0, 113, 68)
 ## Пометка на карточках округов
 const EDITOR_NOTE: String = "Локация редактора уровней"
 ## Одиночный блок земли из атласа тайлов — превью округа и уровня
@@ -34,6 +35,21 @@ const ITEMS: Array[Dictionary] = [
 	{"id": "student", "type": SKIN, "name": "Студент", "price": 0,
 			"preview": "res://assets/sprites/characters/hero/student/idle.png", "region": SKIN_PREVIEW,
 			"unlocks": "res://assets/sprites/characters/hero/student/"},
+	{"id": "jvcr_black", "type": SKIN, "name": "JVCR Black", "price": 15,
+			"preview": "res://assets/sprites/characters/hero/jvcr_black/preview.png", "region": COLLAB_PREVIEW,
+			"unlocks": "res://assets/sprites/characters/hero/jvcr_black/", "directional": true},
+	{"id": "jvcr_ice", "type": SKIN, "name": "JVCR Ice", "price": 25,
+			"preview": "res://assets/sprites/characters/hero/jvcr_ice/preview.png", "region": COLLAB_PREVIEW,
+			"unlocks": "res://assets/sprites/characters/hero/jvcr_ice/", "directional": true},
+	{"id": "jvcr_violet", "type": SKIN, "name": "JVCR Violet", "price": 25,
+			"preview": "res://assets/sprites/characters/hero/jvcr_violet/preview.png", "region": COLLAB_PREVIEW,
+			"unlocks": "res://assets/sprites/characters/hero/jvcr_violet/", "directional": true},
+	{"id": "ppo_jvcr_black", "type": SKIN, "name": "#ППОxJVCR Black", "price": 40,
+			"preview": "res://assets/sprites/characters/hero/ppo_jvcr_black/preview.png", "region": COLLAB_PREVIEW,
+			"unlocks": "res://assets/sprites/characters/hero/ppo_jvcr_black/", "directional": true},
+	{"id": "ppo_jvcr_garage", "type": SKIN, "name": "#ППОxJVCR Garage", "price": 60,
+			"preview": "res://assets/sprites/characters/hero/ppo_jvcr_garage/preview.png", "region": COLLAB_PREVIEW,
+			"unlocks": "res://assets/sprites/characters/hero/ppo_jvcr_garage/", "directional": true},
 	{"id": "snegir", "type": SKIN, "name": "Снегирь", "price": 15,
 			"preview": "res://assets/sprites/characters/hero/snegir/idle.png", "region": SKIN_PREVIEW,
 			"unlocks": "res://assets/sprites/characters/hero/snegir/"},

@@ -8,6 +8,9 @@ const ICE_TARGET: Vector2 = Vector2(722, 244)
 const COFFEE: Vector2 = Vector2(598, 635)
 const FALLEN_ICE: Vector2 = Vector2(745, 778)
 const BOARD: Vector2 = Vector2(841, 895)
+const COFFEE_MARK := 571.0
+const ICE_MARK := 714.0
+const BOARD_MARK := 823.0
 const DELAY: float = 1.0
 const SHADOW_OFFSET: float = 46.0
 
@@ -119,9 +122,9 @@ func hero_missed() -> bool:
 	if not hero.is_on_floor():
 		return false
 	var x: float = hero.position.x
-	return (phase == Phase.COFFEE and x > COFFEE.x + 6 and x < COFFEE.y) \
-		or (phase == Phase.ICE and ice_released and x >= FALLEN_ICE.x and x <= FALLEN_ICE.y) \
-		or (phase == Phase.BOARD and _hero_on_board())
+	return (phase == Phase.COFFEE and x > COFFEE.x + 6) \
+		or (phase == Phase.ICE and ice_released and x >= FALLEN_ICE.x) \
+		or (phase == Phase.BOARD and x >= BOARD.x)
 
 
 func _advance(next: Phase) -> void:

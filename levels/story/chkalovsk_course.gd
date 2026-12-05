@@ -15,7 +15,7 @@ const FLOOR: float = 296.0
 const ENTRY: float = 72.0
 const EXIT: float = 1656.0
 const STEAM = preload("res://levels/story/neftyaniki_street_trap.gd")
-const AUDIO = preload("res://levels/story/chapter_audio.gd")
+const CUES = preload("res://levels/story/story_cues.gd")
 const EXIT_LABELS: Array[String] = ["КОСМИЧЕСКИЙ →", "ГАРАЖИ →", "ЧАСТНЫЙ СЕКТОР →", "ДВОР Б. ВАЛИ →", "КОСМОС · 73 →"]
 const CHECKPOINTS: Array[float] = [864.0, 880.0, 1080.0, 928.0, 912.0]
 const SCENERY_SPACING: float = 320.0
@@ -133,7 +133,7 @@ func _ready() -> void:
 		vent.name = "SteamVent"
 		vent.hero = hero
 		vent.kind = STEAM.Kind.STEAM
-		vent.warning_sound = AUDIO.clip(&"doors")
+		vent.warning_sound = CUES.chapter(&"doors")
 		vent.position = Vector2(882, FLOOR)
 		add_child(vent)
 		vent.z_as_relative = false

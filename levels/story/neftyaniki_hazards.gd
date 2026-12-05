@@ -7,7 +7,7 @@ const SCOOTER: PackedScene = preload("res://characters/enemies/scooter/scooter.t
 const WINGS: PackedScene = preload("res://objects/pickups/omsk_bird.tscn")
 const FLOCK = preload("res://levels/story/neftyaniki_crow.gd")
 const STREET_TRAP = preload("res://levels/story/neftyaniki_street_trap.gd")
-const AUDIO = preload("res://levels/story/chapter_audio.gd")
+const CUES = preload("res://levels/story/story_cues.gd")
 const Y: float = 296.0
 const BRIDGE: Vector2 = Vector2(414, 865)
 const DOCKS: Vector2 = Vector2(420, 877)
@@ -39,7 +39,6 @@ var shuttle: AnimatableBody2D
 var ice_phase: float
 var _ice_zone: Area2D
 var _ice_hit: bool
-var _warning_clips: Dictionary[StringName, AudioStream] = {}
 
 
 func configure(place: StringName) -> Array[Vector2]:
@@ -101,12 +100,10 @@ func configure(place: StringName) -> Array[Vector2]:
 
 func _street_trap(kind: STREET_TRAP.Kind, x: float) -> void:
 	var cue: StringName = TRAP_WARNING[kind]
-	if not _warning_clips.has(cue):
-		_warning_clips[cue] = AUDIO.clip(cue)
 	var trap: STREET_TRAP = STREET_TRAP.new()
 	trap.hero = hero
 	trap.kind = kind
-	trap.warning_sound = _warning_clips[cue]
+	trap.warning_sound = CUES.chapter(cue)
 	trap.position = Vector2(x, Y)
 	add_child(trap)
 

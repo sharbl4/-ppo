@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3 uid="uid://tf71po8a30yg"]
+[gd_scene load_steps=11 format=3 uid="uid://tf71po8a30yg"]
 
 [ext_resource type="Script" uid="uid://b4it51ttuic0i" path="res://ui/menus/main_menu.gd" id="1_menu"]
 [ext_resource type="Theme" path="res://ui/theme/game_theme.tres" id="2_theme"]
@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://ui/components/wallet_chip.gd" id="6_wallet"]
 [ext_resource type="Script" path="res://ui/components/safe_area_margin.gd" id="safe_area_margin"]
 [ext_resource type="Texture2D" path="res://assets/ui/branding/omsk-logo.svg" id="8_logo"]
+[ext_resource type="Script" path="res://ui/components/game_button.gd" id="9_nav"]
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -126,111 +127,46 @@ grow_vertical = 2
 mouse_filter = 2
 alignment = 1
 
-[node name="Shop" type="VBoxContainer" parent="Margin/Layout/RoundSlot/RoundFit/RoundRow"]
-layout_mode = 2
-
-[node name="ShopButton" type="Button" parent="Margin/Layout/RoundSlot/RoundFit/RoundRow/Shop"]
+[node name="ShopButton" type="Button" parent="Margin/Layout/RoundSlot/RoundFit/RoundRow"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 4
-script = ExtResource("4_round")
-diameter = 0
+text = "Магазин"
+script = ExtResource("9_nav")
 variant = 1
 icon_name = &"shopping-bag"
 
-[node name="Caption" type="Label" parent="Margin/Layout/RoundSlot/RoundFit/RoundRow/Shop"]
-layout_mode = 2
-theme_type_variation = &"LabelBold"
-custom_minimum_size = Vector2(100, 38)
-autowrap_mode = 3
-mouse_filter = 2
-text = "Магазин"
-horizontal_alignment = 1
-
-[node name="MyLevels" type="VBoxContainer" parent="Margin/Layout/RoundSlot/RoundFit/RoundRow"]
-layout_mode = 2
-
-[node name="MyLevelsButton" type="Button" parent="Margin/Layout/RoundSlot/RoundFit/RoundRow/MyLevels"]
+[node name="MyLevelsButton" type="Button" parent="Margin/Layout/RoundSlot/RoundFit/RoundRow"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 4
-script = ExtResource("4_round")
-diameter = 0
+text = "Мои уровни"
+script = ExtResource("9_nav")
 variant = 1
 icon_name = &"pencil-ruler"
 
-[node name="Caption" type="Label" parent="Margin/Layout/RoundSlot/RoundFit/RoundRow/MyLevels"]
-layout_mode = 2
-theme_type_variation = &"LabelBold"
-custom_minimum_size = Vector2(100, 38)
-autowrap_mode = 3
-mouse_filter = 2
-text = "Мои уровни"
-horizontal_alignment = 1
-
-[node name="Settings" type="VBoxContainer" parent="Margin/Layout/RoundSlot/RoundFit/RoundRow"]
-layout_mode = 2
-
-[node name="SettingsButton" type="Button" parent="Margin/Layout/RoundSlot/RoundFit/RoundRow/Settings"]
+[node name="SettingsButton" type="Button" parent="Margin/Layout/RoundSlot/RoundFit/RoundRow"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 4
-script = ExtResource("4_round")
-diameter = 0
+text = "Настройки"
+script = ExtResource("9_nav")
 variant = 1
 icon_name = &"settings"
 
-[node name="Caption" type="Label" parent="Margin/Layout/RoundSlot/RoundFit/RoundRow/Settings"]
-layout_mode = 2
-theme_type_variation = &"LabelBold"
-custom_minimum_size = Vector2(100, 38)
-autowrap_mode = 3
-mouse_filter = 2
-text = "Настройки"
-horizontal_alignment = 1
-
-[node name="Credits" type="VBoxContainer" parent="Margin/Layout/RoundSlot/RoundFit/RoundRow"]
-layout_mode = 2
-
-[node name="CreditsButton" type="Button" parent="Margin/Layout/RoundSlot/RoundFit/RoundRow/Credits"]
+[node name="CreditsButton" type="Button" parent="Margin/Layout/RoundSlot/RoundFit/RoundRow"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 4
-script = ExtResource("4_round")
-diameter = 0
+text = "Авторы"
+script = ExtResource("9_nav")
 variant = 1
 icon_name = &"users"
 
-[node name="Caption" type="Label" parent="Margin/Layout/RoundSlot/RoundFit/RoundRow/Credits"]
-layout_mode = 2
-theme_type_variation = &"LabelBold"
-custom_minimum_size = Vector2(100, 38)
-autowrap_mode = 3
-mouse_filter = 2
-text = "Авторы"
-horizontal_alignment = 1
-
-[node name="Copyright" type="VBoxContainer" parent="Margin/Layout/RoundSlot/RoundFit/RoundRow"]
-layout_mode = 2
-
-[node name="CopyrightButton" type="Button" parent="Margin/Layout/RoundSlot/RoundFit/RoundRow/Copyright"]
+[node name="CopyrightButton" type="Button" parent="Margin/Layout/RoundSlot/RoundFit/RoundRow"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 4
-tooltip_text = "Авторское право"
-script = ExtResource("4_round")
-diameter = 0
+text = "О правах"
+tooltip_text = "Авторские права"
+script = ExtResource("9_nav")
 variant = 1
 icon_name = &"info"
-
-[node name="Caption" type="Label" parent="Margin/Layout/RoundSlot/RoundFit/RoundRow/Copyright"]
-layout_mode = 2
-theme_type_variation = &"LabelBold"
-custom_minimum_size = Vector2(100, 38)
-autowrap_mode = 3
-mouse_filter = 2
-text = "Авторское право"
-horizontal_alignment = 1
 
 [node name="PortraitBottomGap" type="Control" parent="Margin/Layout"]
 visible = false

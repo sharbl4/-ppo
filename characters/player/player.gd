@@ -140,7 +140,11 @@ var _turn_dust_timer: float = 0.0
 func _ready() -> void:
 	HitStop.reset()
 	start_position = global_position
-	pose.use_sheets(ShopCatalog.skin_dir(Progress.equipped_skin))
+	if OS.has_feature("mobile"):
+		pose.base_scale = 1.2
+		pose.scale = Vector2.ONE * pose.base_scale
+	var skin := ShopCatalog.find(Progress.equipped_skin)
+	pose.use_sheets(ShopCatalog.skin_dir(Progress.equipped_skin), skin.get("directional", false))
 	_standing_shape = _collision.shape
 	_standing_center = _collision.position
 	_crouching_shape = _standing_shape.duplicate()

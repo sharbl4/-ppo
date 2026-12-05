@@ -340,18 +340,12 @@ func jump_obstacle() -> void:
 	Input.action_release(&"jump")
 
 
-func phone_route() -> void:
+func check_route_button_removed() -> void:
 	await settle(3)
-	check(level._alt.visible, "телефонный маршрут доступен на улице")
-	level._alt.pressed.emit()
+	check(not level._alt.visible and level._alternative().is_empty(), "на улице нет кнопки «Маршрут»")
+	level.alternate()
 	await settle(3)
-	check(level._phone != null and level._phone.leg_title == "Площадь Лицкевича"
-		and level._phone.step == 1 and not level.player.is_physics_processing(), "телефон показывает первый участок маршрута")
-	await shot("03_phone")
-	if level._phone != null:
-		level._phone.closed.emit()
-	await settle(3)
-	check(level.player.is_physics_processing(), "закрытие телефона возвращает управление")
+	check(level.player.is_physics_processing(), "прежнее действие маршрута не забирает управление")
 
 
 func wait_for_flock() -> void:
@@ -631,7 +625,7 @@ func play(wallet: int, fare: bool, bus_only: bool) -> void:
 	if failures != failures_before:
 		return
 	await towards(420)
-	await phone_route()
+	await check_route_button_removed()
 	if fare:
 		await shot("03_lickevicha")
 	await towards(940)
@@ -743,15 +737,7 @@ func play(wallet: int, fare: bool, bus_only: bool) -> void:
 		"пересечение проезда у Терминала оставляет Гену на тротуаре Мира")
 	if fare: await shot("14b_mira_driveway")
 	if fare:
-		level.alternate()
-		await settle(3)
-		check(level._phone != null and not level._phone.next_legs.is_empty()
-			and level._phone.next_legs[0] == level.TITLES[level.Place.CAMPUS],
-			"телефон ведёт от Терминала сразу к главному корпусу")
-		if level._phone != null:
-			await shot("14c_mira_phone")
-			level._phone.closed.emit()
-			await settle(3)
+		await check_route_button_removed()
 	if not await walk_end(level.Place.CAMPUS):
 		return
 	await towards(198)
@@ -797,6 +783,10 @@ func play(wallet: int, fare: bool, bus_only: bool) -> void:
 	await settle(65)
 	check(level.double.demo_ready, "Двойник повторяет шаг и прыжок")
 	await press("Начать испытание")
+	check(not level._alt.is_visible_in_tree() and level._alternative().is_empty(),
+			"«Маршрут» скрыт во время испытания")
+	level.alternate()
+	check(level.player.is_physics_processing(), "прежнее действие не останавливает игрока во время испытания")
 	if fare:
 		await towards(618, false, false)
 		check(level.double.phase == level.double.Phase.WAIT and level.snow == 3, "провал ловушки возвращает на старт")
@@ -805,6 +795,7 @@ func play(wallet: int, fare: bool, bus_only: bool) -> void:
 		await talk()
 		check(level._dialogue == null and not level._busy and "Повторить попытку" in level.goal,
 			"после объяснения возвращаются управление и цель")
+		check(not level._alt.is_visible_in_tree(), "после провала кнопка «Маршрут» не появляется")
 		await restart_current_chapter()
 		check(level.place == level.Place.COURT and level._dialogue != null and not level._dialogue._skip.visible,
 			"после перезапуска двора объяснение также идёт без кнопки пропуска")
@@ -825,6 +816,7 @@ func play(wallet: int, fare: bool, bus_only: bool) -> void:
 	await settle(92)
 	check(level.double.phase == level.double.Phase.WON and level.double.position.x >= level.double.BOARD.x
 		and not level.campus_pass, "Двойник остался у доски, пропуск лежит рядом")
+	check(not level._alt.is_visible_in_tree(), "после победы кнопка «Маршрут» не появляется")
 	if fare:
 		await towards(level.COURT_DOOR)
 		await press("Проверить дверь")

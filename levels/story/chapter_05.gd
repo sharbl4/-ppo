@@ -1,13 +1,12 @@
 extends "res://levels/template/level.gd"
 
+const JVCR := preload("res://levels/story/jvcr_decals.gd")
 const ROUTE_BACKGROUND := "res://assets/sprites/performance/chapter_05-07.png"
 const OBSTACLES = preload("res://levels/story/story_obstacles.gd")
 const SIDE_ROUTE = preload("res://levels/story/story_side_route.gd")
 const ART = preload("res://levels/story/demons_art.gd")
 const TALK = preload("res://levels/story/chapter_dialogue.gd")
-const AUDIO = preload("res://levels/story/white_nights_audio.gd")
-const CREAK_SHORT: AudioStreamWAV = preload("res://assets/sounds/sfx/performance/creak-700.wav")
-const CREAK_LONG: AudioStreamWAV = preload("res://assets/sounds/sfx/performance/creak-900.wav")
+const CUES = preload("res://levels/story/story_cues.gd")
 const BALL_CREAK: AudioStreamWAV = preload("res://assets/sounds/sfx/derzhava-creak.wav")
 const BALL_SLAM: AudioStreamWAV = preload("res://assets/sounds/sfx/derzhava-slam.wav")
 const THEME: Theme = preload("res://ui/theme/game_theme.tres")
@@ -256,10 +255,7 @@ func _audio_player(volume: float) -> AudioStreamPlayer:
 
 func _effect(kind: StringName, seconds: float = 0.7) -> void:
 	if not _sound_cache.has(kind):
-		if kind == &"creak":
-			_sound_cache[kind] = CREAK_LONG if is_equal_approx(seconds, 0.9) else CREAK_SHORT
-		else:
-			_sound_cache[kind] = AUDIO.clip(kind, seconds)
+		_sound_cache[kind] = CUES.white_nights(kind, seconds)
 	_effects.stream = _sound_cache[kind]
 	_effects.play()
 
@@ -323,6 +319,7 @@ func _fit_labels() -> void:
 
 
 func _set_place(next: Place, spawn: float, facing: float = 1.0, ambience_position: float = 0.0) -> void:
+	UiRouter._probe_transition("ch5_place_start", scene_file_path)
 	var prepared: Texture2D
 	var route_entry := place == Place.RIDE and next == Place.ARENA
 	if route_entry:
@@ -378,7 +375,7 @@ func _set_place(next: Place, spawn: float, facing: float = 1.0, ambience_positio
 	_update_music()
 	_ambient.stop()
 	if place == Place.ARENA:
-		UiRouter.prepare_stage(self, Levels.CHAPTER_SIX, "PackedScene")
+		get_tree().create_timer(0.25, false).timeout.connect(_prepare_arena_chapter)
 		var chant: AudioStreamWAV = preload("res://assets/sounds/sfx/arena_chant.wav").duplicate()
 		chant.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		chant.loop_end = roundi(chant.get_length() * chant.mix_rate)
@@ -387,24 +384,25 @@ func _set_place(next: Place, spawn: float, facing: float = 1.0, ambience_positio
 		_ambient.play()
 	elif place == Place.RIDE:
 		if not _sound_cache.has(&"ride"):
-			_sound_cache[&"ride"] = AUDIO.clip(&"ride", 5.0, true)
+			_sound_cache[&"ride"] = CUES.white_nights(&"ride", 5.0, true)
 		_ambient.stream = _sound_cache[&"ride"]
 		_ambient.volume_db = -21
 		_ambient.play()
 	elif place == Place.STATION:
 		if not _sound_cache.has(&"station_traffic"):
-			_sound_cache[&"station_traffic"] = AUDIO.clip(&"traffic", 5.0, true)
+			_sound_cache[&"station_traffic"] = CUES.white_nights(&"traffic", 5.0, true)
 		_ambient.stream = _sound_cache[&"station_traffic"]
 		_ambient.volume_db = -21
 		_ambient.play(ambience_position)
 	elif place == Place.BRIDGE or place == Place.RIVER:
 		if not _sound_cache.has(&"bridge_wind"):
-			_sound_cache[&"bridge_wind"] = AUDIO.clip(&"traffic", 4.0, true)
+			_sound_cache[&"bridge_wind"] = CUES.white_nights(&"traffic", 4.0, true)
 		_ambient.stream = _sound_cache[&"bridge_wind"]
 		_ambient.volume_db = -29
 		_ambient.play()
 	if place not in [Place.HALL, Place.PLATFORM]:
 		_voice.stop()
+	JVCR.place_on(_scenery, Levels.CHAPTER_FIVE, StringName(Place.keys()[place]))
 	_scenery.refresh_background()
 	_update_ball_art()
 	_actors.queue_redraw()
@@ -442,6 +440,11 @@ func _update_music() -> void:
 			Sfx.music.zone(self, &"")
 			if place == Place.RIVER:
 				Sfx.music.prepare(&"chase")
+
+
+func _prepare_arena_chapter() -> void:
+	if place in [Place.ARENA, Place.FOYER]:
+		UiRouter.prepare_stage(self, Levels.CHAPTER_SIX, "PackedScene")
 
 
 func _marat_speaker_position() -> Vector2:
