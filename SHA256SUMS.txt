@@ -1,0 +1,5 @@
+39234e9fa5b45b6b92e513dca4937c13eb4c06947d572321b7fa1d15f8011cfc  ru.shertwg.escapefromomsk-1.1.0-1.aarch64.rpm
+340c0025fea721c31cc8da17ce76efcd1cbd6d5061766ae79cb7b47033b52a58  ru.shertwg.escapefromomsk-1.1.0-1.armv7hl.rpm
+299f123de42a5f85115f82e636a4aa9d1601bd7ea7c0f364fc3d963014bffbd5  ru.shertwg.escapefromomsk-1.1.0-1.x86_64.rpm
+78c6f3fe177bad8cf373e8be53571cdd7a1684aa301e1bb3fddefe908b5449bb  try_to_leave_omsk-1.1.0-16k.apk
+45d4a0d7279b65386c8057d85f96de3da82700d0cbcfda3ec30c7b3a8e908ce1  try_to_leave_omsk-1.1.0.apk
