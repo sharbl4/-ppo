@@ -1,5 +1,6 @@
 extends "res://levels/template/level.gd"
 
+const JVCR := preload("res://levels/story/jvcr_decals.gd")
 const OBSTACLES = preload("res://levels/story/story_obstacles.gd")
 const ART = preload("res://levels/story/campus_interior.gd")
 const SIDE_ROUTE = preload("res://levels/story/story_side_route.gd")
@@ -8,14 +9,7 @@ const PUZZLE = preload("res://levels/story/campus_editor_puzzle.gd")
 const ROUTE = preload("res://levels/story/neftyaniki_route.gd")
 const TALK = preload("res://levels/story/chapter_dialogue.gd")
 const CAST = preload("res://levels/story/campus_cast.gd")
-const AUDIO = preload("res://levels/story/chapter_audio.gd")
-const EXAM_CUES: Dictionary[StringName, AudioStreamWAV] = {
-	&"chalk": preload("res://assets/sounds/sfx/performance/chalk.wav"),
-	&"tangent": preload("res://assets/sounds/sfx/performance/tangent.wav"),
-	&"left": preload("res://assets/sounds/sfx/performance/left.wav"),
-	&"right": preload("res://assets/sounds/sfx/performance/right.wav"),
-	&"tin": preload("res://assets/sounds/sfx/performance/tin.wav"),
-}
+const CUES = preload("res://levels/story/story_cues.gd")
 const THEME: Theme = preload("res://ui/theme/game_theme.tres")
 const FONT: Font = preload("res://assets/fonts/RussoOne-Regular.ttf")
 
@@ -86,11 +80,9 @@ var _title: Label
 var _goal_line: Label
 var _buttons: HFlowContainer
 var _act: GameButton
-var _phone: Sheet
 var _dialogue: TALK
 var _voice: AudioStreamPlayer
 var _ambient: AudioStreamPlayer
-var _sounds: Dictionary = {}
 
 
 var _hud_state: Array = []
@@ -163,17 +155,8 @@ func _audio_player(volume: float) -> AudioStreamPlayer:
 	return node
 
 
-func _clip(kind: StringName) -> AudioStreamWAV:
-	var prepared := EXAM_CUES.get(kind) as AudioStreamWAV
-	if prepared != null:
-		return prepared
-	if not _sounds.has(kind):
-		_sounds[kind] = AUDIO.clip(kind)
-	return _sounds[kind]
-
-
 func _sound(kind: StringName) -> void:
-	_voice.stream = _clip(kind)
+	_voice.stream = CUES.chapter(kind)
 	_voice.play()
 
 
@@ -189,8 +172,7 @@ func _build_ui() -> void:
 	_buttons.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_layer.add_child(_buttons)
 	_act = _button("Действие", KEY_E, interact)
-	var phone: GameButton = _button("Телефон", KEY_Q, _open_phone)
-	$TouchControls.bind_story_actions(_buttons, _act, [phone])
+	$TouchControls.bind_story_actions(_buttons, _act)
 	SafeArea.watch(self, _fit_labels)
 
 
@@ -255,9 +237,10 @@ func _set_place(next: Place, spawn: float) -> void:
 		Sfx.music.remove_speaker(&"university", true)
 	GameState.set_checkpoint(player.global_position)
 	var ambience: StringName = &"fan" if place == Place.LAB else (&"porch" if place == Place.PORCH else &"hum")
-	_ambient.stream = _clip(ambience)
+	_ambient.stream = CUES.chapter(ambience)
 	_ambient.play()
 	_title.text = TITLES[place]
+	JVCR.place_on(_background, Levels.CHAPTER_THREE, StringName(Place.keys()[place]))
 	_background.animate_porch = place == Place.PORCH
 	_background.queue_redraw()
 	_foreground.queue_redraw()
@@ -644,31 +627,6 @@ func _say(lines: Array, final_caption: String = "Готово", dismiss_caption:
 	_dialogue = null
 	_freeze(false)
 	return completed
-
-
-func _open_phone() -> void:
-	if _busy or _switching or UiRouter.is_busy():
-		return
-	_freeze(true)
-	_phone = Sheet.new()
-	_phone.title = "Телефон · билет и маршрут"
-	var note := Label.new()
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.text = "Электронный билет · Омск → Санкт-Петербург\nОтправление вечером. Билет на месте.\n"
-	if complete:
-		note.text += "\nПешком · схема маршрута\n●  Сейчас: ОмГТУ, проспект Мира\n│\n◆  Через Любинский проспект\n│\n■  Финиш: железнодорожный вокзал"
-	else:
-		note.text += "\nЦель: %s" % goal
-	if exam_passed:
-		note.text += "\nЗачётка: матан — зачтено."
-	_phone.body.add_child(note)
-	_phone.closed.connect(_close_phone)
-	_phone.open(_layer)
-
-
-func _close_phone() -> void:
-	_phone = null
-	_freeze(false)
 
 
 func _finish() -> void:

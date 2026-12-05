@@ -6,8 +6,8 @@ extends Sheet
 ## SettingsSheet.show_over(экран). Закрыть — как любую шторку (крестик, Escape,
 ## «назад» телефона, затемнение, смахнуть вверх).
 ## Строка — подпись и ползунок (GameSlider) или тумблер (Toggle); всё применяется сразу
-## (Settings.set_value), на диск пишется, когда ползунок отпустили, тумблер переключили
-## или шторку закрыли. Строки собираются в коде: новая настройка — строка в _build_tabs().
+## (Settings.set_value). Ползунки сохраняются после короткой паузы или при отпускании,
+## остальные настройки — сразу. Закрытие шторки также записывает ожидающие изменения.
 
 ## Строки настроек: ключ из Settings.SPECS -> ползунок (GameSlider) или тумблер (Toggle)
 var controls: Dictionary[String, Control] = {}
@@ -20,6 +20,7 @@ var _pages: Control
 # Строка «жетонов столько-то, пройдено столько-то» на вкладке «Данные»
 var _progress_label: Label
 var _graphics_status: Label
+var _slider_save_timer: Timer
 
 
 ## Открыть настройки поверх host (экран меню или пауза)
@@ -49,6 +50,12 @@ func _init() -> void:
 	_pages.name = "Pages"
 	body.add_child(_pages)
 	tabs.pages = _pages
+	_slider_save_timer = Timer.new()
+	_slider_save_timer.one_shot = true
+	_slider_save_timer.ignore_time_scale = true
+	_slider_save_timer.wait_time = 0.25
+	_slider_save_timer.timeout.connect(_save_if_changed)
+	add_child(_slider_save_timer)
 	_build_tabs()
 	closed.connect(_save_if_changed)
 
@@ -265,6 +272,7 @@ func _on_slider_changed(value: float, key: String, slider: GameSlider, value_lab
 	Settings.set_value(key, value)
 	value_label.text = slider.value_text()
 	changed = true
+	_slider_save_timer.start()
 
 
 ## Отпустили ползунок — записываем
@@ -279,8 +287,11 @@ func _on_toggled(on: bool, key: String) -> void:
 
 
 func _save_if_changed() -> void:
+	_slider_save_timer.stop()
 	if changed:
 		changed = not SaveStore.save()
+		if changed:
+			Toast.show_message(get_parent(), "Не удалось сохранить настройки")
 
 
 ## Сброс прогресса — только после подтверждения

@@ -63,15 +63,19 @@ func reload() -> void:
 
 ## Записать всё на диск: владельцы разделов кладут свои данные, затем пишем файл.
 ## false — записать не удалось (прежний файл остаётся целым)
-func save() -> bool:
+func save(overrides: Dictionary = {}) -> bool:
 	saving.emit()
 	data[VERSION_KEY] = CURRENT_VERSION
-	var text: String = JSON.stringify(data, JSON_INDENT)
+	var snapshot: Dictionary = data.merged(overrides, true)
+	var text: String = JSON.stringify(snapshot, JSON_INDENT)
 	if text == _written_text and FileAccess.file_exists(save_path):
+		data = snapshot
 		return true
-	if not AtomicFile.write(save_path, text):
-		push_error("SaveStore: не удалось записать " + save_path)
+	var error := AtomicFile.write_error(save_path, text)
+	if error != OK:
+		push_error("SaveStore: %s: %s" % [ProjectSettings.globalize_path(save_path), error_string(error)])
 		return false
+	data = snapshot
 	_written_text = text
 	return true
 
@@ -89,6 +93,14 @@ func get_dictionary(key: String) -> Dictionary:
 func _read_with_backup() -> Dictionary:
 	_written_text = ""
 	var result: Dictionary = AtomicFile.read_with_backup(save_path)
+	if result["source"] == AtomicFile.Source.NONE and save_path == DEFAULT_PATH \
+			and OS.has_feature("aurora") and not FileAccess.file_exists(save_path):
+		var old_dir := OS.get_data_dir().path_join("godot/app_userdata").path_join(
+				str(ProjectSettings.get_setting("application/config/name")))
+		var old_path := old_dir.path_join("save.json")
+		var legacy := AtomicFile.read_with_backup(old_path)
+		if legacy["source"] != AtomicFile.Source.NONE:
+			return legacy["data"]
 	match result["source"]:
 		AtomicFile.Source.MAIN:
 			_written_text = FileAccess.get_file_as_string(save_path)

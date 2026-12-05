@@ -1,9 +1,9 @@
 extends MenuScreen
 
 ## Главное меню в духе Geometry Dash: на живом фоне логотип, большая круглая «Играть»
-## (дышит — мягко пульсирует), под ней круглые кнопки с подписями: «Магазин»,
+## (дышит — мягко пульсирует), под ней кнопки с иконками и подписями: «Магазин»,
 ## «Мои уровни», «Настройки», «Авторы». Справа сверху — кошелёк, слева — «Выход»
-## (на телефоне его нет). При открытии всё появляется лесенкой (UiMotion.pop_in).
+## (на Android и iOS его нет). При открытии всё появляется лесенкой (UiMotion.pop_in).
 ## Escape спрашивает «Выйти из игры?» (фокус на «Отмена»),
 ## кнопка «назад» на телефоне закрывает игру сразу, как принято на телефоне.
 ## В отладочной сборке клавиша G открывает витрину компонентов (ui/debug).
@@ -16,8 +16,7 @@ const COPYRIGHT: String = "res://ui/menus/copyright.tscn"
 const GALLERY: String = "res://ui/debug/component_gallery.tscn"
 const GALLERY_ACTION: StringName = &"debug_component_gallery"
 const GALLERY_KEY: Key = KEY_G
-const NAV_ITEM_WIDTH := 100.0
-const PORTRAIT_BUTTON_SIZE := 68.0
+const NAV_ICON_SIZE := 20
 
 # Открытое окно «Выйти из игры?» (или null)
 var _quit_dialog: Dialog = null
@@ -26,10 +25,10 @@ var _row_pulse_tween: Tween
 
 @onready var _play_button: RoundButton = %PlayButton
 @onready var _play_pulse: Control = %PlayPulse
-@onready var _shop_button: RoundButton = %ShopButton
-@onready var _my_levels_button: RoundButton = %MyLevelsButton
-@onready var settings_button: RoundButton = %SettingsButton
-@onready var _credits_button: RoundButton = %CreditsButton
+@onready var _shop_button: GameButton = %ShopButton
+@onready var _my_levels_button: GameButton = %MyLevelsButton
+@onready var settings_button: GameButton = %SettingsButton
+@onready var _credits_button: GameButton = %CreditsButton
 @onready var _exit_button: IconButton = %ExitButton
 @onready var _logo: TextureRect = %Logo
 @onready var _round_row: HFlowContainer = %RoundRow
@@ -42,6 +41,13 @@ func _ready() -> void:
 		_margin.add_theme_constant_override(side, UiTokens.SPACE_4)
 	_round_row.add_theme_constant_override(&"h_separation", UiTokens.SPACE_3)
 	_round_row.add_theme_constant_override(&"v_separation", UiTokens.SPACE_2)
+	var button_width := 0.0
+	for button: GameButton in _round_row.get_children():
+		button.add_theme_constant_override(&"icon_max_width", NAV_ICON_SIZE)
+		button.add_theme_font_size_override(&"font_size", UiTokens.FONT_BODY_SIZE)
+		button_width = maxf(button_width, button.get_combined_minimum_size().x)
+	for button: GameButton in _round_row.get_children():
+		button.custom_minimum_size = Vector2(button_width, UiTokens.TOUCH_MIN)
 	resized.connect(_fit_orientation)
 	_fit_orientation()
 	for content: Control in [_play_pulse, _round_row]:
@@ -56,8 +62,8 @@ func _ready() -> void:
 	_credits_button.pressed.connect(GameState.go_to_scene.bind(CREDITS))
 	%CopyrightButton.pressed.connect(GameState.go_to_scene.bind(COPYRIGHT))
 	_exit_button.pressed.connect(go_back)
-	# На телефоне игру закрывают жестом системы, кнопка не нужна
-	_exit_button.visible = not OS.has_feature("mobile")
+	# На Авроре можно закрыть игровой процесс из меню.
+	_exit_button.visible = not OS.has_feature("mobile") or OS.has_feature("aurora")
 	if UiRouter.consume_splash_intro():
 		_logo.modulate.a = 0.0
 		_play_pulse.hide()
@@ -83,6 +89,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## «Назад» телефона и кнопка «Выход» — выход из игры
 func go_back() -> void:
+	SaveStore.save()
 	get_tree().quit()
 
 
@@ -90,7 +97,7 @@ func go_back() -> void:
 func cancel_pressed() -> void:
 	if is_instance_valid(_quit_dialog) and _quit_dialog.is_open:
 		return
-	_quit_dialog = confirm("Выйти из игры?", "Прогресс сохранён.", "Выйти", get_tree().quit)
+	_quit_dialog = confirm("Выйти из игры?", "", "Выйти", go_back)
 	_quit_dialog.name = "QuitDialog"
 
 
@@ -109,10 +116,6 @@ func _fit_orientation() -> void:
 	for gap: Control in [$Margin/Layout/TopGap, $Margin/Layout/BottomGap]:
 		gap.size_flags_vertical = Control.SIZE_FILL if portrait else Control.SIZE_EXPAND_FILL
 		gap.custom_minimum_size.y = UiTokens.SPACE_4 if portrait else 0.0
-	var side: float = PORTRAIT_BUTTON_SIZE if portrait else UiTokens.ROUND_SMALL
-	for item: Control in _round_row.get_children():
-		var button: RoundButton = item.get_child(0)
-		button.custom_minimum_size = Vector2(side, side)
 	_sync_button_slot(_round_row)
 
 
@@ -123,11 +126,14 @@ func _sync_button_slot(content: Control) -> void:
 	var pulse: float = UiTokens.PULSE_SCALE if content == _play_pulse else UiTokens.ROW_PULSE_SCALE
 	var requested_width := slot.size.x
 	if content == _round_row:
-		var portrait := size.y > size.x
-		var columns := 3 if portrait else _round_row.get_child_count()
-		minimum.x = NAV_ITEM_WIDTH * columns + UiTokens.SPACE_3 * (columns - 1)
-		if portrait:
-			requested_width = minimum.x
+		var item_width: float = _shop_button.get_combined_minimum_size().x
+		var separation: float = UiTokens.SPACE_3
+		var columns := clampi(floori((slot.size.x + separation) / (item_width + separation)), 1, 5)
+		columns = mini(columns, 3) if size.y > size.x or columns < 5 else columns
+		var rows := ceili(float(_round_row.get_child_count()) / columns)
+		minimum = Vector2(item_width * columns + separation * (columns - 1),
+				UiTokens.TOUCH_MIN * rows + UiTokens.SPACE_2 * (rows - 1))
+		requested_width = minimum.x
 	var width: float = maxf(requested_width, minimum.x * pulse)
 	var factor: float = minf(1.0, slot.size.x / maxf(minimum.x * pulse, 1.0))
 	slot.custom_minimum_size.y = minimum.y
@@ -179,7 +185,7 @@ func _breathe() -> void:
 	_breathe_row()
 
 
-## Ряд круглых кнопок с подписями дышит ещё медленнее и едва заметно,
+## Ряд кнопок дышит ещё медленнее и едва заметно,
 ## чтобы меню не выглядело статичным. «Меньше анимаций» — стоит
 func _breathe_row() -> void:
 	UiMotion.center_pivot(_round_row)

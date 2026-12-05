@@ -282,10 +282,13 @@ func gambler() -> void:
 	var bird: TextureRect = interlude.get_node(^"Bird")
 	var meme: TextureRect = interlude.get_node(^"Meme")
 	check("Гена так и не смог" in caption.text and not bird.visible and not meme.visible, "сначала титр о Гене")
+	await check_interlude_hold(interlude, caption)
 	check(await wait_for(func() -> bool: return caption.text == "Не пытайтесь покинуть Омск." and bird.visible),
 		"второй кадр — предупреждение с Омской птицей")
+	await check_interlude_hold(interlude, bird)
 	check(await wait_for(func() -> bool: return meme.visible and not caption.visible and not bird.visible),
 		"третий кадр — мем «Омск — Омск»")
+	await check_interlude_hold(interlude, meme)
 	check(await wait_for(func() -> bool: return chapter.place == chapter.Place.HOME and not chapter._busy),
 		"после трёх кадров начинается эпилог")
 	await walk(476, "Гена подошёл к своей двери")
@@ -295,6 +298,19 @@ func gambler() -> void:
 	await use_action("Открыть дверь", chapter._act)
 	await say(2)
 	await say(1)
+
+
+func check_interlude_hold(shade: Control, content: Control) -> void:
+	check(await wait_for(func() -> bool:
+		return shade.modulate.a >= 0.999 and content.modulate.a >= 0.999),
+		"вставка плавно появилась: " + str(content.name))
+	var visible_seconds := 0.0
+	while is_instance_valid(shade) and shade.modulate.a >= 0.999 and content.modulate.a >= 0.999:
+		visible_seconds += root.get_process_delta_time() / Engine.time_scale
+		await process_frame
+		if visible_seconds > 5.3:
+			break
+	check(absf(visible_seconds - 5.0) < 0.12, "вставка держится пять секунд: %.2f" % visible_seconds)
 
 
 func skate(target: float) -> void:

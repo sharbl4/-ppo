@@ -51,14 +51,22 @@ static func read_with_backup(path: String) -> Dictionary:
 ## Записать text в .tmp целиком, прежний целый файл — в .bak, затем .tmp на место
 ## основного. false — записать не удалось (прежний файл остаётся целым)
 static func write(path: String, text: String) -> bool:
+	return write_error(path, text) == OK
+
+
+static func write_error(path: String, text: String) -> Error:
 	var temp_path: String = path + TEMP_SUFFIX
 	var file: FileAccess = FileAccess.open(temp_path, FileAccess.WRITE)
 	if file == null:
-		return false
+		return FileAccess.get_open_error()
 	file.store_string(text)
 	file.close()
 	if FileAccess.get_file_as_string(temp_path) != text:
-		return false
+		DirAccess.remove_absolute(temp_path)
+		return ERR_FILE_CANT_WRITE
 	if read_dictionary(path) is Dictionary:
 		DirAccess.copy_absolute(path, path + BACKUP_SUFFIX)
-	return DirAccess.rename_absolute(temp_path, path) == OK
+	var error := DirAccess.rename_absolute(temp_path, path)
+	if error != OK:
+		DirAccess.remove_absolute(temp_path)
+	return error

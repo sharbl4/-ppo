@@ -175,7 +175,7 @@ func test_splash() -> void:
 func test_main_menu_screens() -> void:
 	print("Главное меню и экраны из него")
 	await open(MAIN_MENU, "MainMenu")
-	check(button("%ExitButton").visible == not OS.has_feature("mobile"),
+	check(button("%ExitButton").visible == (not OS.has_feature("mobile") or OS.has_feature("aurora")),
 			"«Выход» на ПК виден")
 	check(not is_quit_on_go_back(), "в меню «назад» решает игра, а не система")
 	for button_name: String in SCREENS:
@@ -494,7 +494,8 @@ func test_quit_dialog() -> void:
 	check(dialog.get_cancel_button().has_focus(), "фокус на «Отмена»")
 	var quits: bool = false
 	for connection: Dictionary in dialog.confirmed.get_connections():
-		if connection["callable"].get_method() == &"quit":
+		var handler: Callable = connection["callable"]
+		if handler.get_object() == current_scene and handler.get_method() == &"go_back":
 			quits = true
 	check(quits, "«Выйти» закрывает игру")
 	await press_key(KEY_ESCAPE)

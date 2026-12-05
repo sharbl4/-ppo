@@ -406,6 +406,12 @@ func lab(do_playtest: bool) -> void:
 
 
 func route(with_lab: bool, lose_first: bool) -> void:
+	check(chapter._buttons.get_child_count() == 1, "в HUD главы осталось только сюжетное действие")
+	key(KEY_Q, true)
+	await frames(2)
+	key(KEY_Q, false)
+	check(not chapter._busy and chapter.player.is_physics_processing(),
+		"прежняя клавиша телефона не останавливает игру")
 	if with_lab:
 		router.instant = false
 		await lab(false)

@@ -12,14 +12,20 @@ func _bake() -> void:
 	var path := ProjectSettings.globalize_path(DESTINATION)
 	var error := DirAccess.make_dir_recursive_absolute(path)
 	if error == OK:
-		for cue: String in ["chalk", "tangent", "left", "right", "tin", "reader"]:
+		for cue: String in ["bell", "brake", "chalk", "doors", "fan", "hum", "keys",
+				"left", "magpie", "murmur", "pigeon", "porch", "reader", "right", "tangent", "tin",
+				"water", "whistle"]:
 			error = CHAPTER.clip(StringName(cue)).save_to_wav(DESTINATION.path_join(cue + ".wav"))
 			if error != OK:
 				break
 	if error == OK:
-		for duration: float in [0.7, 0.9]:
-			var name := "creak-%d.wav" % roundi(duration * 1000)
-			error = WHITE_NIGHTS.clip(&"creak", duration).save_to_wav(DESTINATION.path_join(name))
+		for spec: Array in [[&"creak", 0.7], [&"creak", 0.9], [&"creak", 0.58], [&"bell", 1.2],
+				[&"slam", 0.58], [&"stage", 0.58], [&"ice", 0.58], [&"ice", 0.7], [&"bark", 0.8],
+				[&"guitars", 5.0], [&"ride", 5.0], [&"traffic", 5.0], [&"traffic", 4.0]]:
+			var kind: StringName = spec[0]
+			var duration: float = spec[1]
+			var name := "%s-%d.wav" % [kind, roundi(duration * 1000)]
+			error = WHITE_NIGHTS.clip(kind, duration).save_to_wav(DESTINATION.path_join(name))
 			if error != OK:
 				break
 	quit(error)

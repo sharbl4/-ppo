@@ -1,6 +1,8 @@
 class_name Pose
 extends Node2D
 
+const LEFT_SUFFIX: String = "_left"
+
 ## Картинка персонажа: на неё действуют процедурные анимации (покачивание,
 ## сжатие, наклон), а физика и хитбоксы их не замечают.
 ## Точка узла — у ног (внизу по центру): сжимаемся и наклоняемся вокруг неё.
@@ -21,11 +23,14 @@ var tilt: float = 0.0
 var stretch: Vector2 = Vector2.ONE
 # Где узел стоит в сцене: от этого места считаем bob
 var base_position: Vector2
+var base_scale: float = 1.0
 
 # Сжатие от прыжка или приземления — само возвращается к 1
 var _squash_scale: Vector2 = Vector2.ONE
 # Толчок-наклон (самокат на развороте) — сам возвращается к 0
 var _kick_angle: float = 0.0
+var _directional_sheets: bool = false
+var _facing_left: bool = false
 
 @onready var _sprite: AnimatedSprite2D = $Sprite
 @onready var placeholder: Node2D = $Placeholder
@@ -51,11 +56,17 @@ func _process(delta: float) -> void:
 	_kick_angle = lerpf(_kick_angle, 0.0, weight)
 	position = base_position + Vector2(0.0, -bob)
 	rotation = tilt + _kick_angle
-	scale = stretch * _squash_scale
+	scale = stretch * _squash_scale * base_scale
+	if _directional_sheets:
+		_sync_direction()
 
 
 ## Включить анимацию кадров, если она есть. speed — во сколько раз быстрее
 func play(anim: StringName, speed: float = 1.0) -> void:
+	if _directional_sheets:
+		_sync_direction()
+		if _facing_left:
+			anim = _directed_animation(anim, -1.0)
 	if not _sprite.visible or not _sprite.sprite_frames.has_animation(anim):
 		return
 	if _sprite.sprite_frames.get_frame_count(anim) == 0:
@@ -65,16 +76,44 @@ func play(anim: StringName, speed: float = 1.0) -> void:
 		_sprite.play(anim)
 
 
-func frame_texture(animation: StringName) -> Texture2D:
+func frame_texture(animation: StringName, facing: float = 1.0) -> Texture2D:
 	var frames: SpriteFrames = _sprite.sprite_frames
+	animation = _directed_animation(animation, facing)
 	if frames == null or not frames.has_animation(animation) or frames.get_frame_count(animation) == 0:
 		return null
 	return frames.get_frame_texture(animation, 0)
 
 
+func _directed_animation(animation: StringName, facing: float) -> StringName:
+	if _directional_sheets and facing < 0.0:
+		var left := StringName(String(animation) + LEFT_SUFFIX)
+		if _sprite.sprite_frames.has_animation(left):
+			return left
+	return animation
+
+
+func _sync_direction() -> void:
+	var left := (get_parent() as Node2D).scale.x < 0.0
+	if left == _facing_left:
+		return
+	_facing_left = left
+	var base := StringName(String(_sprite.animation).trim_suffix(LEFT_SUFFIX))
+	var directed := _directed_animation(base, -1.0 if left else 1.0)
+	if directed == _sprite.animation:
+		return
+	var frame := _sprite.frame
+	var progress := _sprite.frame_progress
+	if _sprite.is_playing():
+		_sprite.play(directed)
+	else:
+		_sprite.animation = directed
+	_sprite.set_frame_and_progress(frame, progress)
+
+
 ## Взять кадры из другой папки (скин): у каждой анимации лист dir + имя + ".png"
 ## той же раскладки. Нет такого листа — анимация остаётся прежней
-func use_sheets(dir: String) -> void:
+## Для направленных принтов второй ряд компенсирует отражение Body.
+func use_sheets(dir: String, directional: bool = false) -> void:
 	var frames: SpriteFrames = _sprite.sprite_frames
 	if frames == null:
 		return
@@ -84,15 +123,26 @@ func use_sheets(dir: String) -> void:
 		if not ResourceLoader.exists(path):
 			continue
 		var sheet: Texture2D = load(path)
+		var left := StringName(String(anim) + LEFT_SUFFIX)
+		if directional:
+			frames.add_animation(left)
+			frames.set_animation_speed(left, frames.get_animation_speed(anim))
+			frames.set_animation_loop(left, frames.get_animation_loop(anim))
 		for i: int in frames.get_frame_count(anim):
 			var texture: Texture2D = frames.get_frame_texture(anim, i)
 			if texture is AtlasTexture:
 				var frame: AtlasTexture = texture.duplicate()
 				frame.atlas = sheet
-				frames.set_frame(anim, i, frame, frames.get_frame_duration(anim, i))
+				var duration := frames.get_frame_duration(anim, i)
+				frames.set_frame(anim, i, frame, duration)
+				if directional:
+					var left_frame: AtlasTexture = frame.duplicate()
+					left_frame.region.position.y += frame.region.size.y
+					frames.add_frame(left, left_frame, duration)
 	var playing: StringName = _sprite.animation
 	var was_playing: bool = _sprite.is_playing()
 	_sprite.sprite_frames = frames
+	_directional_sheets = directional
 	if was_playing:
 		_sprite.play(playing)
 

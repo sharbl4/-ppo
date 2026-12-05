@@ -213,6 +213,10 @@ func backdrop(color: Color) -> void:
 	band(chapter.camera.limit_top - 2, chapter.camera.limit_bottom + 2, color)
 
 
+func floor_band(top: float, bottom: float, color: Color) -> void:
+	band(top, maxf(bottom, chapter.camera.limit_bottom + 2), color)
+
+
 func line(points: Array[Vector2], color: Color, width: float = 1) -> void:
 	draw_polyline(PackedVector2Array(points), color, width)
 
@@ -1056,14 +1060,14 @@ func _seated_hero(x: float, feet: float, facing: float, stand: float = 0.0) -> v
 	_hero_region(hip, facing, torso, torso + 2, 23, Color.WHITE)
 
 
-func _hero_idle_frame() -> Texture2D:
-	var frame: Texture2D = chapter.player.pose.frame_texture(&"idle")
+func _hero_idle_frame(facing: float = 1.0) -> Texture2D:
+	var frame: Texture2D = chapter.player.pose.frame_texture(&"idle", facing)
 	return frame if frame != null else HERO
 
 
 func _hero_region(at: Vector2, facing: float, rise: float, height: float, source_height: float, tint: Color) -> void:
 	draw_set_transform(at.round(), 0.0, Vector2(facing, 1))
-	draw_texture_rect_region(_hero_idle_frame(), Rect2(-16, -rise, 32, height), Rect2(0, 0, 32, source_height), tint)
+	draw_texture_rect_region(_hero_idle_frame(facing), Rect2(-16, -rise, 32, height), Rect2(0, 0, 32, source_height), tint)
 	draw_set_transform(Vector2.ZERO)
 
 

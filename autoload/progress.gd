@@ -148,9 +148,13 @@ func can_buy(id: String) -> bool:
 func buy(id: String) -> bool:
 	if not can_buy(id):
 		return false
-	wallet_tokens -= ShopCatalog.find(id)["price"]
-	purchases[id] = true
-	SaveStore.save()
+	var balance: int = wallet_tokens - ShopCatalog.find(id)["price"]
+	var owned: Dictionary = purchases.duplicate()
+	owned[id] = true
+	if not SaveStore.save({WALLET_KEY: balance + _held_tokens, PURCHASES_KEY: owned}):
+		return false
+	purchases = owned
+	wallet_tokens = balance
 	return true
 
 
@@ -158,8 +162,11 @@ func buy(id: String) -> bool:
 func equip_skin(id: String) -> bool:
 	if ShopCatalog.find(id).get("type") != ShopCatalog.SKIN or not is_owned(id):
 		return false
+	if equipped_skin == id:
+		return true
+	if not SaveStore.save({SKIN_KEY: id}):
+		return false
 	equipped_skin = id
-	SaveStore.save()
 	return true
 
 

@@ -349,7 +349,7 @@ func _porch(width: int) -> void:
 		box(x + 6, 241, 20, 3, Color("d4c3ab"))
 	box(576, 195, 86, 4, Color("edcf9b"))
 	band(296, 333, Color("a5a3a1"))
-	band(333, 375, Color("b7b6b4"))
+	floor_band(333, 375, Color("b7b6b4"))
 	for y: int in [300, 311, 325, 350, 370]:
 		band(y, y + 2, Color("878b90"))
 	line([Vector2(470, 285), Vector2(381, 306), Vector2(346, 306)], Color("929898"), 3)

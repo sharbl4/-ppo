@@ -73,7 +73,8 @@ func _resize() -> void:
 	# In canvas_items mode ViewportTexture.get_size() on Window includes the
 	# stretch factor a second time in Godot 4.4.
 	var logical: Vector2 = _window.get_visible_rect().size
-	var pixels: Vector2 = logical * _window.get_stretch_transform().get_scale()
+	var pixels: Vector2 = Vector2((_window as Window).size) if _window is Window \
+			else logical * _window.get_stretch_transform().get_scale()
 	viewport.size = Vector2i((pixels * factor).round()).max(Vector2i(2, 2))
 	viewport.size_2d_override = Vector2i(logical)
 

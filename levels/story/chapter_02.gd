@@ -1,15 +1,15 @@
 extends "res://levels/template/level.gd"
 
+const JVCR := preload("res://levels/story/jvcr_decals.gd")
 const OBSTACLES = preload("res://levels/story/story_obstacles.gd")
 const SIDE_ROUTE = preload("res://levels/story/story_side_route.gd")
 
 const ART = preload("res://levels/story/neftyaniki_view.gd")
 const TALK = preload("res://levels/story/chapter_dialogue.gd")
-const AUDIO = preload("res://levels/story/chapter_audio.gd")
+const CUES = preload("res://levels/story/story_cues.gd")
 const HAZARDS = preload("res://levels/story/neftyaniki_hazards.gd")
 const DOUBLE = preload("res://levels/story/double_encounter.gd")
 const ROUTE = preload("res://levels/story/neftyaniki_route.gd")
-const PHONE = preload("res://levels/story/neftyaniki_phone_route.gd")
 const FONT: Font = preload("res://assets/fonts/RussoOne-Regular.ttf")
 const THEME: Theme = preload("res://ui/theme/game_theme.tres")
 const FLOOR: float = 296.0
@@ -100,9 +100,8 @@ const TERMINAL_FINE := 5
 const TERMINAL_OFFICER_POST := Vector2(765, 272)
 const FLIGHT_LANDING := 945.0
 const DUEL_HINTS := [
-	["Гена", "Двойник повторяет мои движения с задержкой. У пятна кофе добеги до метки и резко поверни назад."],
-	["Гена", "Потом сбей наледь снежком и остановись перед ней. Пусть Двойник сам наступит на лёд."],
-	["Гена", "У доски прыгни до метки перед краем. Двойник приземлится дальше и выронит пропуск. Подними его и покажи у двери."],
+	["Гена", "Чтобы вернуть пропуск, заманю Двойника на кофе, лёд и доску. Он повторяет мои движения через секунду и идёт чуть впереди."],
+	["Гена", "Начну с кофе. Побегу вправо, а у жёлтой метки сразу поверну влево. На пятно должен наступить Двойник."],
 ]
 
 var place: Place = Place.BUS
@@ -174,8 +173,6 @@ var _alt: GameButton
 var _throw: GameButton
 var _curtain: ColorRect
 var _voice: AudioStreamPlayer
-var _phone: PHONE
-var _sounds: Dictionary[StringName, AudioStreamWAV] = {}
 var _busy: bool = false
 var _traveling: bool = false
 var _score_checkpoint: int
@@ -246,6 +243,7 @@ func _build_ui() -> void:
 	add_child(_layer)
 	_title = _label(20)
 	_goal = _label(11)
+	_goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_buttons = HFlowContainer.new()
 	_buttons.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_buttons.alignment = FlowContainer.ALIGNMENT_CENTER
@@ -369,6 +367,7 @@ func _set_place(next: Place, spawn: float, carry_walk: bool = false) -> void:
 		UiRouter.prepare_stage(self, Levels.CHAPTER_THREE, "PackedScene")
 	else:
 		UiRouter.clear_stage()
+	JVCR.place_on(_view, Levels.CHAPTER_TWO, StringName(Place.keys()[place]))
 	_view.refresh_background()
 	_refresh_ambience()
 	_snowball_art.queue_redraw()
@@ -491,8 +490,11 @@ func _say(lines: Array) -> void:
 	_release()
 	player.set_physics_process(false)
 	$TouchControls.hide()
+	UiRouter._probe_transition("double_dialogue_ui_start", scene_file_path)
 	_dialogue = TALK.new()
+	UiRouter._probe_transition("double_dialogue_ui_built", scene_file_path)
 	_dialogue.play(_layer, lines)
+	UiRouter._probe_transition("double_dialogue_shown", scene_file_path)
 	await _dialogue.finished
 	_dialogue = null
 	_busy = false
@@ -503,9 +505,7 @@ func _say(lines: Array) -> void:
 
 
 func _sound(kind: StringName) -> void:
-	if not _sounds.has(kind):
-		_sounds[kind] = AUDIO.clip(kind)
-	_voice.stream = _sounds[kind]
+	_voice.stream = CUES.chapter(kind)
 	_voice.play()
 
 
@@ -543,7 +543,7 @@ func _refresh_ambience() -> void:
 
 func _physics_process(delta: float) -> void:
 	clock += delta
-	if _busy or _traveling or _phone != null or UiRouter.is_busy():
+	if _busy or _traveling or UiRouter.is_busy():
 		_buttons.hide()
 		return
 	_buttons.show()
@@ -580,7 +580,9 @@ func _physics_process(delta: float) -> void:
 			if double.phase == DOUBLE.Phase.DEMO and double.demo_ready:
 				goal = "У лавочки нажми «Начать испытание»"
 			if double.hero_missed():
-				_retry_duel()
+				_retry_duel(_duel_failure_reason())
+				return
+			_update_duel_goal()
 		Place.FLOOR4:
 			if player.position.x >= ROUTE.FINISH_X and player.is_on_floor():
 				_finish()
@@ -669,7 +671,7 @@ func _near(x: float, radius: float = 38) -> bool:
 
 
 func _story_hint_target() -> Vector2:
-	if _busy or _traveling or _phone != null or complete or UiRouter.is_busy():
+	if _busy or _traveling or complete or UiRouter.is_busy():
 		return Vector2.INF
 	var x := INF
 	match place:
@@ -705,10 +707,10 @@ func _story_hint_target() -> Vector2:
 				match double.phase:
 					DOUBLE.Phase.WAIT: x = COURT_RETRY if _duel_started else BENCH
 					DOUBLE.Phase.DEMO: x = BENCH if double.demo_ready else 640.0
-					DOUBLE.Phase.COFFEE: x = 570.0
+					DOUBLE.Phase.COFFEE: x = DOUBLE.COFFEE_MARK
 					DOUBLE.Phase.ICE:
-						x = 709.0 if double.ice_released else (446.0 if snow == 0 else 646.0)
-					DOUBLE.Phase.BOARD: x = 822.0
+						x = DOUBLE.ICE_MARK if double.ice_released else (446.0 if snow == 0 and shot.is_empty() else 646.0)
+					DOUBLE.Phase.BOARD: x = DOUBLE.BOARD_MARK
 					DOUBLE.Phase.WON: x = double.pass_x
 		Place.FLOOR4:
 			x = ROUTE.FINISH_X
@@ -728,7 +730,8 @@ func _refresh(button: GameButton, label: String, key: String) -> void:
 func _update_buttons() -> void:
 	_refresh(_act, _action(), "E")
 	_refresh(_alt, _alternative(), "Q")
-	var throwing: bool = (place == Place.REFINERY and bird == Bird.THIEF) or (place == Place.COURT and double.phase == DOUBLE.Phase.ICE)
+	var throwing: bool = (place == Place.REFINERY and bird == Bird.THIEF) or (
+		place == Place.COURT and double.phase == DOUBLE.Phase.ICE and not double.ice_released)
 	var count := snow if throwing else -1
 	if count != _throw_count or not _button_labels.has(_throw):
 		_throw_count = count
@@ -772,7 +775,7 @@ func _action() -> String:
 					return "Повторить попытку"
 				if _near(BENCH): return "Поговорить"
 			if double.phase == DOUBLE.Phase.DEMO and double.demo_ready and _near(BENCH, 105): return "Начать испытание"
-			if double.phase == DOUBLE.Phase.ICE and _near(446): return "Набрать снега"
+			if double.phase == DOUBLE.Phase.ICE and not double.ice_released and _near(446): return "Набрать снега"
 			if double.phase == DOUBLE.Phase.WON and not campus_pass and _near(double.pass_x, 32):
 				return "Поднять пропуск"
 	return ""
@@ -781,8 +784,6 @@ func _action() -> String:
 func _alternative() -> String:
 	if place == Place.BUS and ride == Ride.INSPECT and _ticket_shown and _near(CONTROLLER_STOP, 44) and Progress.wallet_tokens > 0:
 		return "Спрятаться"
-	if place >= Place.NEFTE and not complete and player.is_on_floor():
-		return "Маршрут"
 	return ""
 
 
@@ -832,36 +833,9 @@ func _enter_building() -> void:
 
 
 func alternate() -> void:
-	if _busy or _traveling or _phone != null or _alternative().is_empty():
+	if _busy or _traveling or _alternative().is_empty():
 		return
-	if place == Place.BUS:
-		_begin_evasion()
-		return
-	_release()
-	_hud.reset_story_hint()
-	player.velocity = Vector2.ZERO
-	player.set_physics_process(false)
-	_hazards.process_mode = Node.PROCESS_MODE_DISABLED
-	$TouchControls.hide()
-	_buttons.hide()
-	_phone = PHONE.new()
-	_phone.leg_title = TITLES[place]
-	_phone.objective = goal
-	_phone.step = ROUTE.LEGS.find(_place_key()) + 1
-	_phone.total = ROUTE.LEGS.size()
-	for i: int in range(_phone.step, mini(_phone.step + 3, ROUTE.LEGS.size())):
-		_phone.next_legs.append(TITLES[Place[ROUTE.LEGS[i]]])
-	_phone.closed.connect(_close_phone)
-	_layer.add_child(_phone)
-
-
-func _close_phone() -> void:
-	_phone.queue_free()
-	_phone = null
-	player.set_physics_process(true)
-	_hazards.process_mode = Node.PROCESS_MODE_INHERIT
-	$TouchControls.show()
-	_buttons.show()
+	_begin_evasion()
 
 
 func _bus_action() -> void:
@@ -935,6 +909,7 @@ func _ride_tick(delta: float) -> void:
 				$TouchControls.set_movement_visible(true)
 			if not bus_braking and ride_age >= 0.9 and ride_age < 2.7:
 				bus_braking = true
+				UiRouter._probe_transition("bus_braking", scene_file_path)
 				_sound(&"bell")
 				goal = "Торможение! Держись за поручень"
 			if bus_braking and ride_age > 2.7:
@@ -1042,6 +1017,8 @@ func _advance_shot(delta: float) -> void:
 	var hit: bool = shot.hit
 	shot.clear()
 	if not hit:
+		if place == Place.COURT:
+			_update_duel_goal()
 		return
 	if place == Place.REFINERY and bird == Bird.THIEF:
 		bird = Bird.DISTRACTED
@@ -1051,7 +1028,7 @@ func _advance_shot(delta: float) -> void:
 	elif place == Place.COURT:
 		double.release_ice()
 		_sound(&"tin")
-		goal = "Остановись у метки передо льдом и дождись Двойника"
+		_update_duel_goal()
 
 
 func _recover_bird_loot() -> void:
@@ -1082,6 +1059,7 @@ func _meet_double() -> void:
 		["Гена", "Билет останется у меня. И маме я позвоню сам. Верни пропуск."]] + DUEL_HINTS)
 	double.demonstrate()
 	goal = "Пройдись и подпрыгни · дождись, пока Двойник повторит"
+	_update_buttons()
 
 
 func _start_duel() -> void:
@@ -1093,15 +1071,49 @@ func _start_duel() -> void:
 
 
 func _on_double_changed() -> void:
-	match double.phase:
-		DOUBLE.Phase.COFFEE: goal = "Добеги до метки перед кофе и поверни назад"
-		DOUBLE.Phase.ICE: goal = "Сбей наледь снежком, затем остановись у метки передо льдом"
-		DOUBLE.Phase.BOARD: goal = "Прыгни до метки перед доской и остановись"
-		DOUBLE.Phase.WON:
-			goal = "Двойник выронил пропуск · подними его"
-			Sfx.play(&"ui_success")
+	_update_duel_goal()
+	if double.phase == DOUBLE.Phase.WON:
+		goal = "Двойник выронил пропуск · нажми «Поднять пропуск» рядом с ним"
+		Sfx.play(&"ui_success")
 	if double.phase >= DOUBLE.Phase.COFFEE:
 		_hud.set_boss_meter("Двойник", maxi(0, int(DOUBLE.Phase.WON) - int(double.phase)), 3)
+	_update_buttons()
+
+
+func _update_duel_goal() -> void:
+	match double.phase:
+		DOUBLE.Phase.COFFEE:
+			if player.position.x >= DOUBLE.COFFEE_MARK - 19.0:
+				goal = "У метки сразу поверни влево. Двойник сам наступит на кофе"
+			else:
+				goal = "Беги вправо до жёлтой метки перед пятном кофе"
+		DOUBLE.Phase.ICE:
+			if double.ice_released:
+				goal = "Остановись у жёлтой метки передо льдом и дождись Двойника"
+			elif not shot.is_empty():
+				goal = "Дождись, пока снежок долетит до наледи"
+			elif snow == 0:
+				goal = "Вернись влево к сугробу и нажми «Набрать снега»"
+			elif player.position.x < 590.0:
+				goal = "Подойди справа от лавочки поближе к висящей наледи"
+			elif player.position.x > DOUBLE.ICE_TARGET.x:
+				goal = "Вернись влево за наледь и повернись к ней лицом"
+			else:
+				goal = "Повернись вправо к наледи и нажми «Снежок %d»" % snow
+		DOUBLE.Phase.BOARD:
+			var jump := "↑ на стике"
+			if not OS.has_feature("mobile"):
+				jump = "Пробел"
+			elif Settings.separate_jump_button:
+				jump = "кнопку ↑"
+			goal = "Беги вправо и нажми %s. Отпусти движение у метки перед доской" % jump
+
+
+func _duel_failure_reason() -> String:
+	match double.phase:
+		DOUBLE.Phase.COFFEE: return "Ты забежал на пятно кофе. Поверни влево у жёлтой метки."
+		DOUBLE.Phase.ICE: return "Ты наступил на лёд. Остановись у жёлтой метки и подожди."
+		_: return "Ты приземлился слишком далеко. Отпусти стик у метки перед доской."
 
 
 func _take_campus_pass() -> void:
@@ -1147,7 +1159,8 @@ func _restore_checkpoint(at_place: Place, x: float) -> void:
 	_hud.reset_story_hint(true)
 
 
-func _retry_duel() -> void:
+func _retry_duel(reason: String = "") -> void:
+	UiRouter._probe_transition("double_retry_prepare_start", scene_file_path)
 	double.reset()
 	_move(COURT_RETRY)
 	snow = 3
@@ -1155,7 +1168,10 @@ func _retry_duel() -> void:
 	_hud.set_boss_meter("", 0, 3)
 	goal = "Попробуй ещё раз · верни свой пропуск"
 	_sound(&"brake")
-	await _say(DUEL_HINTS)
+	var lines: Array = DUEL_HINTS if reason.is_empty() else [
+		["Гена", reason + " У сугроба нажми «Повторить попытку»."],
+	]
+	await _say(lines)
 	goal = "Нажми «Повторить попытку» и добеги до метки перед кофе"
 	_hud.reset_story_hint(true)
 

@@ -1,8 +1,9 @@
 extends "res://levels/template/level.gd"
 
+const JVCR := preload("res://levels/story/jvcr_decals.gd")
 const TEXT = preload("res://levels/story/chapter_text.gd")
 const TALK = preload("res://levels/story/chapter_dialogue.gd")
-const AUDIO = preload("res://levels/story/chapter_audio.gd")
+const CUES = preload("res://levels/story/story_cues.gd")
 const ART = preload("res://levels/story/chkalovsk_view.gd")
 const PURSUER = preload("res://levels/story/chkalovsk_pursuer.gd")
 const COURSE: GDScript = preload("res://levels/story/chkalovsk_course.gd")
@@ -167,7 +168,7 @@ func _make_audio(volume: float) -> AudioStreamPlayer:
 
 func _play_sound(kind: StringName, ambience: bool = false) -> void:
 	var channel: AudioStreamPlayer = _ambience if ambience else _audio
-	channel.stream = AUDIO.clip(kind)
+	channel.stream = CUES.chapter(kind)
 	channel.play()
 
 
@@ -306,6 +307,9 @@ func _set_place(next: Place, x: float) -> void:
 	_spawn_side_tokens()
 	player.visible = place != Place.BUS
 	$TouchControls.set_movement_visible(player.visible)
+	JVCR.place_on(_art, Levels.CHAPTER_ONE, StringName(Place.keys()[place]))
+	if place == Place.PASSAGE:
+		JVCR.place_on(_course, Levels.CHAPTER_ONE, StringName("PASSAGE%d" % course_id))
 	_show_location()
 	_art.queue_redraw()
 	_refresh_street_decor()

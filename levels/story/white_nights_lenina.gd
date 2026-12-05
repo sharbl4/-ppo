@@ -111,7 +111,7 @@ func _plaza_paving(width: int, horizon: float, road: bool) -> void:
 		y += h
 	if road:
 		band(317, 321, Color("bbbabf"))
-		band(321, 370, Color("5b5f6a"))
+		floor_band(321, 370, Color("5b5f6a"))
 		for x: int in range(-150, width + 150, 104):
 			box(x, 345, 36, 1.4, Color("b8b3b3"))
 

@@ -11,6 +11,7 @@ const LEVEL: String = "res://levels/sandbox/level_sandbox.tscn"
 const TOKEN_SCENE: String = "res://objects/pickups/token.tscn"
 const SHOP_SCENE: String = "res://ui/menus/shop.tscn"
 const SHEETS: Array[String] = ["idle", "run", "jump", "fall", "glide", "hurt"]
+const COLLAB: Array[String] = ["jvcr_black", "jvcr_ice", "jvcr_violet", "ppo_jvcr_black", "ppo_jvcr_garage"]
 const USER_DIR_SCRIPT: GDScript = preload("res://tests/support/test_user_dir.gd")
 
 var failed: int = 0
@@ -48,8 +49,10 @@ func run() -> void:
 	test_buy()
 	test_not_enough()
 	test_repeat()
+	test_write_failure()
 	test_equip()
 	await test_level_skin()
+	await test_collab_skins()
 	test_old_save()
 	test_reset()
 	await test_screen()
@@ -115,7 +118,7 @@ func test_catalog() -> void:
 		check(not catalog.find(id).get("soon", false) and catalog.find(id)["price"] > 0,
 				"локация редактора доступна для покупки: " + id)
 	check(catalog.find("metro").get("soon", false), "бонусный уровень ещё скоро")
-	check(catalog.items_of(catalog.SKIN).size() == 5, "скинов пять")
+	check(catalog.items_of(catalog.SKIN).size() == 10, "пять исходных скинов и пять скинов JVCR")
 
 
 # Первый платный скин — за 2–3 забега по песочнице, следующие дороже
@@ -132,7 +135,8 @@ func test_prices() -> void:
 	var first: int = skins[1]["price"]
 	check(first >= per_run * 2 and first <= per_run * 3, "первый скин — 2–3 забега (%d)" % first)
 	for i: int in range(2, skins.size()):
-		check(skins[i]["price"] > skins[i - 1]["price"], "дальше дороже: " + skins[i]["id"])
+		var item: Dictionary = skins[i]
+		check(item["price"] in [15, 25, 40, 60], "существующая ступень цены: " + item["id"])
 
 
 func test_buy() -> void:
@@ -167,6 +171,25 @@ func test_repeat() -> void:
 	check(progress.wallet_tokens == 1000, "жетоны за округ не списаны")
 
 
+func test_write_failure() -> void:
+	fresh(40)
+	check(progress.buy("snegir"), "покупка для проверки сбоя сохранена")
+	var old_path: String = save_store.save_path
+	var blocked_path: String = old_path + ".blocked"
+	DirAccess.make_dir_absolute(blocked_path)
+	save_store.save_path = blocked_path
+	check(not progress.buy("partizan") and progress.wallet_tokens == 25
+			and not progress.is_owned("partizan"), "сбой записи не списывает жетоны")
+	check(not progress.equip_skin("snegir") and progress.equipped_skin == catalog.DEFAULT_SKIN,
+			"сбой записи сохраняет прежний скин")
+	check(not FileAccess.file_exists(blocked_path + ".tmp"), "неудачная запись не оставляет покупку для восстановления")
+	DirAccess.remove_absolute(blocked_path)
+	save_store.save_path = old_path
+	save_store.reload()
+	check(progress.wallet_tokens == 25 and progress.is_owned("snegir")
+			and not progress.is_owned("partizan"), "исходное сохранение не изменилось")
+
+
 func test_equip() -> void:
 	print("Надеть скин")
 	fresh(20)
@@ -197,6 +220,46 @@ func test_level_skin() -> void:
 				ok = ok and atlas.resource_path == catalog.skin_dir(skin) + anim + ".png"
 		check(ok, "все кадры героя — из папки " + skin)
 		check(sprite.is_playing(), "анимация идёт")
+		level.free()
+		await process_frame
+
+
+func test_collab_skins() -> void:
+	fresh(200)
+	check(progress.buy("snegir") and progress.equip_skin("snegir"), "исходная покупка для миграции")
+	for id: String in COLLAB:
+		var price: int = catalog.find(id)["price"]
+		var before: int = progress.wallet_tokens
+		check(progress.buy(id) and progress.equip_skin(id), "куплен и экипирован " + id)
+		save_store.reload()
+		check(progress.equipped_skin == id and progress.is_owned("snegir"), "покупки и выбор загружены")
+		check(not progress.buy(id) and progress.wallet_tokens == before - price, "однократное списание")
+		var level: Node = load(levels.CHAPTER_FOUR).instantiate()
+		root.add_child(level)
+		await process_frame
+		var body: Node2D = level.player.get_node("Body")
+		var pose: Node = body.get_node("Pose")
+		var sprite: AnimatedSprite2D = pose.get_node("Sprite")
+		for animation: StringName in [&"idle", &"run", &"jump", &"fall", &"glide", &"hurt", &"crouch"]:
+			var right: AtlasTexture = pose.frame_texture(animation, 1.0)
+			var left: AtlasTexture = pose.frame_texture(animation, -1.0)
+			var filename: String = catalog.skin_dir(id) + String(animation) + ".png"
+			check(right != null and left != null and right.atlas.resource_path == filename
+					and left.atlas == right.atlas and left.region.position.y == 32.0,
+					"%s · %s в обе стороны" % [id, animation])
+		check(not level.find_children("JvcrDecals", "", true, false).is_empty(),
+				"крыльцо ОмГТУ остаётся в Нефтяниках при смене главы")
+		level._set_place(level.Place.EAST, 320)
+		check(level.find_children("JvcrDecals", "", true, false).is_empty(),
+				"после переезда на Любинский декор скрыт")
+		pose.play(&"run")
+		sprite.set_frame_and_progress(2, 0.4)
+		body.scale.x = -1.0
+		pose.play(&"run")
+		check(sprite.animation == &"run_left" and sprite.frame == 2
+				and is_equal_approx(sprite.frame_progress, 0.4), "поворот сохраняет фазу бега")
+		pose.play(&"jump")
+		check(sprite.animation == &"jump_left", "переход из бега в прыжок")
 		level.free()
 		await process_frame
 
@@ -253,11 +316,14 @@ func test_screen() -> void:
 
 	buy.pressed.emit()
 	var dialog: Control = shop._buy_dialog
+	buy.pressed.emit()
+	check(shop._buy_dialog == dialog, "двойное нажатие не открывает второй диалог")
 	check(dialog != null and dialog.visible, "покупка — с подтверждением")
 	check(progress.wallet_tokens == 20, "до подтверждения не списано")
 	settings.reduce_motion = false
 	settings.reduce_flashes = false
 	sounds.clear()
+	dialog.get_ok_button().pressed.emit()
 	dialog.get_ok_button().pressed.emit()
 	await process_frame
 	check(progress.is_owned("snegir") and progress.wallet_tokens == 5, "подтвердили — куплено")

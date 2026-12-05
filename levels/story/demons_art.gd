@@ -37,9 +37,9 @@ func _draw() -> void:
 	if not _background_only:
 		var baked := _performance_background(chapter.place)
 		if baked != null:
-			draw_texture(baked, Vector2.ZERO)
+			_draw_background_texture(baked)
 			return
-	if chapter.place == chapter.Place.ARENA and route_background != null:
+	if chapter.place == chapter.Place.ARENA and route_background != null and not _draw_native_scenery():
 		_draw_background_texture(route_background)
 		return
 	if _draw_prepared_background() or _draw_cached_background(chapter.place):
@@ -59,14 +59,14 @@ func _draw() -> void:
 
 
 func _uses_static_background(stage: int) -> bool:
-	if stage == chapter.Place.ARENA and route_background != null:
+	if _draw_native_scenery() or (stage == chapter.Place.ARENA and route_background != null):
 		return false
 	return stage in [chapter.Place.RIVER, chapter.Place.BRIDGE, chapter.Place.KIROVSK, chapter.Place.ARENA] \
 		and _performance_background(stage) == null
 
 
 func _performance_background(stage: int) -> Texture2D:
-	if Settings.background_animations or Settings.decorative_effects != 0:
+	if _draw_native_scenery() or Settings.background_animations or Settings.decorative_effects != 0:
 		return null
 	match stage:
 		chapter.Place.BRIDGE: return BRIDGE_BACKGROUND
@@ -164,7 +164,7 @@ func _pendant(x: float, y: float) -> void:
 
 
 func _polished_floor(width: int) -> void:
-	band(276, 364, Color("726a73"))
+	floor_band(276, 364, Color("726a73"))
 	band(295, 302, Color("c0ad9e"))
 	band(302, 319, Color("8e8182"))
 	band(339, 349, Color("504b59"))
@@ -845,7 +845,7 @@ func _flying_crow(at: Vector2, phase: float) -> void:
 
 func _kirovsk(width: int) -> void:
 	_open_sky(width)
-	box(0, 235, width, 125, Color("afb9bc"))
+	floor_band(235, 360, Color("afb9bc"))
 	for x: int in range(12, width, 39):
 		_bare_tree(x, 248 + x % 9, 27 + x % 49, Color("7f8c92"))
 		_snow_bank(x, 249, 18 + x % 26)
@@ -1101,8 +1101,9 @@ func _kirovsk_footway(width: int) -> void:
 	for point: Vector2 in chapter.KIROVSK_PROFILE:
 		top.append(point)
 	var surface := top.duplicate()
-	surface.append(Vector2(width, 360))
-	surface.append(Vector2(0, 360))
+	var bottom: float = maxf(360, chapter.camera.limit_bottom + 2)
+	surface.append(Vector2(width, bottom))
+	surface.append(Vector2(0, bottom))
 	polygon(surface, Color("bac6cf"))
 	line(top, Color("d6dfe0"), 3)
 	var curb: Array[Vector2] = []
@@ -1358,7 +1359,7 @@ func _arena_approach(width: int) -> void:
 
 func _arena_plaza(width: int) -> void:
 	band(265, 296, Color("4e4656"))
-	band(296, 360, Color("625969"))
+	floor_band(296, 360, Color("625969"))
 	for y: int in range(268, 360, 3):
 		var perspective: float = (y - 267) / 93.0
 		var shine: float = pow(1.0 - perspective, 0.8)

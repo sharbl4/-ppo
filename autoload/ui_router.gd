@@ -24,6 +24,7 @@ extends Node
 ## Переход закончился: экран path на месте, шторки и снимка нет
 signal transition_finished(path: String)
 signal route_resource_event(phase: String, path: String, ticks_usec: int, ready: bool)
+signal transition_probe(phase: String, path: String, ticks_usec: int)
 
 enum Kind { SCREEN, CURTAIN, SEAMLESS }
 
@@ -64,6 +65,8 @@ var _stage_requests: Dictionary[String, bool] = {}
 var _stage_owner: Node
 var _stage_path := ""
 var _stage_resource: Resource
+var _transition_path := ""
+var _transition_scene: PackedScene
 
 
 func prepare_stage(owner: Node, path: String, type_hint: String = "Texture2D") -> void:
@@ -76,13 +79,18 @@ func prepare_stage(owner: Node, path: String, type_hint: String = "Texture2D") -
 	_stage_path = path
 	if not owner.tree_exiting.is_connected(_release_stage.bind(owner)):
 		owner.tree_exiting.connect(_release_stage.bind(owner), CONNECT_ONE_SHOT)
-	if path not in _stage_requests:
-		var error := ResourceLoader.load_threaded_request(path, type_hint)
-		route_resource_event.emit("request", path, Time.get_ticks_usec(), false)
-		if error != OK:
-			route_resource_event.emit("failed", path, Time.get_ticks_usec(), false)
-			return
-		_stage_requests[path] = true
+	_request_resource(path, type_hint)
+
+
+func _request_resource(path: String, type_hint: String) -> void:
+	if path in _stage_requests:
+		return
+	var error := ResourceLoader.load_threaded_request(path, type_hint)
+	route_resource_event.emit("request", path, Time.get_ticks_usec(), false)
+	if error != OK:
+		route_resource_event.emit("failed", path, Time.get_ticks_usec(), false)
+		return
+	_stage_requests[path] = true
 	set_process(true)
 
 
@@ -128,6 +136,8 @@ func _collect_stage(path: String) -> void:
 		ResourceLoader.load_threaded_get(path)
 	if path == _stage_path and is_instance_valid(_stage_owner):
 		_stage_resource = resource
+	if path == _transition_path:
+		_transition_scene = resource as PackedScene
 	route_resource_event.emit("ready" if resource != null else "failed", path,
 		Time.get_ticks_usec(), resource != null)
 
@@ -227,12 +237,21 @@ func _start(path: String, kind: Kind, backward: bool) -> void:
 	if _splash_handoff_active and path != MAIN_MENU:
 		_clear_splash_handoff()
 	_generation += 1
+	_transition_path = ""
+	_transition_scene = null
 	_busy = true
 	_finish_screen_motion()
 	if instant:
 		_hide_curtain()
 		_swap.call_deferred(path, kind, backward, _generation)
 	elif kind == Kind.CURTAIN:
+		if OS.has_feature("aurora") and OS.get_environment("OMSK_SCENE_LOADING") != "sync" \
+				and path.begins_with(LEVELS_DIR) and path.ends_with(".tscn"):
+			_transition_path = path
+			if _stage_owner == get_tree().current_scene and _stage_path == path:
+				_transition_scene = _stage_resource as PackedScene
+			if _transition_scene == null:
+				_request_resource(path, "PackedScene")
 		_cover(path, backward, _generation)
 	else:
 		_hide_curtain()
@@ -291,9 +310,23 @@ func _swap(path: String, kind: Kind, backward: bool, generation: int) -> void:
 			return
 		scene_path = JSON_LEVEL_HOST
 	var packed: PackedScene
+	if scene_path == _transition_path:
+		while scene_path in _stage_requests:
+			_collect_stage(scene_path)
+			if scene_path not in _stage_requests:
+				break
+			await get_tree().process_frame
+			if generation != _generation:
+				return
+		packed = _transition_scene
+		_transition_scene = null
+		_transition_path = ""
 	if _stage_owner == get_tree().current_scene and _stage_path == scene_path:
-		packed = take_stage(get_tree().current_scene, scene_path) as PackedScene
+		var prepared := take_stage(get_tree().current_scene, scene_path) as PackedScene
+		if packed == null:
+			packed = prepared
 	if packed == null:
+		_probe_transition("sync_load_start", scene_path)
 		packed = load(scene_path)
 	if packed == null:
 		push_error("UiRouter: не удалось загрузить сцену " + scene_path)
@@ -302,6 +335,7 @@ func _swap(path: String, kind: Kind, backward: bool, generation: int) -> void:
 		_clear_splash_handoff()
 		_busy = false
 		return
+	_probe_transition("packed_ready", scene_path)
 	if kind == Kind.SCREEN and not instant and not _splash_handoff_active:
 		_take_snapshot()
 	var old: Node = get_tree().current_scene
@@ -312,7 +346,11 @@ func _swap(path: String, kind: Kind, backward: bool, generation: int) -> void:
 	# Под шторкой и новая сцена стоит, пока шторка не поднимется: таймер уровня и физика
 	# пойдут ровно тогда, когда игрок их видит
 	get_tree().paused = kind == Kind.CURTAIN and not instant
+	var diagnose := not transition_probe.get_connections().is_empty()
+	var old_ref: WeakRef = weakref(old) if diagnose and is_instance_valid(old) else null
+	_probe_transition("change_scene_start", scene_path)
 	var result: Error = get_tree().change_scene_to_packed(packed)
+	_probe_transition("change_scene_returned", scene_path)
 	if result != OK:
 		push_error("UiRouter: не удалось открыть сцену %s (%s)" % [scene_path, error_string(result)])
 		if is_instance_valid(old) and _splash_handoff_active and not instant:
@@ -329,6 +367,10 @@ func _swap(path: String, kind: Kind, backward: bool, generation: int) -> void:
 		await get_tree().process_frame
 		if generation != _generation:
 			return
+	if diagnose:
+		_probe_transition("new_scene_attached", scene_path)
+		_probe_transition("old_scene_freed" if old_ref == null or old_ref.get_ref() == null
+			else "old_scene_alive", scene_path)
 	if _splash_handoff_active and path == MAIN_MENU and not instant:
 		_animate_splash_handoff(path, generation)
 	elif instant or kind == Kind.SEAMLESS:
@@ -345,6 +387,11 @@ func _swap(path: String, kind: Kind, backward: bool, generation: int) -> void:
 
 
 ## Заголовок заставки поднимается на место логотипа; затем меню появляется снизу.
+func _probe_transition(phase: String, path: String) -> void:
+	if not transition_probe.get_connections().is_empty():
+		transition_probe.emit(phase, path, Time.get_ticks_usec())
+
+
 func _animate_splash_handoff(path: String, generation: int) -> void:
 	var scene: Node = get_tree().current_scene
 	_attach_splash_background(scene)

@@ -1,10 +1,11 @@
 extends "res://levels/template/level.gd"
 
+const JVCR := preload("res://levels/story/jvcr_decals.gd")
 const OBSTACLES = preload("res://levels/story/story_obstacles.gd")
 const SIDE_ROUTE = preload("res://levels/story/story_side_route.gd")
 const ART = preload("res://levels/story/white_nights_art.gd")
 const TALK = preload("res://levels/story/chapter_dialogue.gd")
-const AUDIO = preload("res://levels/story/white_nights_audio.gd")
+const CUES = preload("res://levels/story/story_cues.gd")
 const THEME: Theme = preload("res://ui/theme/game_theme.tres")
 const FONT: Font = preload("res://assets/fonts/RussoOne-Regular.ttf")
 
@@ -113,7 +114,6 @@ var _flyer_button: GameButton
 var _dialogue: TALK
 var _voice: AudioStreamPlayer
 var _ambient: AudioStreamPlayer
-var _sounds: Dictionary = {}
 var _busy: bool = false
 var _lyuba_met: bool = false
 var _stepanych_met: bool = false
@@ -169,18 +169,13 @@ func _audio_player(volume: float) -> AudioStreamPlayer:
 
 
 func _sound(kind: StringName) -> void:
-	if not _sounds.has(kind):
-		var duration: float = 1.2 if kind == &"bell" else 0.58
-		_sounds[kind] = AUDIO.clip(kind, duration)
 	Sfx.music.duck(&"gate_bell", -10.0 if kind == &"bell" else 0.0)
-	_voice.stream = _sounds[kind]
+	_voice.stream = CUES.white_nights(kind, 1.2 if kind == &"bell" else 0.58)
 	_voice.play()
 
 
 func _ambience(kind: StringName) -> void:
-	if not _sounds.has(kind):
-		_sounds[kind] = AUDIO.clip(kind, 5.0, true)
-	_ambient.stream = _sounds[kind]
+	_ambient.stream = CUES.white_nights(kind, 5.0, true)
 	_ambient.play()
 
 
@@ -292,6 +287,7 @@ func _set_place(next: Place, spawn: float, facing: float = 1.0) -> void:
 		_last_gate = Gate.REST
 	else:
 		_ambient.volume_db = -21.0
+	JVCR.place_on(_scenery, Levels.CHAPTER_FOUR, StringName(Place.keys()[place]))
 	_scenery.refresh_background()
 	_actor_pose.clear()
 	_actors.queue_redraw()

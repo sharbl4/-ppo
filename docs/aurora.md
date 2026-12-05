@@ -7,14 +7,14 @@
 Запустите команду из корня репозитория. Версия пакета должна совпадать с `config/version` в `project.godot`.
 
 ```sh
-sh ci/build_aurora_linux.sh 1.0.0
+sh ci/build_aurora_linux.sh 1.0.6
 ```
 
-В `build/aurora-linux/` появятся три RPM с именами вида `ru.shertwg.escapefromomsk-1.0.0-1.<архитектура>.rpm`. На GitVerse тег вида `v1.0.0` запускает ту же сборку `Aurora OS RPMs`. В CI она также доступна для ручного запуска.
+В `build/aurora-linux/` появятся три RPM с именами вида `ru.shertwg.escapefromomsk-1.0.6-1.<архитектура>.rpm`. На GitVerse тег вида `v1.0.6` запускает ту же сборку `Aurora OS RPMs`. В CI она также доступна для ручного запуска.
 
 | Архитектура | Где использовать |
 | --- | --- |
-| `armv7hl` | Устройства с 32-битной Авророй, включая R570E |
+| `armv7hl` | Устройства с 32-битным пользовательским окружением Авроры, включая R570E и T1100 с Авророй 5.1.5.105 |
 | `aarch64` | Устройства с 64-битной Авророй |
 | `x86_64` | Эмулятор Авроры |
 
@@ -29,10 +29,10 @@ sh ci/build_aurora_linux.sh 1.0.0
 ## Замер на телефоне
 
 1. Закройте игру. Рядом с `save.json` создайте `aurora-performance.cfg`.
-   Каталог игры можно найти из терминала командой ниже после первого запуска.
+   Каталог игры с версии 1.0.1 находится в постоянной области данных приложения.
 
    ```sh
-   find "${XDG_DATA_HOME:-$HOME/.local/share}" -type d -path '*godot/app_userdata/*Омск*' -print
+   ls -ld "${XDG_DATA_HOME:-$HOME/.local/share}/ru.shertwg/escapefromomsk"
    ```
 
    ```ini
@@ -89,3 +89,42 @@ sh ci/build_aurora_linux.sh 1.0.0
 настроек проекта. `render_timers=true` включает дополнительные GPU/CPU-счётчики
 для диагностического прогона. Нулевое время GPU может означать, что
 драйвер не даёт измерения. Для приёмки оставляйте `render_timers=false`.
+
+## Отдельные кадры на T1100
+
+Скопируйте `tools/r570e_release_bench.gd` на планшет и укажите путь к
+тому же PCK для холодного и повторного прогона. На время замеров оставьте
+окно профилировщика на переднем плане. Повтор списка маршрутов в одной команде
+сохраняет прогретый процесс между сериями.
+
+```sh
+export XDG_RUNTIME_DIR=/run/user/$(id -u)
+export WAYLAND_DISPLAY=/run/display/wayland-0
+export XDG_DATA_HOME=/tmp/omsk-bench-profile
+export OMSK_BENCH_JSONL=/tmp/omsk-frames.jsonl
+routes=passage3,bus2,duel_retry,arena_transfer,metro_transfer,train,bus24,finale
+/usr/bin/ru.shertwg.escapefromomsk --main-pack /usr/share/ru.shertwg.escapefromomsk/resources.pck \
+  --script /tmp/r570e_release_bench.gd -- background_on "$routes,$routes" 10 \
+  r570e device_window uncapped raw_frames track_cues
+```
+
+`device_window` сохраняет нативное окно планшета. Переменная `OMSK_BENCH_JSONL`
+включает запись буфера после завершения серии. `raw_frames` добавляет интервалы
+между сигналами `frame_post_draw`, абсолютные метки `Time.get_ticks_usec()`,
+интервалы входа в сцену и метки игровых событий. Дополнительные метки звука
+фиксируют вызов воспроизведения эффекта Sfx или смену отслеживаемого потока,
+которую наблюдатель заметил с точностью до кадра.
+Процесс и физика берутся из мониторов Godot. Время подготовки рендера отдельно
+сообщает RenderingServer. Интервалы охватывают цикл движка и возможное ожидание
+вывода, но сами по себе не дают времени появления кадра на экране.
+
+Для A/B на одном PCK запустите сценарий отдельными процессами с
+`OMSK_SCENE_LOADING=thread` и `OMSK_SCENE_LOADING=sync`. Переключатель действует
+на загрузку сцен под шторкой. Существующие запросы ресурсов сюжетного маршрута
+работают в обоих режимах. С `transition_probe` в JSONL появляются метки
+готовности ресурса, вызова смены сцены, подключения новой сцены и проверки
+старой через слабую ссылку. Синхронный вызов смены сцены включает создание
+экземпляра. Интервал до подключения также включает планирование дерева.
+Для отдельного прогона памяти добавьте `transition_memory`. Чтение
+`smaps_rollup` происходит в моменты меток и может увеличить время кадра,
+поэтому такой прогон предназначен для сравнения RSS и PSS.
