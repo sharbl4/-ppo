@@ -15,12 +15,12 @@
 | Платформа | Какой файл взять |
 | --- | --- |
 | **Android 5.0+** | `try_to_leave_omsk-1.1.1.apk` · ARM и x86, 32 и 64 бита |
-| **Android с 16 КБ страницами памяти** | `try_to_leave_omsk-1.1.1-16k.apk` · ARM64 и x86-64 |
-| **ОС Аврора 5 · ARMv7** | `*.armv7hl.rpm` · в том числе F+ Pro R570E и T1100 |
-| **ОС Аврора 5 · ARM64** | `*.aarch64.rpm` |
-| **Эмулятор ОС Аврора 5** | `*.x86_64.rpm` |
+| **Android 7.0+ с 16 КБ страницами памяти** | `try_to_leave_omsk-1.1.1-16k.apk` · ARM64 и x86-64 |
+| **ОС Аврора 5 · ARMv7** | `ru.shertwg.escapefromomsk-1.1.1-1.armv7hl.rpm` · в том числе F+ Pro R570E и T1100 |
+| **ОС Аврора 5 · ARM64** | `ru.shertwg.escapefromomsk-1.1.1-1.aarch64.rpm` |
+| **Эмулятор ОС Аврора 5** | `ru.shertwg.escapefromomsk-1.1.1-1.x86_64.rpm` |
 
-Пакеты и файл `SHA256SUMS.txt` лежат в ветке `release-assets/1.1.1`. Для скачивания через Git установите Git LFS. [Скачать сборки на GitVerse](https://gitverse.ru/studentlabs/2026_autumn_shertwg/tree/release-assets/1.1.1)
+Пакеты и файл `SHA256SUMS.txt` лежат в ветке `release-assets/1.1.1`. Для скачивания через Git установите Git LFS. [Сборки на GitVerse](https://gitverse.ru/studentlabs/2026_autumn_shertwg/tree/release-assets/1.1.1) · [Сборки на GitHub](https://github.com/sharbl4/-ppo/tree/release-assets/1.1.1)
 
 ```sh
 git lfs install
