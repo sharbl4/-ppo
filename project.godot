@@ -11,14 +11,14 @@ config_version=5
 [application]
 
 config/name="Попытайся покинуть Омск"
-config/version="1.1.0"
-config/use_custom_user_dir.aurora=true
-config/custom_user_dir_name.aurora="ru.shertwg/escapefromomsk"
+config/version="1.1.1"
 run/main_scene="res://ui/menus/splash.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 boot_splash/bg_color=Color(0.909804, 0.929412, 0.941176, 1)
 boot_splash/show_image=false
 config/icon="res://assets/ui/branding/launcher-icon.png"
+config/use_custom_user_dir.aurora=true
+config/custom_user_dir_name.aurora="ru.shertwg/escapefromomsk"
 
 [autoload]
 

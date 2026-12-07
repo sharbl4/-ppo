@@ -209,9 +209,10 @@ const BREATHE_PERIOD: float = 2.4
 const ROW_PULSE_SCALE: float = 1.015
 const ROW_BREATHE_PERIOD: float = 4.5
 ## Магазин: карточка товара и превью на ней, px
-const SHOP_CARD_WIDTH: int = 168
-const SHOP_CARD_HEIGHT: int = 188
-const SHOP_PREVIEW: int = 44
+const SHOP_CARD_WIDTH: int = 144
+const SHOP_CARD_HEIGHT: int = 148
+const SHOP_PREVIEW: int = 32
+const SHOP_CARD_TITLE_SIZE: int = 12
 ## Превью героя «дышит»: насколько вытягивается на вдохе (доля роста) и прыгает при «Надеть», px
 const HERO_BREATHE: float = 0.04
 const HERO_JUMP: int = 18

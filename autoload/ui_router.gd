@@ -69,16 +69,16 @@ var _transition_path := ""
 var _transition_scene: PackedScene
 
 
-func prepare_stage(owner: Node, path: String, type_hint: String = "Texture2D") -> void:
+func prepare_stage(stage_owner: Node, path: String, type_hint: String = "Texture2D") -> void:
 	if OS.get_environment("OMSK_ROUTE_PREFETCH") == "off":
 		return
-	if _stage_owner == owner and _stage_path == path:
+	if _stage_owner == stage_owner and _stage_path == path:
 		return
 	clear_stage()
-	_stage_owner = owner
+	_stage_owner = stage_owner
 	_stage_path = path
-	if not owner.tree_exiting.is_connected(_release_stage.bind(owner)):
-		owner.tree_exiting.connect(_release_stage.bind(owner), CONNECT_ONE_SHOT)
+	if not stage_owner.tree_exiting.is_connected(_release_stage.bind(stage_owner)):
+		stage_owner.tree_exiting.connect(_release_stage.bind(stage_owner), CONNECT_ONE_SHOT)
 	_request_resource(path, type_hint)
 
 
@@ -94,12 +94,12 @@ func _request_resource(path: String, type_hint: String) -> void:
 	set_process(true)
 
 
-func take_stage(owner: Node, path: String) -> Resource:
-	if _stage_owner == owner and _stage_path == path:
+func take_stage(stage_owner: Node, path: String) -> Resource:
+	if _stage_owner == stage_owner and _stage_path == path:
 		_collect_stage(path)
-	var resource := _stage_resource if _stage_owner == owner and _stage_path == path else null
+	var resource := _stage_resource if _stage_owner == stage_owner and _stage_path == path else null
 	route_resource_event.emit("transition", path, Time.get_ticks_usec(), resource != null)
-	if _stage_owner == owner:
+	if _stage_owner == stage_owner:
 		clear_stage()
 	return resource
 
@@ -110,8 +110,8 @@ func clear_stage() -> void:
 	_stage_resource = null
 
 
-func _release_stage(owner: Node) -> void:
-	if _stage_owner == owner:
+func _release_stage(stage_owner: Node) -> void:
+	if _stage_owner == stage_owner:
 		clear_stage()
 
 

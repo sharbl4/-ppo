@@ -23,6 +23,7 @@ var wallet: WalletChip
 @onready var _body: Control = $Margin/Layout/Body
 @onready var _catalog: VBoxContainer = $Margin/Layout/Body/Catalog
 @onready var _section_title: Label = $Margin/Layout/Body/Catalog/SectionTitle
+var _social_links: HFlowContainer
 
 
 func _ready() -> void:
@@ -38,6 +39,8 @@ func _ready() -> void:
 	wallet.owner = self
 	wallet.unique_name_in_owner = true
 	_pages.add_child(_make_skin_page())
+	_social_links = add_jvcr_links(_catalog)
+	_social_links.minimum_size_changed.connect(_resize_catalog)
 	refresh()
 	# Для клавиатуры и пульта — фокус на первой доступной кнопке
 	if not OS.has_feature("mobile"):
@@ -124,11 +127,17 @@ func _fit_cards(scroll: ScrollContainer, cards: HFlowContainer) -> void:
 
 func _fit_catalog_height(scroll: ScrollContainer, cards: HFlowContainer) -> void:
 	var available: float = _body.size.y - _section_title.get_combined_minimum_size().y \
-			- _catalog.get_theme_constant(&"separation")
+			- 2 * _catalog.get_theme_constant(&"separation") \
+			- _social_links.get_combined_minimum_size().y
 	var height: float = maxf(UiTokens.SHOP_CARD_HEIGHT, cards.get_combined_minimum_size().y)
 	if scroll.horizontal_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED:
 		height += scroll.get_h_scroll_bar().get_combined_minimum_size().y
 	_pages.custom_minimum_size.y = clampf(height, 0.0, maxf(available, 0.0))
+
+
+func _resize_catalog() -> void:
+	var scroll: ScrollContainer = _pages.get_node("Skins/Scroll")
+	_fit_catalog_height(scroll, scroll.get_node("Cards"))
 
 
 func _update_fade(page: EdgeFade, bar: HScrollBar) -> void:
@@ -142,41 +151,49 @@ func _make_card(item: Dictionary) -> Card:
 	card.name = item["id"].to_pascal_case()
 	card.custom_minimum_size = Vector2(UiTokens.SHOP_CARD_WIDTH, UiTokens.SHOP_CARD_HEIGHT)
 	var lines: VBoxContainer = VBoxContainer.new()
-	lines.add_theme_constant_override(&"separation", UiTokens.SPACE_1)
+	lines.add_theme_constant_override(&"separation", 2)
 	card.add_child(lines)
+	var title := _label(item["name"], &"LabelHeading")
+	title.add_theme_font_size_override(&"font_size", UiTokens.SHOP_CARD_TITLE_SIZE)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lines.add_child(title)
+	var details := HBoxContainer.new()
+	details.alignment = BoxContainer.ALIGNMENT_CENTER
+	details.add_theme_constant_override(&"separation", UiTokens.SPACE_1)
+	lines.add_child(details)
 
 	# Превью — не в контейнере: его масштаб и сдвиг (дыхание, прыжок) никто не сбрасывает
 	var display_size := Vector2.ONE * UiTokens.SHOP_PREVIEW
 	var region: Rect2 = item["region"]
 	if region.size.x > region.size.y:
-		display_size = region.size
+		display_size.x *= region.size.aspect()
 	var stand: Control = Control.new()
 	stand.custom_minimum_size = display_size
-	stand.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	lines.add_child(stand)
+	stand.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	details.add_child(stand)
 	var preview: TextureRect = TextureRect.new()
 	preview.name = "Preview"
+	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	preview.texture = ShopCatalog.preview_texture(item)
 	preview.size = display_size
 	# Дышит и приземляется от ног
 	preview.pivot_offset = Vector2(display_size.x / 2.0, display_size.y)
-	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	stand.add_child(preview)
 
-	var title := _label(item["name"], &"LabelHeading")
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lines.add_child(title)
-	lines.add_child(_price_line(item))
-	var hint: Label = _label("", &"LabelSmall")
+	var pricing := VBoxContainer.new()
+	pricing.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pricing.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pricing.add_theme_constant_override(&"separation", 0)
+	details.add_child(pricing)
+	pricing.add_child(_price_line(item))
+	var hint: Label = _label("", &"LabelHeading")
 	hint.name = "Hint"
+	hint.add_theme_font_size_override(&"font_size", UiTokens.FONT_SMALL)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lines.add_child(hint)
-	# Распорка: кнопка — внизу карточки
-	var gap: Control = Control.new()
-	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	lines.add_child(gap)
+	pricing.add_child(hint)
+	details.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var button: GameButton = GameButton.new()
 	button.name = "Button"
 	button.size_preset = GameButton.Size.SMALL
@@ -207,7 +224,8 @@ func _price_line(item: Dictionary) -> HBoxContainer:
 		coin.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		coin.modulate = UiTokens.GOLD_DARK
 		line.add_child(coin)
-	var price: Label = _label(str(item["price"]) if item["price"] > 0 else "Бесплатно", &"LabelBold")
+	var price: Label = _label(str(item["price"]) if item["price"] > 0 else "Бесплатно", &"LabelHeading")
+	price.add_theme_font_size_override(&"font_size", UiTokens.FONT_SMALL)
 	price.name = "Price"
 	line.add_child(price)
 	return line
@@ -217,7 +235,9 @@ func _price_line(item: Dictionary) -> HBoxContainer:
 func _update_card(card: Card, item: Dictionary) -> void:
 	var id: String = item["id"]
 	var button: GameButton = card.find_child("Button", true, false)
-	(card.find_child("Hint", true, false) as Label).text = _hint_text(item)
+	var hint := card.find_child("Hint", true, false) as Label
+	hint.text = _hint_text(item)
+	hint.visible = not hint.text.is_empty()
 	card.selected = Progress.equipped_skin == id
 	button.variant = GameButton.Variant.GHOST
 	button.disabled = true

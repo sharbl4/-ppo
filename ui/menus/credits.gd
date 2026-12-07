@@ -16,6 +16,7 @@ func _ready() -> void:
 		_margin.add_theme_constant_override(side, UiTokens.SPACE_4)
 	_lines.add_theme_constant_override(&"separation", UiTokens.SPACE_3)
 	_people.add_theme_constant_override(&"separation", UiTokens.SPACE_6)
+	add_jvcr_links(_lines)
 	header.back_pressed.connect(go_back)
 	header.back_button.grab_focus()
 	_appear.call_deferred()

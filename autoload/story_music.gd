@@ -77,9 +77,9 @@ func _exit_tree() -> void:
 	_forget_prepared()
 
 
-func zone(owner: Node, id: StringName, hero: Node2D = null, at: Vector2 = Vector2.ZERO,
+func zone(scene_owner: Node, id: StringName, hero: Node2D = null, at: Vector2 = Vector2.ZERO,
 		radius: float = 0.0, fade: float = FADE_TIME) -> void:
-	_claim(owner, id)
+	_claim(scene_owner, id)
 	if _bed != null and _bed.id == id:
 		if hero != null:
 			_position(_bed, hero, at, radius)
@@ -194,12 +194,12 @@ func chase(active: bool) -> void:
 		_chase = null
 
 
-func _claim(owner: Node, next_track: StringName) -> void:
-	if _owner == owner:
+func _claim(scene_owner: Node, next_track: StringName) -> void:
+	if _owner == scene_owner:
 		return
 	_forget_prepared()
 	# Adjacent chapters can share a bed. Reopening the same scene is a restart.
-	if _owner_path == owner.scene_file_path or not _owner_path.is_empty() and owner.scene_file_path.is_empty():
+	if _owner_path == scene_owner.scene_file_path or not _owner_path.is_empty() and scene_owner.scene_file_path.is_empty():
 		_clear()
 	elif not _owner_path.is_empty():
 		var entering_arena := next_track == &"arena_warmup" and _bed != null and _bed.id == next_track
@@ -211,13 +211,13 @@ func _claim(owner: Node, next_track: StringName) -> void:
 		_chase = null
 		_duck_reasons.clear()
 		_bed_duck_reasons.clear()
-	_owner = owner
-	_owner_path = owner.scene_file_path
-	owner.tree_exiting.connect(_release_owner.bind(owner), CONNECT_ONE_SHOT)
+	_owner = scene_owner
+	_owner_path = scene_owner.scene_file_path
+	scene_owner.tree_exiting.connect(_release_owner.bind(scene_owner), CONNECT_ONE_SHOT)
 
 
-func _release_owner(owner: Node) -> void:
-	if _owner != owner:
+func _release_owner(scene_owner: Node) -> void:
+	if _owner != scene_owner:
 		return
 	_owner = null
 	_stop_cue()
@@ -293,7 +293,10 @@ func _start(id: StringName, spatial: bool, background: bool = true, gain: float 
 		return null
 	var channel := Channel.new()
 	channel.id = id
-	channel.player = AudioStreamPlayer2D.new() if spatial else AudioStreamPlayer.new()
+	if spatial:
+		channel.player = AudioStreamPlayer2D.new()
+	else:
+		channel.player = AudioStreamPlayer.new()
 	channel.player.bus = &"Music"
 	channel.player.stream = stream
 	channel.gain = gain
