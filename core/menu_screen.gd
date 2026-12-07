@@ -83,6 +83,31 @@ func confirm(title: String, text: String, ok_text: String, on_ok: Callable, dang
 	return Dialog.ask(self, title, text, ok_text, on_ok, danger)
 
 
+func add_jvcr_links(parent: Container) -> HFlowContainer:
+	var row := HFlowContainer.new()
+	row.name = "JvcrLinks"
+	row.alignment = FlowContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override(&"h_separation", UiTokens.SPACE_2)
+	parent.add_child(row)
+	const LINKS := {
+		"JVCR · ВКонтакте": "https://vk.ru/jvcr1",
+		"JVCR · Instagram": "https://www.instagram.com/jvcromsk/",
+	}
+	for caption: String in LINKS:
+		var link := GameButton.new()
+		link.text = caption
+		link.size_preset = GameButton.Size.SMALL
+		link.variant = GameButton.Variant.SECONDARY
+		link.pressed.connect(_open_social_link.bind(LINKS[caption]))
+		row.add_child(link)
+	return row
+
+
+func _open_social_link(url: String) -> void:
+	if OS.shell_open(url) != OK:
+		Toast.show_message(self, "Не удалось открыть ссылку")
+
+
 ## Запомнить, чем пользуется игрок. true — режим поменялся (пора перекрасить рамки)
 static func note_input(event: InputEvent) -> bool:
 	var keyboard: bool = keyboard_used

@@ -303,6 +303,12 @@ func test_screen() -> void:
 	check(pages.get_child_count() == 1 and pages.has_node("Skins"), "в магазине только скины")
 	var cards: Node = pages.get_node("Skins/Scroll/Cards")
 	check(cards.get_child_count() == catalog.items_of(catalog.SKIN).size(), "на экране весь каталог скинов")
+	var collab_preview: Control = shop.preview_of("jvcr_black")
+	var collab_card: Control = shop.card_of("jvcr_black")
+	for child_name: String in ["Price", "Button"]:
+		var element: Control = collab_card.find_child(child_name, true, false)
+		check(not collab_preview.get_global_rect().intersects(element.get_global_rect()),
+			"превью JVCR не перекрывает " + child_name)
 	check(not cards.has_node("Soviet") and not cards.has_node("Metro"), "округов и уровней нет")
 	check(shop.get_node("%Wallet").get_text() == "20", "кошелёк наверху")
 	check(shop.card_of("student").selected and not shop.card_of("snegir").selected,
