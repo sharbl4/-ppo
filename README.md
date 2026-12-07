@@ -1,14 +1,14 @@
-# Попытайся покинуть Омск · 1.1.0
+# Попытайся покинуть Омск · 1.1.1
 
-В релиз вошли коллаборация #ППОxJVCR, пять обликов в магазине и декор в Чкаловске, Нефтяниках и Старом Кировске.
+В 1.1.1 уменьшены карточки магазина, исправлено перекрытие превью JVCR и добавлены кнопки соцсетей в магазине и титрах.
 
 | Пакет | Устройство |
 | --- | --- |
-| `try_to_leave_omsk-1.1.0.apk` | Android 5.0 и новее, ARM и x86, 32 и 64 бита |
-| `try_to_leave_omsk-1.1.0-16k.apk` | Android 7.0 и новее, ARM64 и x86-64, с поддержкой страниц памяти 16 КБ |
-| `ru.shertwg.escapefromomsk-1.1.0-1.armv7hl.rpm` | ОС Аврора 5 с 32-битным окружением, включая F+ Pro R570E и T1100 |
-| `ru.shertwg.escapefromomsk-1.1.0-1.aarch64.rpm` | 64-битная ОС Аврора 5 на ARM |
-| `ru.shertwg.escapefromomsk-1.1.0-1.x86_64.rpm` | Эмулятор ОС Аврора 5 |
+| `try_to_leave_omsk-1.1.1.apk` | Android 5.0 и новее, ARM и x86, 32 и 64 бита |
+| `try_to_leave_omsk-1.1.1-16k.apk` | Android 7.0 и новее, ARM64 и x86-64, с поддержкой страниц памяти 16 КБ |
+| `ru.shertwg.escapefromomsk-1.1.1-1.armv7hl.rpm` | ОС Аврора 5 с 32-битным окружением, включая F+ Pro R570E и T1100 |
+| `ru.shertwg.escapefromomsk-1.1.1-1.aarch64.rpm` | 64-битная ОС Аврора 5 на ARM |
+| `ru.shertwg.escapefromomsk-1.1.1-1.x86_64.rpm` | Эмулятор ОС Аврора 5 |
 
 Оба APK подписаны тем же тестовым ключом, что и версия 1.0.0. Для RPM с публичной подписью Regular включите режим разработчика на Авроре 5.
 
@@ -16,7 +16,7 @@
 
 ```sh
 git lfs install
-git clone --branch release-assets/1.1.0 --single-branch git@gitverse.ru:studentlabs/2026_autumn_shertwg.git omsk-1.1.0
+git clone --branch release-assets/1.1.1 --single-branch git@gitverse.ru:studentlabs/2026_autumn_shertwg.git omsk-1.1.1
 ```
 
-[Исходный код версии 1.1.0](https://gitverse.ru/studentlabs/2026_autumn_shertwg/tree/v1.1.0)
+[Исходный код версии 1.1.1](https://gitverse.ru/studentlabs/2026_autumn_shertwg/tree/v1.1.1)
