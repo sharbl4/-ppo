@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "name": "Поймай точку",
+  "package": "org.example.godottarget",
+  "version": "1.0.0",
+  "output": "../dist",
+  "rpm_enabled": true,
+  "apk_enabled": true,
+  "rpm_mode": "godot",
+  "rpm_root": "godot-game",
+  "rpm_icons": "rpm-game/icons",
+  "rpm_license": "MIT",
+  "apk_mode": "godot",
+  "apk_root": "godot-game",
+  "apk_variant": "debug",
+  "apk_abis": ["armeabi-v7a", "arm64-v8a", "x86_64"],
+  "apk_id": "org.example.godottarget",
+  "apk_version": "1.0.0",
+  "apk_code": "1"
+}

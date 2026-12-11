@@ -2,29 +2,39 @@
 
 ![Логотип игры «Попытайся покинуть Омск»](assets/ui/branding/omsk-logo.svg)
 
-**Шесть глав. Один зимний Омск. Релиз 1.1.1 с коллаборацией #ППОxJVCR.**
+**Сюжетный 2D-платформер о студенте, его двойнике и зимнем Омске. Игра команды SHERTWG для ОС Аврора и Android.**
 
-Гена едет на пары в Политех, но автобус № 73 увозит его к нефтеперерабатывающему заводу. Пока он ищет дорогу обратно, кто-то с его лицом уже успевает отметиться на вахте. Так начинается сюжетный 2D-платформер SHERTWG.
+[Об игре](#об-игре) · [Релиз RPM](#релиз-111) · [Скриншоты](#скриншоты) · [Стек](#технологический-стек) · [Команда](#команда)
 
 ![Кинотеатр «Космос» и ракета на Космическом проспекте в первой главе](docs/screenshots/kosmos.png)
 
-[Установка](#установка) · [Что нового](#что-нового-в-111) · [Шесть глав](#шесть-глав) · [Управление](#управление) · [Редактор уровней](#редактор-уровней) · [Разработка](#разработка)
+## Об игре
 
-## Установка
+Гена выходит из дома в Чкаловском посёлке, чтобы успеть на пары в Политех. Автобус № 73 увозит его к нефтеперерабатывающему заводу, а пока он ищет дорогу обратно, кто-то с его лицом уже успевает отметиться на вахте. Чтобы вернуть пропуск и разобраться с двойником, Гене предстоит пройти через Нефтяники и всё-таки попасть в университет. К вечеру у него ещё и поезд.
+
+В каждой из шести глав дорога по городу превращается в игровой маршрут. По заснеженным дворам и улицам нужно бежать и прыгать, обходить препятствия, собирать жетоны метро и разговаривать с встречными. В Политехе маршрут прерывается пересдачей по матанализу и заданием в редакторе уровней, а на льду G‑Drive Арены появляется хоккейное испытание. За жетоны можно купить новые облики для Гены, в том числе из коллаборации #ППОxJVCR.
+
+Названия глав отсылают к Достоевскому, а места можно узнать по омским фотографиям и панорамам, по которым команда рисовала город. В игре есть кинотеатр «Космос» с ракетой, корпуса ОмГТУ, Любинский проспект, Тарские ворота, Ленинградский мост и вход в метро у библиотеки имени Пушкина. Кампания, сохранения и пользовательские уровни работают офлайн.
+
+## Релиз 1.1.1
+
+**[Скачать RPM для ОС Аврора на GitVerse](https://gitverse.ru/studentlabs/2026_autumn_shertwg/tree/release-assets/1.1.1)** · [Зеркало релиза на GitHub](https://github.com/sharbl4/-ppo/tree/release-assets/1.1.1)
 
 | Платформа | Какой файл взять |
 | --- | --- |
-| **Android 5.0+** | `try_to_leave_omsk-1.1.1.apk` · ARM и x86, 32 и 64 бита |
-| **Android 7.0+ с 16 КБ страницами памяти** | `try_to_leave_omsk-1.1.1-16k.apk` · ARM64 и x86-64 |
 | **ОС Аврора 5 · ARMv7** | `ru.shertwg.escapefromomsk-1.1.1-1.armv7hl.rpm` · в том числе F+ Pro R570E и T1100 |
 | **ОС Аврора 5 · ARM64** | `ru.shertwg.escapefromomsk-1.1.1-1.aarch64.rpm` |
 | **Эмулятор ОС Аврора 5** | `ru.shertwg.escapefromomsk-1.1.1-1.x86_64.rpm` |
+| **Android 5.0+** | `try_to_leave_omsk-1.1.1.apk` · ARM и x86, 32 и 64 бита |
+| **Android 7.0+ с 16 КБ страницами памяти** | `try_to_leave_omsk-1.1.1-16k.apk` · ARM64 и x86-64 |
 
-Пакеты и файл `SHA256SUMS.txt` лежат в ветке `release-assets/1.1.1`. Для скачивания через Git установите Git LFS. [Сборки на GitVerse](https://gitverse.ru/studentlabs/2026_autumn_shertwg/tree/release-assets/1.1.1) · [Сборки на GitHub](https://github.com/sharbl4/-ppo/tree/release-assets/1.1.1)
+### Установка
+
+Пакеты и [контрольные суммы SHA‑256](https://github.com/sharbl4/-ppo/blob/release-assets/1.1.1/SHA256SUMS.txt) лежат в ветке `release-assets/1.1.1`. Для скачивания через Git установите Git LFS.
 
 ```sh
 git lfs install
-git clone --branch release-assets/1.1.1 --single-branch git@gitverse.ru:studentlabs/2026_autumn_shertwg.git omsk-1.1.1
+git clone --branch release-assets/1.1.1 --single-branch https://github.com/sharbl4/-ppo.git omsk-1.1.1
 ```
 
 На Android откройте APK из файлового менеджера. APK подписан тем же тестовым ключом, что и версия 1.0.0. При установке поверх неё сохранения остаются на устройстве. Для RPM с публичной подписью Regular включите режим разработчика на Авроре 5 и откройте пакет подходящей архитектуры. [Подписание пакетов Авроры](https://developer.auroraos.ru/doc/sdk/app_development/packaging/package_signing)
@@ -46,9 +56,19 @@ git clone --branch release-assets/1.1.1 --single-branch git@gitverse.ru:studentl
 | **5. Бесы** | Вокзал Омск-Пассажирский, Ленинградский мост, Старый Кировск и дорога к G‑Drive Арене. |
 | **6. Игрок** | Лёд арены, Иртыш, станция у библиотеки имени Пушкина и возвращение в Чкаловск. |
 
-Здания и улицы отрисованы по омским фотографиям и панорамам. По пути можно собирать жетоны метро и покупать за них облики. Игра и сохранения работают офлайн.
+## Скриншоты
 
-![Улица 22 Апреля в Нефтяниках во второй главе](docs/screenshots/neftyaniki.png)
+Нажмите на скриншот, чтобы открыть его в полном размере.
+
+| | |
+| --- | --- |
+| [![Гаражи в Чкаловском посёлке](docs/screenshots/chkalovsk-garages.png)](docs/screenshots/chkalovsk-garages.png)<br>**Гаражи в Чкаловском посёлке** | [![Салон автобуса № 73](docs/screenshots/bus-73.png)](docs/screenshots/bus-73.png)<br>**Автобус № 73** |
+| [![Улица 22 Апреля в Нефтяниках](docs/screenshots/neftyaniki.png)](docs/screenshots/neftyaniki.png)<br>**Улица 22 Апреля** | [![Главный вход в ОмГТУ в Нефтяниках](docs/screenshots/omgtu-campus.png)](docs/screenshots/omgtu-campus.png)<br>**Кампус ОмГТУ** |
+| [![Четвёртый этаж Политеха перед пересдачей](docs/screenshots/polytech-floor.png)](docs/screenshots/polytech-floor.png)<br>**Четвёртый этаж Политеха** | [![Редактор уровня на занятии в Г-415Г](docs/screenshots/level-editor.png)](docs/screenshots/level-editor.png)<br>**Редактор уровней в Г‑415Г** |
+| [![Омский драмтеатр на улице Ленина](docs/screenshots/lenina-theatre.png)](docs/screenshots/lenina-theatre.png)<br>**Драмтеатр на улице Ленина** | [![Тарские ворота в сумерках](docs/screenshots/tarskiye-gates.png)](docs/screenshots/tarskiye-gates.png)<br>**Тарские ворота** |
+| [![Привокзальная площадь Омска](docs/screenshots/omsk-station.png)](docs/screenshots/omsk-station.png)<br>**Вокзал Омск-Пассажирский** | [![Ленинградский мост над Иртышом](docs/screenshots/leningrad-bridge.png)](docs/screenshots/leningrad-bridge.png)<br>**Ленинградский мост** |
+| [![Улица Володарского в Старом Кировске](docs/screenshots/old-kirovsk.png)](docs/screenshots/old-kirovsk.png)<br>**Старый Кировск** | [![Хоккейное испытание на льду G-Drive Арены](docs/screenshots/arena-hockey.png)](docs/screenshots/arena-hockey.png)<br>**Хоккей на G‑Drive Арене** |
+| [![Вход в метро у библиотеки имени Пушкина](docs/screenshots/pushkin-library-metro.png)](docs/screenshots/pushkin-library-metro.png)<br>**Метро у библиотеки имени Пушкина** | [![Витрина обликов JVCR во внутриигровом магазине](docs/screenshots/jvcr-shop.png)](docs/screenshots/jvcr-shop.png)<br>**Облики JVCR в магазине** |
 
 ## Управление
 
@@ -66,9 +86,15 @@ git clone --branch release-assets/1.1.1 --single-branch git@gitverse.ru:studentl
 
 В новой игре редактор открывается после задания Августа и Антона в Г‑415Г. В меню **Мои уровни → Создать уровень** можно рисовать платформы на сетке, расставлять объекты и сразу проходить свой маршрут. Уровни передаются текстовым кодом и работают офлайн. [Руководство по редактору](docs/level_editor.md)
 
+## Технологический стек
+
+- **Godot 4.4.1 и GDScript** — игровые сцены, механики, диалоги, интерфейс и редактор уровней.
+- **Compatibility (OpenGL)** — 2D-рендеринг, включая графический пресет с пониженной нагрузкой для мобильных устройств.
+- **Аврора SDK и Docker** — сборка подписанных RPM. **Android SDK** — экспорт APK.
+
 ## Разработка
 
-Откройте `project.godot` в **Godot 4.4.1** и нажмите **F5**. Игра написана на GDScript с рендерером Compatibility. [Godot 4.4.1](https://godotengine.org/download/archive/4.4.1-stable/)
+Откройте `project.godot` в **Godot 4.4.1** и нажмите **F5**. [Скачать Godot 4.4.1](https://godotengine.org/download/archive/4.4.1-stable/)
 
 ```powershell
 $env:GODOT = 'C:\Godot\Godot_v4.4.1-stable_win64_console.exe'
@@ -77,6 +103,7 @@ $env:GODOT = 'C:\Godot\Godot_v4.4.1-stable_win64_console.exe'
 
 - [Экспорт Android и Linux](docs/export.md)
 - [Сборка RPM и замеры производительности на Авроре](docs/aurora.md)
+- [Графический сборщик RPM и Android APK для других игр](tools/game-builder/README.md)
 - [Разбор реальных маршрутов второй](docs/chapter-2-real-route.md), [третьей](docs/chapter-3-real-route.md), [четвёртой](docs/chapter-4-real-route.md) и [шестой главы](docs/chapter-6-real-route.md)
 
 ## Участие в проекте
@@ -89,5 +116,5 @@ $env:GODOT = 'C:\Godot\Godot_v4.4.1-stable_win64_console.exe'
 
 **SHERTWG · ОмГТУ, ФИТ‑261**
 
-- Август Теске · backend+редактор уровней
-- Антон Неделько · frontend+level-designer
+- **Август Теске** — бэкенд и редактор уровней.
+- **Антон Неделько** — фронтенд и дизайн уровней.

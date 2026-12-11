@@ -1,0 +1,28 @@
+%global debug_package %{nil}
+@EXCLUDES@
+Name:           @PACKAGE@
+Version:        @VERSION@
+Release:        @RELEASE@
+Summary:        @SUMMARY@
+License:        @LICENSE@
+@REQUIRES@
+
+%description
+@SUMMARY@
+
+%install
+install -Dm755 @STAGING@/executable %{buildroot}%{_bindir}/%{name}
+install -Dm644 @STAGING@/%{name}.desktop %{buildroot}%{_datadir}/applications/%{name}.desktop
+for size in 86 108 128 172; do
+    install -Dm644 @STAGING@/icons/$size.png \
+        %{buildroot}%{_datadir}/icons/hicolor/${size}x${size}/apps/%{name}.png
+done
+mkdir -p %{buildroot}%{_datadir}/%{name}
+cp -a @STAGING@/data/. %{buildroot}%{_datadir}/%{name}/
+
+%files
+%defattr(644,root,root,755)
+%attr(755,root,root) %{_bindir}/%{name}
+%{_datadir}/applications/%{name}.desktop
+%{_datadir}/icons/hicolor/*/apps/%{name}.png
+%{_datadir}/%{name}

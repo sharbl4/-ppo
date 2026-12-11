@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "name": "Поймай точку",
+  "package": "org.example.targetgame",
+  "version": "1.0.0",
+  "output": "../dist",
+  "rpm_enabled": false,
+  "apk_enabled": true,
+  "apk_mode": "godot",
+  "apk_root": "godot-game",
+  "apk_variant": "debug",
+  "apk_abis": ["armeabi-v7a", "arm64-v8a", "x86_64"],
+  "apk_id": "org.example.targetgame",
+  "apk_version": "1.0.0",
+  "apk_code": "1"
+}

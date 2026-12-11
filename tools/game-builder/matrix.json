@@ -1,0 +1,12 @@
+{
+  "system": "Аврора 5",
+  "sdk": "5.1.3",
+  "image": "hub.omp.ru/public/sdk-build-tools:5.1.3",
+  "targets": {
+    "aarch64": ["arm64", "/opt/cross/aarch64-meego-linux-gnu/sys-root", "/usr/lib", 183, 2],
+    "x86_64": ["x64", "", "/usr/lib64", 62, 2],
+    "armv7hl": ["arm32", "/opt/cross/armv7hl-meego-linux-gnueabi/sys-root", "/usr/lib", 40, 1]
+  },
+  "icon_sizes": [86, 108, 128, 172],
+  "common_libraries": ["libfreetype.so.6", "libxkbcommon.so.0"]
+}

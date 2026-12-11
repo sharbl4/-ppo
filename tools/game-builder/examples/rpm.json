@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "name": "Поймай точку",
+  "package": "org.example.targetgame",
+  "version": "1.0.0",
+  "output": "../dist",
+  "rpm_enabled": true,
+  "apk_enabled": false,
+  "rpm_mode": "source",
+  "rpm_root": "rpm-game",
+  "rpm_exe": "build/target-game",
+  "rpm_icons": "rpm-game/icons",
+  "rpm_files": "rules.txt",
+  "rpm_command": "bash build.sh",
+  "rpm_license": "MIT"
+}

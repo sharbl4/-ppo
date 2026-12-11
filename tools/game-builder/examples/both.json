@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "name": "Поймай точку",
+  "package": "org.example.targetgame",
+  "version": "1.0.0",
+  "output": "../dist",
+  "rpm_enabled": true,
+  "apk_enabled": true,
+  "rpm_mode": "source",
+  "rpm_root": "rpm-game",
+  "rpm_exe": "build/target-game",
+  "rpm_icons": "rpm-game/icons",
+  "rpm_files": "rules.txt",
+  "rpm_command": "bash build.sh",
+  "rpm_license": "MIT",
+  "apk_mode": "godot",
+  "apk_root": "godot-game",
+  "apk_variant": "debug",
+  "apk_abis": ["armeabi-v7a", "arm64-v8a", "x86_64"],
+  "apk_id": "org.example.targetgame",
+  "apk_version": "1.0.0",
+  "apk_code": "1"
+}
